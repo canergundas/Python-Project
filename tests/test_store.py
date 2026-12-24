@@ -1,0 +1,89 @@
+import os
+import sqlite3
+import tempfile
+import unittest
+
+from core.document import Block
+from core.store import Store
+
+
+class TestStore(unittest.TestCase):
+    def setUp(self):
+        self.tmpdir = tempfile.TemporaryDirectory()
+        self.db_path = os.path.join(self.tmpdir.name, "test.db")
+        self.store = Store(self.db_path)
+
+    def tearDown(self):
+        self.store.close()
+        self.tmpdir.cleanup()
+
+    def test_roundtrip(self):
+        page_id = self.store.add_page(None, "Türkçe Notlar")
+        blocks = [
+            Block(type="h1", text="Başlık ığüşöçİ"),
+            Block(type="todo", text="Görev 1", checked=True),
+            Block(type="todo", text="Görev 2", checked=False),
+            Block(type="code", text="print('ığüşöçİ')"),
+        ]
+        self.store.save_blocks(page_id, blocks)
+        self.store.close()
+
+        self.store = Store(self.db_path)
+        self.assertEqual(self.store.pages(), [(page_id, None, "Türkçe Notlar", None)])
+        self.assertEqual(self.store.load_blocks(page_id), blocks)
+
+    def test_failed_save(self):
+        page_id = self.store.add_page(None, "Sayfa")
+        original = [
+            Block(type="text", text="Eski satır 1"),
+            Block(type="text", text="Eski satır 2"),
+        ]
+        self.store.save_blocks(page_id, original)
+
+        broken = [
+            Block(type="text", text="Yeni satır"),
+            Block(type=None, text="Hatalı blok"),
+        ]
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.store.save_blocks(page_id, broken)
+
+        self.assertEqual(self.store.load_blocks(page_id), original)
+
+    def test_tree(self):
+        root = self.store.add_page(None, "Kök")
+        child = self.store.add_page(root, "Alt")
+        grandchild = self.store.add_page(child, "Torun")
+        other = self.store.add_page(None, "Diğer")
+
+        self.store.save_blocks(root, [Block(text="Kök metni")])
+        self.store.save_blocks(child, [Block(text="Alt metni")])
+        self.store.save_blocks(grandchild, [Block(text="Torun metni")])
+        self.store.save_blocks(other, [Block(text="Diğer metni")])
+
+        with self.assertRaises(ValueError):
+            self.store.move_page(root, root)
+        with self.assertRaises(ValueError):
+            self.store.move_page(root, child)
+        with self.assertRaises(ValueError):
+            self.store.move_page(root, grandchild)
+
+        self.store.move_page(grandchild, other)
+        pages_by_id = {pid: parent for pid, parent, _, _ in self.store.pages()}
+        self.assertEqual(pages_by_id[grandchild], other)
+
+        self.store.move_page(grandchild, child)
+        self.store.rename_page(root, "Yeni Kök")
+        self.store.delete_page(root)
+
+        self.assertEqual(self.store.pages(), [(other, None, "Diğer", None)])
+        self.assertEqual(self.store.load_blocks(root), [])
+        self.assertEqual(self.store.load_blocks(child), [])
+        self.assertEqual(self.store.load_blocks(grandchild), [])
+        self.assertEqual(self.store.load_blocks(other), [Block(text="Diğer metni")])
+
+        remaining = self.store.db.execute("SELECT COUNT(*) FROM block").fetchone()[0]
+        self.assertEqual(remaining, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
