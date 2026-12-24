@@ -136,5 +136,71 @@ class Store:
             (query, query),
         ).fetchall()
 
+    def set_status(self, page_id, status):
+        with self.db:
+            self.db.execute(
+                "UPDATE page SET status = ? WHERE id = ?",
+                (status, page_id),
+            )
+
+    def _subtree_ids(self, page_id):
+        ids = [page_id]
+        queue = [page_id]
+        while queue:
+            cur = queue.pop(0)
+            children = [
+                row[0]
+                for row in self.db.execute(
+                    "SELECT id FROM page WHERE parent_id = ?",
+                    (cur,),
+                ).fetchall()
+            ]
+            ids.extend(children)
+            queue.extend(children)
+        return ids
+
+    def trash_page(self, page_id):
+        ids = self._subtree_ids(page_id)
+        with self.db:
+            for pid in ids:
+                self.db.execute("UPDATE page SET deleted = 1 WHERE id = ?", (pid,))
+
+    def restore_page(self, page_id):
+        row = self.db.execute(
+            "SELECT parent_id FROM page WHERE id = ?",
+            (page_id,),
+        ).fetchone()
+        if not row:
+            return
+
+        parent_id = row[0]
+        detach = False
+        if parent_id is not None:
+            parent = self.db.execute(
+                "SELECT deleted FROM page WHERE id = ?",
+                (parent_id,),
+            ).fetchone()
+            if not parent or parent[0] == 1:
+                detach = True
+
+        ids = self._subtree_ids(page_id)
+        pos = self._next_pos(None) if detach else None
+        with self.db:
+            if detach:
+                self.db.execute(
+                    "UPDATE page SET parent_id = NULL, pos = ? WHERE id = ?",
+                    (pos, page_id),
+                )
+            for pid in ids:
+                self.db.execute("UPDATE page SET deleted = 0 WHERE id = ?", (pid,))
+
+    def trashed_pages(self):
+        return self.db.execute(
+            "SELECT id, parent_id, title "
+            "FROM page "
+            "WHERE deleted = 1 "
+            "ORDER BY id"
+        ).fetchall()
+
     def close(self):
         self.db.close()

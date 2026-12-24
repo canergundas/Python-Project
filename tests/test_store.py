@@ -107,6 +107,51 @@ class TestStore(unittest.TestCase):
         self.assertEqual(self.store.search("bloksuz"), [(p_empty, "Bloksuz Sayfa")])
         self.assertEqual(self.store.search("olmayan"), [])
 
+    def test_status(self):
+        pid = self.store.add_page(None, "Görev")
+        self.store.set_status(pid, "Sürüyor")
+        self.store.close()
+
+        self.store = Store(self.db_path)
+        self.assertEqual(self.store.pages(), [(pid, None, "Görev", "Sürüyor")])
+
+        self.store.set_status(pid, "Bitti")
+        self.store.close()
+
+        self.store = Store(self.db_path)
+        self.assertEqual(self.store.pages(), [(pid, None, "Görev", "Bitti")])
+
+    def test_trash(self):
+        root = self.store.add_page(None, "Proje")
+        child = self.store.add_page(root, "Görev 1")
+        grandchild = self.store.add_page(child, "Detay")
+        other = self.store.add_page(None, "Kalan")
+
+        self.store.save_blocks(root, [Block(text="Proje özeti")])
+        self.store.save_blocks(child, [Block(text="Görev içeriği")])
+        self.store.save_blocks(grandchild, [Block(text="Detay içeriği")])
+
+        self.store.trash_page(root)
+        self.assertEqual(self.store.pages(), [(other, None, "Kalan", None)])
+        self.assertEqual(self.store.search("Proje"), [])
+        self.assertEqual(self.store.search("Görev"), [])
+        self.assertEqual(self.store.search("Detay"), [])
+
+        # Üst sayfası (root) hâlâ çöpteyken alt sayfayı (child) geri yükle -> en üste gelir
+        self.store.restore_page(child)
+        pages_by_id = {pid: parent for pid, parent, _, _ in self.store.pages()}
+        self.assertNotIn(root, pages_by_id)
+        self.assertIsNone(pages_by_id[child])
+        self.assertEqual(pages_by_id[grandchild], child)
+        self.assertEqual(self.store.load_blocks(child), [Block(text="Görev içeriği")])
+        self.assertEqual(self.store.load_blocks(grandchild), [Block(text="Detay içeriği")])
+        self.assertEqual(self.store.search("Görev"), [(child, "Görev 1")])
+
+        # Kök sayfayı da geri yükle -> içeriğiyle geri gelir
+        self.store.restore_page(root)
+        self.assertEqual(self.store.load_blocks(root), [Block(text="Proje özeti")])
+        self.assertEqual(self.store.search("Proje"), [(root, "Proje")])
+
 
 if __name__ == "__main__":
     unittest.main()

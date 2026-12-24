@@ -22,6 +22,7 @@ def main():
 
     store = Store(str(db_path))
     app = wx.App()
+    app.SetAppName("Notion Klon")
     frame = MainFrame(store)
     frame.Show()
     app.MainLoop()

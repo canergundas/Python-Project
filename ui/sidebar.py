@@ -7,6 +7,79 @@ def _label(title):
     return title.strip() or "Adsız"
 
 
+class TrashDialog(wx.Dialog):
+    def __init__(self, parent, store):
+        super().__init__(parent, title="Çöp Kutusu", size=(420, 340))
+        self.store = store
+        self.changed = False
+        self._ids = []
+
+        self.listbox = wx.ListBox(self)
+        btn_restore = wx.Button(self, label="Geri Yükle")
+        btn_delete = wx.Button(self, label="Kalıcı Sil")
+        btn_close = wx.Button(self, wx.ID_CLOSE, label="Kapat")
+
+        btn_restore.Bind(wx.EVT_BUTTON, self._on_restore)
+        btn_delete.Bind(wx.EVT_BUTTON, self._on_permanent_delete)
+        btn_close.Bind(wx.EVT_BUTTON, lambda e: self.EndModal(wx.ID_OK))
+
+        buttons = wx.BoxSizer(wx.HORIZONTAL)
+        buttons.Add(btn_restore, 0, wx.RIGHT, 6)
+        buttons.Add(btn_delete, 0)
+        buttons.AddStretchSpacer()
+        buttons.Add(btn_close, 0)
+
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        sizer.Add(self.listbox, 1, wx.EXPAND | wx.ALL, 8)
+        sizer.Add(buttons, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+        self.SetSizer(sizer)
+
+        self._reload()
+
+    def _reload(self):
+        rows = self.store.trashed_pages()
+        self._ids = [pid for pid, _, _ in rows]
+        self.listbox.Set([_label(title) for _, _, title in rows])
+
+    def _selected_id(self):
+        idx = self.listbox.GetSelection()
+        if idx == wx.NOT_FOUND or idx >= len(self._ids):
+            return None
+        return self._ids[idx]
+
+    def _on_restore(self, event):
+        page_id = self._selected_id()
+        if page_id is None:
+            return
+        try:
+            self.store.restore_page(page_id)
+        except StoreError as err:
+            wx.MessageBox(f"Geri yüklenemedi: {err}", "Veritabanı Hatası", wx.OK | wx.ICON_ERROR, self)
+            return
+        self.changed = True
+        self._reload()
+
+    def _on_permanent_delete(self, event):
+        page_id = self._selected_id()
+        if page_id is None:
+            return
+        answer = wx.MessageBox(
+            "Bu sayfa ve alt sayfaları kalıcı olarak silinsin mi?\nBu işlem geri alınamaz.",
+            "Kalıcı Sil",
+            wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING,
+            self,
+        )
+        if answer != wx.YES:
+            return
+        try:
+            self.store.delete_page(page_id)
+        except StoreError as err:
+            wx.MessageBox(f"Kalıcı silinemedi: {err}", "Veritabanı Hatası", wx.OK | wx.ICON_ERROR, self)
+            return
+        self.changed = True
+        self._reload()
+
+
 class Sidebar(wx.Panel):
     def __init__(self, parent, store, on_open):
         super().__init__(parent)
@@ -55,11 +128,15 @@ class Sidebar(wx.Panel):
         self.results.Hide()
         self.results.Bind(wx.EVT_LISTBOX, self._on_result_select)
 
+        btn_trash = wx.Button(self, label="Çöp Kutusu")
+        btn_trash.Bind(wx.EVT_BUTTON, lambda e: self.open_trash())
+
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(self.search_box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 6)
         sizer.Add(buttons, 0, wx.EXPAND | wx.ALL, 6)
-        sizer.Add(self.tree, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
-        sizer.Add(self.results, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
+        sizer.Add(self.tree, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 6)
+        sizer.Add(self.results, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 6)
+        sizer.Add(btn_trash, 0, wx.EXPAND | wx.ALL, 6)
         self.SetSizer(sizer)
 
     def focus_search(self):
@@ -89,7 +166,7 @@ class Sidebar(wx.Panel):
             self.results.Show()
             self.Layout()
 
-    def refresh(self, select_id=None):
+    def refresh(self, select_id=None, notify=True):
         by_parent = {}
         for page_id, parent_id, title, _status in self.store.pages():
             by_parent.setdefault(parent_id, []).append((page_id, title))
@@ -112,7 +189,16 @@ class Sidebar(wx.Panel):
         finally:
             self._loading = False
 
-        self.on_open(target_id)
+        if notify:
+            self.on_open(target_id)
+
+    def select_page(self, page_id):
+        if page_id in self._items:
+            self._loading = True
+            try:
+                self.tree.SelectItem(self._items[page_id])
+            finally:
+                self._loading = False
 
     def _populate(self, parent_item, parent_id, by_parent):
         for page_id, title in by_parent.get(parent_id, ()):
@@ -175,8 +261,8 @@ class Sidebar(wx.Panel):
             return
 
         answer = wx.MessageBox(
-            "Bu sayfa ve varsa alt sayfaları silinsin mi?",
-            "Sayfayı Sil",
+            "Bu sayfa ve varsa alt sayfaları çöp kutusuna taşınsın mı?",
+            "Çöp Kutusuna Taşı",
             wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING,
             self,
         )
@@ -185,7 +271,7 @@ class Sidebar(wx.Panel):
 
         self.on_open(None)
         try:
-            self.store.delete_page(page_id)
+            self.store.trash_page(page_id)
         except StoreError as err:
             wx.MessageBox(f"Sayfa silinemedi: {err}", "Veritabanı Hatası", wx.OK | wx.ICON_ERROR, self)
             return
@@ -193,6 +279,20 @@ class Sidebar(wx.Panel):
         self.search_box.ChangeValue("")
         self._show_tree()
         self.refresh()
+
+    def open_trash(self):
+        current_id = self.selected_page_id()
+        dlg = TrashDialog(self, self.store)
+        try:
+            dlg.ShowModal()
+            changed = dlg.changed
+        finally:
+            dlg.Destroy()
+
+        if changed:
+            self.search_box.ChangeValue("")
+            self._show_tree()
+            self.refresh(select_id=current_id)
 
     def _on_search_cancel(self, event):
         self.search_box.ChangeValue("")
