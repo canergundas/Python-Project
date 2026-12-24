@@ -1,14 +1,17 @@
 """Tek bir bloğun ekrandaki satırı: tutamak, işaret ve metin kutusu."""
+from dataclasses import replace
+
 import wx
 
-FONT_SIZES = {"h1": 20, "h2": 15}    # diğer türler 11 punto
+FONT_SIZES = {"h1": 20, "h2": 16, "h3": 13}    # diğer türler 11 punto
+INDENT_WIDTH = 26
 
 
 class TextBox(wx.TextCtrl):
     """İçindeki yazıya göre boyu uzayan metin kutusu."""
 
     def __init__(self, parent):
-        super().__init__(parent, style=wx.TE_MULTILINE | wx.TE_NO_VSCROLL | wx.TE_RICH2 | wx.BORDER_NONE)
+        super().__init__(parent, style=wx.TE_MULTILINE | wx.TE_NO_VSCROLL | wx.TE_RICH2 | wx.TE_PROCESS_TAB | wx.BORDER_NONE)
 
     def fit_height(self):
         """Gereken boyu ayarlar; boy değiştiyse True döndürür."""
@@ -32,46 +35,67 @@ class TextBox(wx.TextCtrl):
 class BlockRow(wx.Panel):
     def __init__(self, parent):
         super().__init__(parent)
-        self.shown = None    # ekranda duran (tür, yazı, işaret)
-        self.theme = None
+        self.shown = None    # ekranda duran bloğun kopyası
+        self.look = None     # görünümü belirleyen değerler
         self.handle = wx.StaticText(self, label="⋮⋮")
         self.handle.SetCursor(wx.Cursor(wx.CURSOR_HAND))
         self.marker = wx.StaticText(self, size=(28, -1), style=wx.ALIGN_CENTRE_HORIZONTAL | wx.ST_NO_AUTORESIZE)
+        self.marker.SetFont(wx.Font(wx.FontInfo(11).FaceName("Segoe UI Symbol")))
         self.box = TextBox(self)
+        self.line = wx.Panel(self, size=(-1, 1))    # yalnızca ayraçta görünür
+        self.line.Hide()
         sizer = wx.BoxSizer(wx.HORIZONTAL)
         sizer.Add(self.handle, 0, wx.LEFT | wx.RIGHT, 6)
+        self.margin = sizer.Add((0, 0))             # iç içe bloklarda genişler
         sizer.Add(self.marker, 0)
         sizer.Add(self.box, 1)
+        sizer.Add(self.line, 1, wx.TOP | wx.BOTTOM, 10)
         self.SetSizer(sizer)
 
-    def show(self, block, theme):
+    def show(self, block, theme, selected):
         """Bloğu satıra yazar. Yalnızca değişen kısımlara dokunur."""
-        old_type, old_text, old_checked = self.shown or (None, None, None)
-        if block.text != old_text:
+        if self.shown is None or block.text != self.shown.text:
             self.box.ChangeValue(block.text)    # SetValue'dan farkı: EVT_TEXT göndermez
-        if (block.type, block.checked) != (old_type, old_checked) or theme is not self.theme:
-            self.set_look(block, theme)
-        self.shown = (block.type, block.text, block.checked)
-        self.theme = theme
+        look = (block.type, block.checked, block.color, block.indent, theme["back"], selected)
+        if look != self.look:
+            self.set_look(block, theme, selected)
+        self.look = look
+        self.shown = replace(block)
 
-    def set_look(self, block, theme):
+    def set_look(self, block, theme, selected):
         done = block.type == "todo" and block.checked
-        font = wx.Font(wx.FontInfo(FONT_SIZES.get(block.type, 11))
-                       .FaceName("Consolas" if block.type == "code" else "Segoe UI")
-                       .Bold(block.type in FONT_SIZES)
-                       .Italic(block.type == "quote")
-                       .Strikethrough(done))
-        self.box.SetFont(font)
-        self.marker.SetFont(wx.Font(wx.FontInfo(11).FaceName("Segoe UI Symbol")))
+        divider = block.type == "divider"
+        self.box.Show(not divider)
+        self.line.Show(divider)
+        self.margin.AssignSpacer(block.indent * INDENT_WIDTH, 0)
+        self.box.SetFont(wx.Font(wx.FontInfo(FONT_SIZES.get(block.type, 11))
+                                 .FaceName("Consolas" if block.type == "code" else "Segoe UI")
+                                 .Bold(block.type in FONT_SIZES)
+                                 .Italic(block.type == "quote")
+                                 .Strikethrough(done)))
 
-        self.SetBackgroundColour(theme["back"])
+        text = theme["faint"] if done else theme["text"]
+        back = theme["code"] if block.type in ("code", "callout") else theme["back"]
+        if block.color.endswith("_back"):
+            back = theme[block.color]
+        elif block.color and not done:
+            text = theme[block.color]
+        self.SetBackgroundColour(theme["select"] if selected else theme["back"])
         self.handle.SetForegroundColour(theme["faint"])
-        self.marker.SetForegroundColour(theme["accent"] if done else theme["text"])
-        self.box.SetBackgroundColour(theme["code"] if block.type == "code" else theme["back"])
-        self.box.SetForegroundColour(theme["faint"] if done else theme["text"])
+        self.marker.SetForegroundColour(theme["accent"] if done else text)
+        self.line.SetBackgroundColour(theme["faint"])
+        self.box.SetBackgroundColour(theme["select"] if selected else back)
+        self.box.SetForegroundColour(text)
         self.Refresh()
 
-    def set_marker(self, type, checked, number):
-        label = {"bullet": "•", "number": f"{number}.", "todo": "☑" if checked else "☐", "quote": "┃"}.get(type, "")
+    def set_marker(self, block, number):
+        label = {
+            "bullet": "•",
+            "number": f"{number}.",
+            "todo": "☑" if block.checked else "☐",
+            "toggle": "▾" if block.open else "▸",
+            "quote": "┃",
+            "callout": "💡",
+        }.get(block.type, "")
         if label != self.marker.GetLabel():
             self.marker.SetLabel(label)

@@ -1,21 +1,37 @@
-"""Editörü ekran dışındaki gerçek bir pencerede, tuş olayları göndererek sınar."""
+"""Editörü ekran dışındaki gerçek bir pencerede, tuş ve fare olayları göndererek sınar."""
+import random
 import unittest
+from unittest.mock import patch
 
 import wx
 
-from core.document import Block, Document
-from ui.editor import Editor
-from ui.theme import DARK
+from core.document import SHORTCUTS, Block, Document
+from ui.editor import TYPE_KEYS, Editor
+from ui.slash_menu import ITEMS, TYPES
+from ui.theme import COLOR_NAMES, DARK, LIGHT
 
 app = wx.App()
+ENTER, BACK, DELETE, ESC, TAB, UP, DOWN = (
+    wx.WXK_RETURN, wx.WXK_BACK, wx.WXK_DELETE, wx.WXK_ESCAPE, wx.WXK_TAB, wx.WXK_UP, wx.WXK_DOWN)
 
 
-class EditorTest(unittest.TestCase):
+class EditorCase(unittest.TestCase):
+    def setUp(self):
+        self.clipboard = ""    # testler kullanıcının gerçek panosuna dokunmaz
+        for name, fake in (("read_clipboard", lambda: self.clipboard), ("write_clipboard", self.set_clipboard)):
+            patcher = patch("ui.editor." + name, fake)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def set_clipboard(self, text):
+        self.clipboard = text
+
     def open(self, *blocks):
+        """Bloklar (tür, yazı, işaret, girinti) biçiminde ya da Block olarak verilir."""
         self.changes = 0
         self.frame = wx.Frame(None, size=(700, 600), pos=(-3000, 0))
         self.editor = Editor(self.frame, self.count_change)
-        self.editor.show(Document([Block(*block) for block in blocks]))
+        self.editor.show(Document([b if isinstance(b, Block) else Block(*b) for b in blocks]))
         self.frame.ShowWithoutActivating()
         self.editor.fit_all()
         self.addCleanup(self.frame.Destroy)
@@ -23,61 +39,113 @@ class EditorTest(unittest.TestCase):
     def count_change(self):
         self.changes += 1
 
-    def press(self, i, key, cursor=None, ctrl=False, alt=False):
-        box = self.editor.rows[i].box
+    # --- Kullanıcı gibi davranma ---
+
+    def press(self, key, i=None, cursor=None, ctrl=False, shift=False, alt=False):
+        """i verilmezse tuş, seçili bloklar için editörün kendisine gider."""
+        target = self.editor if i is None else self.editor.rows[i].box
         if cursor is not None:
-            box.set_cursor(cursor)
+            target.set_cursor(cursor)
         event = wx.KeyEvent(wx.wxEVT_KEY_DOWN)
-        event.SetEventObject(box)
-        event.SetKeyCode(key)
+        event.SetEventObject(target)
+        event.SetKeyCode(ord(key) if isinstance(key, str) else key)
         event.SetControlDown(ctrl)
+        event.SetShiftDown(shift)
         event.SetAltDown(alt)
-        box.GetEventHandler().ProcessEvent(event)
+        target.GetEventHandler().ProcessEvent(event)
 
     def type(self, i, text):
         for letter in text:
             self.editor.rows[i].box.WriteText(letter)
 
+    def mouse(self, kind, target, x=10, y=0, shift=False):
+        event = wx.MouseEvent(kind)
+        event.SetEventObject(target)
+        event.SetPosition(wx.Point(x, y))
+        event.SetShiftDown(shift)
+        target.GetEventHandler().ProcessEvent(event)
+
+    def drag(self, i, y):
+        self.mouse(wx.wxEVT_LEFT_DOWN, self.editor.rows[i].handle)
+        self.mouse(wx.wxEVT_MOTION, self.editor, y=y)
+        self.mouse(wx.wxEVT_LEFT_UP, self.editor, y=y)
+
+    # --- Denetim ---
+
     def check(self, *expected):
-        """Hem Document hem ekran beklenen (tür, yazı) listesini göstermeli."""
         self.assertEqual([(b.type, b.text) for b in self.editor.document.blocks], list(expected))
-        self.assertEqual([(r.shown[0], r.box.GetValue()) for r in self.editor.rows], list(expected))
+        self.check_screen()
 
-    def markers(self):
-        return [row.marker.GetLabel() for row in self.editor.rows]
+    def check_shape(self, expected):
+        blocks = self.editor.document.blocks
+        self.assertEqual("|".join("  " * b.indent + b.text for b in blocks), expected)
+        self.check_screen()
 
+    def check_screen(self):
+        """Ekran, belgenin tam karşılığı olmalı."""
+        editor, document = self.editor, self.editor.document
+        self.assertEqual([row.shown for row in editor.rows], document.blocks)
+        self.assertEqual([row.box.GetValue() for row in editor.rows], [b.text for b in document.blocks])
+        self.assertEqual([row.IsShown() for row in editor.rows], document.visible())
+        self.assertEqual(editor.GetSizer().GetItemCount(), len(document.blocks))
+        chosen = range(0)
+        if editor.selected:
+            chosen = range(editor.selected[0], document.range_end(*editor.selected))
+        self.assertEqual([i for i, row in enumerate(editor.rows) if row.look[-1]], list(chosen))
+        bottom = None
+        for i, row in enumerate(editor.rows):
+            block = document.blocks[i]
+            markers = {"bullet": "•", "number": f"{document.number(i)}.", "todo": "☑" if block.checked else "☐",
+                       "toggle": "▾" if block.open else "▸", "quote": "┃", "callout": "💡"}
+            self.assertEqual(row.marker.GetLabel(), markers.get(block.type, ""))
+            if row.IsShown():
+                if bottom is not None:
+                    self.assertGreater(row.GetPosition().y, bottom)
+                bottom = row.GetRect().GetBottom()
+
+
+class WritingTest(EditorCase):
     def test_enter_and_backspace(self):
         self.open(("text", "merhaba"))
-        self.press(0, wx.WXK_RETURN, cursor=3)
+        self.press(ENTER, 0, cursor=3)
         self.check(("text", "mer"), ("text", "haba"))
-        self.press(1, wx.WXK_BACK, cursor=0)
+        self.press(BACK, 1, cursor=0)
         self.check(("text", "merhaba"))
         self.assertEqual(self.editor.rows[0].box.get_selected_range(), (3, 3))
-        self.press(0, wx.WXK_BACK, cursor=0)
+        self.press(BACK, 0, cursor=0)
         self.check(("text", "merhaba"))
         self.assertEqual(self.changes, 2)
 
     def test_enter_with_selection_and_emoji(self):
         self.open(("text", "😀merhaba"))
-        self.press(0, wx.WXK_RETURN, cursor=4)
+        self.press(ENTER, 0, cursor=4)
         self.check(("text", "😀mer"), ("text", "haba"))
         self.editor.rows[1].box.SetSelection(1, 3)
-        self.press(1, wx.WXK_RETURN)
+        self.press(ENTER, 1)
         self.check(("text", "😀mer"), ("text", "h"), ("text", "a"))
 
     def test_delete_joins_next(self):
         self.open(("text", "a"), ("text", "b"))
-        self.press(0, wx.WXK_DELETE, cursor=1)
+        self.press(DELETE, 0, cursor=1)
+        self.check(("text", "ab"))
+        self.press(DELETE, 0, cursor=2)
         self.check(("text", "ab"))
 
-    def test_typing_and_shortcuts(self):
-        for typed, type in (("# ", "h1"), ("## ", "h2"), ("- ", "bullet"), ("1. ", "number"), ("[] ", "todo"), ("> ", "quote")):
-            self.open(("text", ""))
-            self.type(0, typed + "ığüşöçİ")
-            self.check((type, "ığüşöçİ"))
+    def test_shortcuts(self):
+        for typed, type in SHORTCUTS.items():
+            with self.subTest(typed):
+                self.open(("text", ""))
+                self.type(0, typed)
+                if type == "divider":
+                    self.check(("divider", ""), ("text", ""))
+                else:
+                    self.type(0, "ığüşöçİ")
+                    self.check((type, "ığüşöçİ"))
+
+    def test_not_shortcuts(self):
         self.open(("text", ""))
-        self.type(0, "#etiket 1/2")
-        self.check(("text", "#etiket 1/2"))
+        self.type(0, "#etiket 1/2 - 3")
+        self.check(("text", "#etiket 1/2 - 3"))
         self.assertFalse(self.editor.menu.IsShown())
 
     def test_undone_shortcut_stays_text(self):
@@ -87,81 +155,361 @@ class EditorTest(unittest.TestCase):
         self.type(0, "x")
         self.check(("text", "- x"))
 
-    def test_slash_menu(self):
+    def test_deleting_does_not_trigger_shortcut(self):
+        self.open(("text", "# x"))
+        self.editor.rows[0].box.Remove(2, 3)
+        self.check(("text", "# "))
+
+    def test_code_block(self):
+        self.open(("code", "ab"))
+        self.press(ENTER, 0, cursor=1)
+        self.check(("code", "a\nb"))
+        self.assertEqual(self.editor.rows[0].box.get_selected_range(), (2, 2))
+        self.press(TAB, 0)
+        self.check(("code", "a\n    b"))
+        self.press(ENTER, 0, ctrl=True)
+        self.check(("code", "a\n    b"), ("text", ""))
+
+    def test_type_keys(self):
+        self.open(("text", "yazı"))
+        for key, type in TYPE_KEYS.items():
+            self.press(key, 0, ctrl=True, shift=True)
+            self.check((type, "yazı"))
+
+    def test_altgr_letters_are_not_commands(self):
+        self.open(("text", "a"), ("text", "b"))
+        for key in ("Q", "D", "Z", "Y", "3", ENTER):    # AltGr, Ctrl+Alt olarak gelir
+            if key != ENTER:
+                self.press(key, 0, ctrl=True, alt=True)
+        self.check(("text", "a"), ("text", "b"))
+
+    def test_arrows_between_blocks(self):
+        self.open(("text", "abc"), ("divider", ""), ("text", "def"))
+        self.editor.focus(0, 2)
+        self.press(DOWN, 0)
+        self.assertTrue(self.editor.rows[2].box.HasFocus())
+        self.press(UP, 2)
+        self.assertTrue(self.editor.rows[0].box.HasFocus())
+        self.press(UP, 0)
+        self.assertTrue(self.editor.rows[0].box.HasFocus())
+
+
+class NestingTest(EditorCase):
+    def test_tab(self):
+        self.open(("bullet", "a"), ("bullet", "b"), ("bullet", "c"))
+        self.press(TAB, 0)
+        self.press(TAB, 1)
+        self.press(TAB, 2)
+        self.press(TAB, 2)
+        self.check_shape("a|  b|    c")
+        self.assertGreater(self.editor.rows[2].box.GetPosition().x, self.editor.rows[1].box.GetPosition().x)
+        self.press(TAB, 1, shift=True)
+        self.check_shape("a|b|  c")
+
+    def test_toggle(self):
+        self.open(("toggle", "liste"), ("text", "içerik", False, 1), ("text", "alt"))
+        self.press(ENTER, 0, ctrl=True)
+        self.assertFalse(self.editor.rows[1].IsShown())
+        self.check_screen()
+        self.press(DOWN, 0)
+        self.assertTrue(self.editor.rows[2].box.HasFocus())
+        self.mouse(wx.wxEVT_LEFT_DOWN, self.editor.rows[0].marker)
+        self.assertTrue(self.editor.rows[1].IsShown())
+        self.check_screen()
+
+    def test_undo_inside_closed_toggle(self):
+        self.open(Block("toggle", "a"), Block("text", "b", indent=1))
+        self.editor.document.set_text(1, "c")
+        self.editor.document.toggle(0)
+        self.editor.sync()
+        self.editor.undo()
+        self.editor.undo()
+        self.editor.redo()
+        self.editor.redo()
+        self.check_screen()
+
+    def test_markers(self):
+        self.open(("number", "a"), ("number", "x", False, 1), ("number", "b"), ("text", ""), ("number", "c"), ("todo", "d"))
+        self.assertEqual([row.marker.GetLabel() for row in self.editor.rows], ["1.", "1.", "2.", "", "1.", "☐"])
+        self.press(ENTER, 0, cursor=1)
+        self.check_screen()
+        self.mouse(wx.wxEVT_LEFT_DOWN, self.editor.rows[6].marker)
+        self.assertTrue(self.editor.document.blocks[6].checked)
+        self.check_screen()
+
+
+class SelectionTest(EditorCase):
+    def test_select_with_keys(self):
+        self.open(("text", "a"), ("text", "b"), ("text", "c"))
+        self.press(ESC, 1)
+        self.assertEqual(self.editor.selected, (1, 1))
+        self.press(DOWN, shift=True)
+        self.assertEqual(self.editor.selected, (1, 2))
+        self.check_screen()
+        self.press(UP, shift=True)
+        self.press(UP, shift=True)
+        self.assertEqual(self.editor.selected, (0, 1))
+        self.press(DOWN)
+        self.assertEqual(self.editor.selected, (1, 1))
+        self.press(ENTER)
+        self.assertIsNone(self.editor.selected)
+        self.assertTrue(self.editor.rows[1].box.HasFocus())
+        self.check_screen()
+
+    def test_select_from_text(self):
+        self.open(("text", "a"), ("text", "b"), ("text", "c"))
+        self.press(DOWN, 0, shift=True)
+        self.assertEqual(self.editor.selected, (0, 1))
+        self.editor.focus(0, 0)
+        self.mouse(wx.wxEVT_LEFT_DOWN, self.editor.rows[2].box, shift=True)
+        self.assertEqual(self.editor.selected, (0, 2))
+        self.editor.focus(1, 0)
+        self.assertIsNone(self.editor.selected)
+        self.editor.rows[1].box.SetSelection(0, 1)
+        self.press("A", 1, ctrl=True)
+        self.assertEqual(self.editor.selected, (0, 2))
+        self.check_screen()
+
+    def test_delete_and_undo(self):
+        self.open(("text", "a"), ("text", "b"), ("text", "c", False, 1), ("text", "d"))
+        self.press(ESC, 1)
+        self.press(DELETE)
+        self.check_shape("a|d")
+        self.assertTrue(self.editor.rows[0].box.HasFocus())
+        self.editor.undo()
+        self.check_shape("a|b|  c|d")
+        self.editor.select(0, 3)
+        self.press(BACK)
+        self.check(("text", ""))
+
+    def test_commands_keep_selection(self):
+        self.open(("text", "a"), ("text", "b"), ("text", "c"), ("text", "d"))
+        self.editor.select(1, 2)
+        self.press(TAB)
+        self.check_shape("a|  b|  c|d")
+        self.press(TAB, shift=True)
+        self.press(UP, alt=True)
+        self.check_shape("b|c|a|d")
+        self.assertEqual(self.editor.selected, (0, 1))
+        self.press(DOWN, ctrl=True, shift=True)
+        self.check_shape("a|b|c|d")
+        self.press("D", ctrl=True)
+        self.check_shape("a|b|c|b|c|d")
+        self.assertEqual(self.editor.selected, (3, 4))
+        self.press("1", ctrl=True, shift=True)
+        self.check(("text", "a"), ("text", "b"), ("text", "c"), ("h1", "b"), ("h1", "c"), ("text", "d"))
+        for _ in range(6):
+            self.editor.undo()
+        self.check_shape("a|b|c|d")
+        self.assertFalse(self.editor.document.undo_steps)
+
+    def test_selection_survives_focus_change(self):
+        self.open(("text", "a"), ("text", "b"))
+        self.editor.select(0, 1)
+        self.editor.rows[0].box.SetFocus()    # Alt+Tab ile dönünce Windows'un yaptığı
+        wx.Yield()
+        self.assertEqual(self.editor.selected, (0, 1))
+        self.check_screen()
+        self.mouse(wx.wxEVT_LEFT_DOWN, self.editor.rows[1].box)
+        self.assertIsNone(self.editor.selected)
+        self.check_screen()
+
+    def test_divider_is_selected_not_focused(self):
+        self.open(("text", "a"), ("divider", ""))
+        self.editor.focus(1, 0)
+        self.assertEqual(self.editor.selected, (1, 1))
+        self.press(ENTER)
+        self.press(BACK)
+        self.check(("text", "a"))
+
+    def test_block_menu(self):
+        self.open(("text", "iki kelime"), ("text", "b"))
+        menu = self.editor.block_menu(0, 0)
+        labels = [item.GetItemLabelText() for item in menu.GetMenuItems()]
+        self.assertEqual(labels[:4], ["Türe çevir", "Renk", "Çoğalt", "Sil"])
+        self.assertEqual(labels[-1], "2 kelime, 10 karakter")
+        for name, type in TYPES[:-1]:
+            self.choose(self.editor.block_menu(0, 0), "Türe çevir", name)
+            self.assertEqual(self.editor.document.blocks[0].type, type)
+            self.check_screen()
+        for name, color in COLOR_NAMES:
+            self.choose(self.editor.block_menu(0, 1), "Renk", name + " arka plan")
+            self.assertEqual({b.color for b in self.editor.document.blocks}, {color + "_back"})
+            self.assertEqual(self.editor.rows[1].box.GetBackgroundColour(), wx.Colour(LIGHT["select"]))
+        self.choose(self.editor.block_menu(0, 0), "Çoğalt")
+        self.assertEqual(len(self.editor.rows), 3)
+        self.choose(self.editor.block_menu(0, 1), "Sil")
+        self.check(("text", "b"))
+
+    def choose(self, menu, *path):
+        owner = menu
+        for name in path:
+            item = next(item for item in menu.GetMenuItems() if item.GetItemLabelText() == name)
+            menu = item.GetSubMenu() or menu
+        owner.ProcessEvent(wx.CommandEvent(wx.wxEVT_MENU, item.GetId()))
+
+    def test_handle_click_opens_menu(self):
+        self.open(("text", "a"), ("text", "b"))
+        opened = []
+        self.editor.PopupMenu = opened.append
+        self.mouse(wx.wxEVT_LEFT_DOWN, self.editor.rows[1].handle)
+        self.mouse(wx.wxEVT_LEFT_UP, self.editor, y=self.editor.rows[1].GetPosition().y)
+        self.assertEqual(len(opened), 1)
+        self.assertEqual(self.editor.selected, (1, 1))
+        self.assertFalse(self.editor.HasCapture())
+
+
+class MoveTest(EditorCase):
+    def test_move_with_keys(self):
+        self.open(("text", "a"), ("h1", "b"), ("text", "c"))
+        self.press(UP, 0, alt=True)
+        self.press(DOWN, 2, alt=True)
+        self.check(("text", "a"), ("h1", "b"), ("text", "c"))
+        self.press(DOWN, 0, alt=True)
+        self.check(("h1", "b"), ("text", "a"), ("text", "c"))
+        self.press("Z", 1, ctrl=True)
+        self.check(("text", "a"), ("h1", "b"), ("text", "c"))
+        self.press("Z", 1, ctrl=True, shift=True)
+        self.check(("h1", "b"), ("text", "a"), ("text", "c"))
+
+    def test_drag(self):
+        self.open(("text", "a"), ("text", "b"), ("text", "c"))
+        self.drag(0, self.editor.rows[1].GetRect().GetBottom())
+        self.check(("text", "b"), ("text", "a"), ("text", "c"))
+        self.drag(0, 5000)
+        self.check(("text", "a"), ("text", "c"), ("text", "b"))
+        self.drag(2, -5000)
+        self.check(("text", "b"), ("text", "a"), ("text", "c"))
+        self.drag(1, self.editor.rows[1].GetRect().y + 10)
+        self.check(("text", "b"), ("text", "a"), ("text", "c"))
+        self.assertFalse(self.editor.HasCapture())
+        self.assertFalse(self.editor.drop_line.IsShown())
+
+    def test_drag_selection(self):
+        self.open(("text", "a"), ("text", "b"), ("text", "c"))
+        self.editor.select(0, 1)
+        self.drag(1, 5000)
+        self.check(("text", "c"), ("text", "a"), ("text", "b"))
+        self.assertEqual(self.editor.selected, (1, 2))
+
+
+class SlashMenuTest(EditorCase):
+    def names(self):
+        return [item[0] for item in self.editor.menu.found]
+
+    def test_every_item(self):
+        for name, kind, value in ITEMS:
+            with self.subTest(name):
+                self.open(("text", ""))
+                self.type(0, "/")
+                while self.names()[self.editor.menu.list.GetSelection()] != name:
+                    self.press(DOWN, 0)
+                self.press(ENTER, 0)
+                block = self.editor.document.blocks[0]
+                self.assertEqual((block.type, block.color)[kind == "color"], value)
+                self.assertEqual(block.text, "")
+                self.assertFalse(self.editor.menu.IsShown())
+                self.check_screen()
+
+    def test_filter(self):
         self.open(("text", ""))
         self.type(0, "/baş")
-        self.assertTrue(self.editor.menu.IsShown())
-        self.press(0, wx.WXK_DOWN)
-        self.press(0, wx.WXK_RETURN)
-        self.check(("h2", ""))
-        self.assertFalse(self.editor.menu.IsShown())
+        self.assertEqual(self.names(), ["Başlık 1", "Başlık 2", "Başlık 3"])
+        self.press(UP, 0)
+        self.press(ENTER, 0)
+        self.check(("h3", ""))
+        self.type(0, "/todo")
+        self.assertEqual(self.names(), ["Yapılacak"])
 
+    def test_end_of_text(self):
+        self.open(("text", "önce sonra"))
+        self.editor.rows[0].box.set_cursor(5)
+        self.type(0, "/kod")
+        self.press(ENTER, 0)
+        self.check(("code", "önce sonra"))
+        self.assertEqual(self.editor.rows[0].box.get_selected_range(), (5, 5))
+
+    def test_close(self):
         self.open(("text", ""))
         self.type(0, "/")
-        self.press(0, wx.WXK_ESCAPE)
+        self.press(ESC, 0)
         self.assertFalse(self.editor.menu.IsShown())
         self.check(("text", "/"))
-
+        self.type(0, "x")
+        self.assertFalse(self.editor.menu.IsShown())
+        for text in ("/yokböyle", "/ ", "a/", "1/2"):
+            self.open(("text", ""))
+            self.type(0, text)
+            self.assertFalse(self.editor.menu.IsShown(), text)
         self.open(("text", ""))
-        self.type(0, "/yok")
+        self.type(0, "/")
+        self.editor.rows[0].box.Remove(0, 1)
         self.assertFalse(self.editor.menu.IsShown())
 
-    def test_slash_menu_click(self):
+    def test_click(self):
         self.open(("text", ""))
         self.type(0, "/")
         menu_list = self.editor.menu.list
         third = next(y for y in range(200) if menu_list.HitTest(wx.Point(20, y)) == 2)
-        click = wx.MouseEvent(wx.wxEVT_LEFT_DOWN)
-        click.SetPosition(wx.Point(20, third + 2))
-        menu_list.GetEventHandler().ProcessEvent(click)
+        self.mouse(wx.wxEVT_LEFT_DOWN, menu_list, 20, third + 2)
         self.check(("h2", ""))
         self.assertFalse(self.editor.menu.IsShown())
 
-    def test_type_change_keeps_text(self):
-        self.open(("text", "yazı"))
-        for type in ("h1", "h2", "bullet", "number", "todo", "quote", "code", "text"):
-            self.editor.document.set_type(0, type)
-            self.editor.sync()
-            self.check((type, "yazı"))
 
-    def test_code_block(self):
-        self.open(("code", "ab"))
-        self.press(0, wx.WXK_RETURN, cursor=1)
-        self.check(("code", "a\nb"))
-        self.assertEqual(self.editor.rows[0].box.get_selected_range(), (2, 2))
-        self.press(0, wx.WXK_RETURN, ctrl=True)
-        self.check(("code", "a\nb"), ("text", ""))
+class ClipboardTest(EditorCase):
+    def test_copy_and_paste_blocks(self):
+        self.open(Block("text", "a"), Block("toggle", "b", color="red", open=False), Block("bullet", "c", indent=1), Block())
+        self.editor.select(1, 1)
+        self.press("C", ctrl=True)
+        self.assertEqual(self.clipboard, "- b\n    - c\n")
+        self.editor.focus(3, 0)
+        self.press("V", 3, ctrl=True)
+        self.assertEqual(self.editor.document.blocks[3:5], [Block("toggle", "b", color="red"), Block("bullet", "c", indent=1)])
+        self.check_screen()
 
-    def test_markers(self):
-        self.open(("number", "a"), ("number", "b"), ("text", ""), ("number", "c"), ("todo", "d"), ("bullet", "e"))
-        self.assertEqual(self.markers(), ["1.", "2.", "", "1.", "☐", "•"])
-        self.press(0, wx.WXK_RETURN, cursor=1)
-        self.assertEqual(self.markers()[:3], ["1.", "2.", "3."])
-        click = wx.MouseEvent(wx.wxEVT_LEFT_DOWN)
-        click.SetEventObject(self.editor.rows[5].marker)
-        self.editor.rows[5].marker.GetEventHandler().ProcessEvent(click)
-        self.assertEqual(self.markers()[5], "☑")
-        self.assertTrue(self.editor.document.blocks[5].checked)
+    def test_cut_and_paste_after_selection(self):
+        self.open(("text", "a"), ("text", "b"), ("text", "c"))
+        self.editor.select(0, 0)
+        self.press("X", ctrl=True)
+        self.check(("text", "b"), ("text", "c"))
+        self.editor.select(0, 0)
+        self.press("V", ctrl=True)
+        self.check(("text", "b"), ("text", "a"), ("text", "c"))
 
-    def test_move_and_undo(self):
-        self.open(("text", "a"), ("h1", "b"), ("text", "c"))
-        self.press(0, wx.WXK_UP, alt=True)
-        self.press(2, wx.WXK_DOWN, alt=True)
-        self.check(("text", "a"), ("h1", "b"), ("text", "c"))
-        self.press(0, wx.WXK_DOWN, alt=True)
-        self.check(("h1", "b"), ("text", "a"), ("text", "c"))
-        self.press(1, ord("Z"), ctrl=True)
-        self.check(("text", "a"), ("h1", "b"), ("text", "c"))
-        self.press(1, ord("Y"), ctrl=True)
-        self.check(("h1", "b"), ("text", "a"), ("text", "c"))
+    def test_paste_other_text(self):
+        self.open(("text", "ab"))
+        self.clipboard = "X"
+        self.press("V", 0, cursor=1, ctrl=True)
+        self.check(("text", "aXb"))
+        self.clipboard = "# Başlık\n- madde\nson"
+        self.editor.rows[0].box.SetSelection(1, 2)
+        self.press("V", 0, ctrl=True)
+        self.check(("text", "a"), ("h1", "Başlık"), ("bullet", "madde"), ("text", "son"), ("text", "b"))
+        self.editor.undo()
+        self.editor.undo()
+        self.check(("text", "aXb"))
 
+    def test_paste_into_code(self):
+        self.open(("code", ""))
+        self.clipboard = "# a\n- b"
+        self.press("V", 0, ctrl=True)
+        self.check(("code", "# a\n- b"))
+
+    def test_empty_clipboard(self):
+        self.open(("text", "a"))
+        self.press("V", 0, ctrl=True)
+        self.editor.select(0, 0)
+        self.press("V", ctrl=True)
+        self.check(("text", "a"))
+
+
+class ScreenTest(EditorCase):
     def test_undo_mixed_steps(self):
         self.open(("text", ""))
         self.type(0, "abcd")
-        self.press(0, wx.WXK_RETURN, cursor=2)
-        self.editor.document.set_type(1, "h1")
-        self.editor.sync()
-        self.press(1, wx.WXK_UP, alt=True)
+        self.press(ENTER, 0, cursor=2)
+        self.press("1", 1, ctrl=True, shift=True)
+        self.press(UP, 1, alt=True)
         self.check(("h1", "cd"), ("text", "ab"))
         for expected in ([("text", "ab"), ("h1", "cd")], [("text", "ab"), ("text", "cd")], [("text", "abcd")], [("text", "")]):
             self.editor.undo()
@@ -171,47 +519,73 @@ class EditorTest(unittest.TestCase):
             self.editor.redo()
         self.check(("h1", "cd"), ("text", "ab"))
 
-    def drag(self, i, y):
-        for kind, target, height in ((wx.wxEVT_LEFT_DOWN, self.editor.rows[i].handle, 0),
-                                     (wx.wxEVT_MOTION, self.editor, y), (wx.wxEVT_LEFT_UP, self.editor, y)):
-            event = wx.MouseEvent(kind)
-            event.SetEventObject(target)
-            event.SetPosition(wx.Point(10, height))
-            target.GetEventHandler().ProcessEvent(event)
-
-    def test_drag(self):
-        self.open(("text", "a"), ("text", "b"), ("text", "c"))
-        middle = self.editor.rows[1].GetRect()
-        self.drag(0, middle.GetBottom())
-        self.check(("text", "b"), ("text", "a"), ("text", "c"))
-        self.drag(0, 5000)
-        self.check(("text", "a"), ("text", "c"), ("text", "b"))
-        self.drag(2, -5000)
-        self.check(("text", "b"), ("text", "a"), ("text", "c"))
-        self.drag(1, self.editor.rows[1].GetRect().y + 5)
-        self.check(("text", "b"), ("text", "a"), ("text", "c"))
-        self.assertFalse(self.editor.HasCapture())
-        self.assertFalse(self.editor.drop_line.IsShown())
-
     def test_box_grows(self):
         self.open(("text", "uzun kelime " * 60), ("text", "alt"))
         rows = self.editor.rows
         wide = rows[0].GetSize().height
-        self.assertGreaterEqual(rows[1].GetPosition().y, rows[0].GetRect().GetBottom())
         self.frame.SetSize((400, 600))
         self.editor.fit_all()
         self.assertGreater(rows[0].GetSize().height, wide)
-        self.assertGreaterEqual(rows[1].GetPosition().y, rows[0].GetRect().GetBottom())
+        self.check_screen()
 
     def test_page_and_theme_change(self):
-        self.open(("text", "a"), ("todo", "b", True), ("code", "c"))
+        self.open(("text", "a"), ("todo", "b", True), ("code", "c"), ("divider", ""))
+        self.editor.select(0, 1)
         self.editor.set_theme(DARK)
-        self.assertEqual(self.editor.rows[0].box.GetBackgroundColour(), wx.Colour(DARK["back"]))
+        self.assertEqual(self.editor.rows[2].box.GetBackgroundColour(), wx.Colour(DARK["code"]))
+        self.check_screen()
         self.editor.show(Document([Block("h1", "yeni")]))
         self.check(("h1", "yeni"))
         self.editor.show(Document())
         self.check(("text", ""))
         self.assertEqual(self.changes, 0)
+
+    def test_theme_colors(self):
+        self.assertEqual(set(LIGHT), set(DARK))
+        for name, color in COLOR_NAMES:
+            self.assertIn(color, LIGHT)
+            self.assertIn(color + "_back", LIGHT)
+
+    def test_random_use(self):
+        """Rastgele tuş, yazı ve fare; her adımda ekran belgeyle aynı kalmalı."""
+        for seed in range(12):
+            r = random.Random(seed)
+            self.open(("text", "abc"), ("toggle", "d"), ("bullet", "e", False, 1), ("text", "f"))
+            start = [Block(**vars(b)) for b in self.editor.document.blocks]
+            self.editor.PopupMenu = lambda menu: None
+            for step in range(60):
+                with self.subTest(seed=seed, step=step):
+                    self.random_action(r)
+                    self.check_screen()
+            while self.editor.document.undo_steps:
+                self.editor.undo()
+            self.assertEqual(self.editor.document.blocks, start)
+            self.check_screen()
+
+    def random_action(self, r):
+        editor = self.editor
+        focused = [i for i, row in enumerate(editor.rows) if row.box.HasFocus()]
+        i = None if editor.selected else focused[0] if focused else None
+        if i is None and not editor.selected or r.random() < 0.2:    # bir yere tıkla
+            i = r.choice([n for n, shown in enumerate(editor.document.visible()) if shown])
+            editor.focus(i, r.randint(0, len(editor.document.blocks[i].text)))
+            return
+        if r.random() < 0.1:
+            shown = [row for row in editor.rows if row.IsShown()]
+            self.drag(editor.rows.index(r.choice(shown)), r.randint(-20, 400))
+        elif i is not None and r.random() < 0.4:
+            box = editor.rows[i].box
+            for letter in r.choice(("a", "# ", "- ", "> ", "[] ", "---", "/kod", "/", " ", "😀", "ş")):
+                focused = [row.box for row in editor.rows if row.box.HasFocus()]
+                (focused[0] if focused else box).WriteText(letter)
+        else:
+            key, ctrl, shift, alt = r.choice((
+                (ENTER, 0, 0, 0), (ENTER, 0, 0, 0), (ENTER, 1, 0, 0), (BACK, 0, 0, 0), (BACK, 0, 0, 0), (DELETE, 0, 0, 0),
+                (TAB, 0, 0, 0), (TAB, 0, 1, 0), (ESC, 0, 0, 0), (UP, 0, 0, 0), (DOWN, 0, 0, 0), (UP, 0, 1, 0), (DOWN, 0, 1, 0),
+                (UP, 0, 0, 1), (DOWN, 0, 0, 1), ("D", 1, 0, 0), ("Z", 1, 0, 0), ("Y", 1, 0, 0), ("7", 1, 1, 0), ("0", 1, 1, 0),
+                ("C", 1, 0, 0), ("X", 1, 0, 0), ("V", 1, 0, 0), ("A", 1, 0, 0)))
+            if len(editor.rows) < 40 or key not in ("D", "V"):
+                self.press(key, i, ctrl=bool(ctrl), shift=bool(shift), alt=bool(alt))
 
 
 if __name__ == "__main__":

@@ -1,30 +1,42 @@
-"""Bir sayfanın bloklarını gösterir; klavyeyi, odağı ve sürüklemeyi yönetir."""
+"""Bir sayfanın bloklarını gösterir; klavyeyi, odağı, seçimi ve sürüklemeyi yönetir."""
 import sys
+from dataclasses import replace
 
 import wx
 from wx.lib.scrolledpanel import ScrolledPanel
 
-from core.document import SHORTCUTS, Block, Document
+from core.document import Block, Document
+from core.markdown import blocks_to_markdown, from_markdown
+from ui.block_menu import BlockMenu
 from ui.block_row import BlockRow
 from ui.slash_menu import SlashMenu
 from ui.theme import LIGHT
 
+ENTER = (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
+STEPS = {wx.WXK_UP: -1, wx.WXK_DOWN: 1}
+TYPE_KEYS = dict(zip("012345678", ("text", "h1", "h2", "h3", "todo", "bullet", "number", "toggle", "code")))
+
 
 class Editor(ScrolledPanel):
     def __init__(self, parent, on_change):
-        super().__init__(parent)
+        super().__init__(parent, style=wx.WANTS_CHARS)
         self.on_change = on_change
         self.document = Document()
         self.theme = LIGHT
-        self.rows = []
-        self.menu = SlashMenu(self, self.pick_type)
-        self.menu_row = None      # menünün açıldığı satır
-        self.dragged = None       # sürüklenen satır
+        self.rows = []             # her blok için bir satır, aynı sırada
+        self.selected = None       # seçili blokların (ilk, son) sırası
+        self.anchor = 0            # seçimin başladığı blok
+        self.copied = ("", [])     # panoya son koyduğumuz yazı ve asıl blokları
+        self.menu = SlashMenu(self, self.pick_from_menu)
+        self.menu_place = None     # "/" işaretinin (blok, imleç) yeri
+        self.dragged = None        # sürüklenen (ilk, son) sıra
+        self.drag_y = 0
         self.drop_line = wx.Panel(self, size=(-1, 3))
         self.drop_line.Hide()
         self.SetSizer(wx.BoxSizer(wx.VERTICAL))
         self.SetupScrolling(scroll_x=False)
         self.Bind(wx.EVT_SIZE, self.on_size)
+        self.Bind(wx.EVT_KEY_DOWN, self.on_select_key)
         self.Bind(wx.EVT_LEFT_DOWN, self.on_empty_click)
         self.Bind(wx.EVT_MOTION, self.on_drag)
         self.Bind(wx.EVT_LEFT_UP, self.on_drop)
@@ -35,6 +47,7 @@ class Editor(ScrolledPanel):
 
     def show(self, document):
         self.menu.Hide()
+        self.selected = None
         self.document = document
         self.sync()
         self.Scroll(0, 0)
@@ -49,17 +62,15 @@ class Editor(ScrolledPanel):
         self.theme = theme
         self.SetBackgroundColour(theme["back"])
         self.drop_line.SetBackgroundColour(theme["accent"])
-        for row, block in zip(self.rows, self.document.blocks):
-            row.show(block, theme)
+        self.show_blocks(range(len(self.rows)))
         self.Refresh()
 
     # --- Ekranı Document ile eşitleme ---
 
     def sync(self):
         """Yalnızca değişen satırları yeniler ve ilk değişen satırın sırasını döndürür."""
-        blocks = self.document.blocks
+        new = self.document.blocks
         old = [row.shown for row in self.rows]
-        new = [(block.type, block.text, block.checked) for block in blocks]
         shorter = min(len(old), len(new))
         start = 0                                    # baştan kaç satır aynı
         while start < shorter and old[start] == new[start]:
@@ -73,21 +84,37 @@ class Editor(ScrolledPanel):
             self.add_row(len(self.rows) - end)
         while len(self.rows) > len(new):
             self.remove_row(len(self.rows) - end - 1)
-        for i in range(start, len(new) - end):
-            self.rows[i].show(blocks[i], self.theme)
+        changed = set(range(start, len(new) - end))
+        self.show_blocks(range(len(new)))            # seçim rengi değişmeyen satırlarda da kalkabilir
+        visible = self.document.visible()
         for i, row in enumerate(self.rows):
-            row.set_marker(blocks[i].type, blocks[i].checked, self.document.number(i))
+            row.set_marker(new[i], self.document.number(i) if new[i].type == "number" else 0)
+            if row.IsShown() != visible[i]:
+                row.Show(visible[i])
+                changed.add(i)
         self.Layout()                                # önce genişlikler belli olur
-        for row in self.rows[start:len(new) - end]:
-            row.box.fit_height()                     # satır sayısı genişliğe bağlı
+        for i in changed:
+            self.rows[i].Layout()
+            self.rows[i].box.fit_height()            # satır sayısı genişliğe bağlı
         self.place_rows()
         self.Thaw()
         return min(start, len(new) - 1)
+
+    def show_blocks(self, numbers):
+        first, end = 0, 0
+        if self.selected:
+            first, last = self.selected
+            end = self.document.range_end(first, last)
+        for i in numbers:
+            self.rows[i].show(self.document.blocks[i], self.theme, first <= i < end)
 
     def add_row(self, i):
         row = BlockRow(self)
         row.box.Bind(wx.EVT_KEY_DOWN, self.on_key)
         row.box.Bind(wx.EVT_TEXT, self.on_text)
+        row.box.Bind(wx.EVT_TEXT_PASTE, lambda event: self.paste_into_text(self.rows.index(row)))
+        row.box.Bind(wx.EVT_LEFT_DOWN, self.on_box_click)
+        row.box.Bind(wx.EVT_SET_FOCUS, self.on_focus)
         row.box.Bind(wx.EVT_KILL_FOCUS, self.on_focus_lost)
         row.handle.Bind(wx.EVT_LEFT_DOWN, self.on_drag_start)
         row.marker.Bind(wx.EVT_LEFT_DOWN, self.on_marker_click)
@@ -116,20 +143,81 @@ class Editor(ScrolledPanel):
             row.box.fit_height()
         self.place_rows()
 
+    # --- Odak ve seçim ---
+
     def focus(self, i, cursor):
-        box = self.rows[i].box
-        box.SetFocus()
-        box.set_cursor(cursor)
+        """İmleci bloğa koyar. Yazı alanı olmayan ayraç bunun yerine seçilir."""
+        if not self.rows[i].IsShown():
+            i = self.document.neighbor(i, -1)
+        if self.document.blocks[i].type == "divider":
+            self.select(i, i)
+        else:
+            self.clear_selection()
+            box = self.rows[i].box
+            box.SetFocus()
+            box.set_cursor(cursor)
+
+    def select(self, anchor, head):
+        """anchor ile head arasındaki blokları seçer; tuşlar artık editöre gelir."""
+        self.menu.Hide()
+        self.anchor = anchor
+        self.selected = (min(anchor, head), max(anchor, head))
+        self.show_blocks(range(len(self.rows)))
+        self.SetFocusIgnoringChildren()
+        self.ScrollChildIntoView(self.rows[head])
+
+    def clear_selection(self):
+        if self.selected:
+            self.selected = None
+            self.show_blocks(range(len(self.rows)))
+
+    def on_focus(self, event):
+        event.Skip()
+        if self.selected:    # pencereye geri dönünce Windows odağı kutuya verir; seçim sürsün
+            wx.CallAfter(self.keep_selection)
+
+    def keep_selection(self):
+        if self and self.selected and self.GetTopLevelParent().IsActive():    # etkin değilken sonsuz döngü olurdu
+            self.SetFocusIgnoringChildren()
+
+    def on_focus_lost(self, event):
+        event.Skip()
+        self.menu.Hide()
+
+    def on_box_click(self, event):
+        """Shift+tık: imlecin olduğu bloktan tıklanana kadar seçer."""
+        i = self.rows.index(event.GetEventObject().GetParent())
+        focused = [n for n, row in enumerate(self.rows) if row.box.HasFocus()]
+        start = self.anchor if self.selected else focused[0] if focused else i
+        if event.ShiftDown() and start != i:
+            self.select(start, i)
+        else:
+            self.clear_selection()
+            event.Skip()
+
+    # --- Değişiklikten sonra ---
 
     def apply(self, place):
         """Document değiştikten sonra ekranı yeniler ve imleci yerine koyar."""
+        self.selected = None
         self.sync()
         self.focus(*place)
+        self.on_change()
+
+    def apply_to(self, first, last, cursor):
+        """apply gibi; ama cursor None ise (tuş seçimdeyken basıldıysa) bloklar seçili kalır."""
+        if cursor is not None:
+            self.apply((first, cursor))
+            return
+        self.selected = None
+        self.sync()
+        self.select(first, last)
         self.on_change()
 
     def go_back(self, action):
         self.menu.Hide()
         if action():
+            self.selected = None
             i = self.sync()
             self.focus(i, len(self.document.blocks[i].text))
             self.on_change()
@@ -143,83 +231,190 @@ class Editor(ScrolledPanel):
         text = row.box.GetValue()
         if text == block.text:
             return
+        typed = len(text) == len(block.text) + 1
         self.document.set_text(i, text)
-        row.shown = (block.type, text, block.checked)
+        row.shown = replace(block)
         if row.box.fit_height():
             self.place_rows()
 
         cursor = row.box.get_selected_range()[0]
-        if text[:cursor] in SHORTCUTS and self.document.shortcut(i):    # kısayolun boşluğu yeni yazıldı
+        place = self.document.shortcut(i, cursor) if typed else None
+        if place:
             self.sync()
-            self.focus(i, 0)
-        elif text == "/" and block.type != "code":
-            self.menu_row = row
+            self.focus(*place)
+        elif typed and text[cursor - 1:cursor] == "/" and text[:cursor - 1][-1:] in ("", " ") and block.type != "code":
+            self.menu_place = (i, cursor - 1)
             self.menu.open_below(row.box)
         elif self.menu.IsShown():
-            if text.startswith("/"):
-                self.menu.filter(text[1:])
+            slash = self.menu_place[1]
+            if text[slash:slash + 1] == "/" and cursor > slash and text[slash + 1:slash + 2] != " ":
+                self.menu.filter(text[slash + 1:cursor])
             else:
                 self.menu.Hide()
         self.on_change()
 
     def on_key(self, event):
+        """Metin kutusundayken basılan tuşlar."""
         box = event.GetEventObject()
         i = self.rows.index(box.GetParent())
         key = event.GetKeyCode()
         if self.menu.IsShown() and self.menu_key(key):
             return
         start, end = box.get_selected_range()
-        text = self.document.blocks[i].text
-        last = len(self.rows) - 1
-        plain = not event.HasAnyModifiers()
-
-        if key in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and event.ControlDown():
-            self.apply(self.document.insert_after(i))
-        elif key in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and not event.ShiftDown():
-            self.document.set_text(i, text[:start] + text[end:])    # seçili yazı silinir
+        block = self.document.blocks[i]
+        length = len(block.text)
+        if key == wx.WXK_TAB and block.type == "code":
+            box.WriteText("    ")
+        elif self.block_key(event, i, i, start):
+            pass
+        elif key in ENTER and not event.ShiftDown():
+            self.document.end_typing()    # seçili yazının silinmesi ayrı bir geri alma adımı olsun
+            self.remove_selected_text(i, start, end)
             self.apply(self.document.split(i, start))
         elif key == wx.WXK_BACK and start == end == 0:
-            place = self.document.merge_up(i)
-            if place:
-                self.apply(place)
-        elif key == wx.WXK_DELETE and start == end == len(text) and i < last:
-            self.document.merge_up(i + 1)
-            self.apply((i, len(text)))
-        elif key in (wx.WXK_UP, wx.WXK_DOWN) and event.AltDown():
-            self.apply((self.document.move(i, i - 1 if key == wx.WXK_UP else i + 1), start))
-        elif key == wx.WXK_UP and plain and i > 0 and self.on_edge_line(box, 0):
-            above = self.rows[i - 1].box
-            self.go_to_line(box, above, above.GetLastPosition())
-        elif key == wx.WXK_DOWN and plain and i < last and self.on_edge_line(box, box.GetLastPosition()):
-            self.go_to_line(box, self.rows[i + 1].box, 0)
-        elif event.ControlDown() and not event.AltDown() and key == ord("Z"):
-            self.undo()
-        elif event.ControlDown() and not event.AltDown() and key == ord("Y"):
-            self.redo()
+            self.apply_if(self.document.merge_up(i))
+        elif key == wx.WXK_DELETE and start == end == length:
+            self.apply_if(self.document.merge_down(i))
+        elif key == wx.WXK_ESCAPE:
+            self.select(i, i)
+        elif key in STEPS and not event.ControlDown() and self.on_edge_line(box, 0 if key == wx.WXK_UP else box.GetLastPosition()):
+            self.leave_box(i, STEPS[key], event)
+        elif event.GetModifiers() == wx.MOD_CONTROL and key == ord("A") and (start, end) == (0, length):
+            self.select(0, len(self.rows) - 1)
+        elif event.GetModifiers() == wx.MOD_CONTROL and key == ord("V"):
+            self.paste_into_text(i)
         else:
             event.Skip()    # diğer tuşları metin kutusu kendisi işler
+
+    def on_select_key(self, event):
+        """Bloklar seçiliyken basılan tuşlar."""
+        if not self.selected:
+            event.Skip()
+            return
+        first, last = self.selected
+        key = event.GetKeyCode()
+        head = last if first == self.anchor else first    # seçimin hareketli ucu
+        control = event.GetModifiers() == wx.MOD_CONTROL
+        if self.block_key(event, first, last, None):
+            pass
+        elif key in STEPS:
+            target = self.document.neighbor(head, STEPS[key])
+            if target is not None:
+                self.select(self.anchor if event.ShiftDown() else target, target)
+        elif key in ENTER or key == wx.WXK_ESCAPE:
+            self.focus(head, len(self.document.blocks[head].text))
+        elif key in (wx.WXK_BACK, wx.WXK_DELETE):
+            self.apply(self.document.delete(first, last))
+        elif control and key == ord("A"):
+            self.select(0, len(self.rows) - 1)
+        elif control and key in (ord("C"), ord("X")):
+            self.copy(first, last)
+            if key == ord("X"):
+                self.apply(self.document.delete(first, last))
+        elif control and key == ord("V"):
+            text = read_clipboard()
+            if text:
+                i, cursor = self.document.insert_after(last)
+                self.apply(self.document.insert_blocks(i, cursor, self.to_blocks(text)))
+        else:
+            event.Skip()
+
+    def block_key(self, event, first, last, cursor):
+        """Yazarken de seçiliyken de çalışan blok komutları. Tuş bir komutsa True döndürür."""
+        key = event.GetKeyCode()
+        control, shift, alt = event.ControlDown(), event.ShiftDown(), event.AltDown()
+        if control and alt:    # Türkçe klavyede AltGr: @ # { gibi harfler
+            return False
+        if control and key == ord("Z"):
+            self.redo() if shift else self.undo()
+        elif control and key == ord("Y"):
+            self.redo()
+        elif control and shift and 0 < key < 128 and chr(key) in TYPE_KEYS:
+            self.document.set_type(first, TYPE_KEYS[chr(key)], last)
+            self.apply_to(first, last, cursor)
+        elif control and not shift and key == ord("D"):
+            first, last = self.document.duplicate(first, last)
+            self.apply_to(first, last, cursor)
+        elif key in STEPS and (alt or (control and shift)):
+            new = self.document.move_step(first, last, STEPS[key])
+            self.apply_to(new, new + last - first, cursor)
+        elif key == wx.WXK_TAB and not control:
+            if self.document.shift(first, last, -1 if shift else 1):
+                self.apply_to(first, last, cursor)
+        elif control and key in ENTER:
+            if self.document.blocks[first].type in ("todo", "toggle"):
+                self.document.toggle(first)
+                self.apply_to(first, last, cursor)
+            else:
+                self.apply(self.document.insert_after(last))
+        else:
+            return False
+        return True
+
+    def apply_if(self, place):
+        if place:
+            self.apply(place)
+
+    def remove_selected_text(self, i, start, end):
+        text = self.document.blocks[i].text
+        self.document.set_text(i, text[:start] + text[end:])
 
     def on_edge_line(self, box, edge):
         """İmleç, edge konumuyla aynı görünen satırda mı? (uzun yazı birkaç satıra taşabilir)"""
         return box.PositionToCoords(box.GetInsertionPoint()).y == box.PositionToCoords(edge).y
 
-    def go_to_line(self, box, target, edge):
-        """target içinde edge'in satırına, imlecin yatay yerini koruyarak geçer."""
-        x = box.PositionToCoords(box.GetInsertionPoint()).x
-        y = target.PositionToCoords(edge).y
-        _, position = target.HitTestPos(wx.Point(x, y))
-        target.SetFocus()
-        target.SetInsertionPoint(position)
+    def leave_box(self, i, step, event):
+        """Kutunun ilk/son satırında ok tuşu: komşu bloğa geçer, Shift ile blokları seçer."""
+        target = self.document.neighbor(i, step)
+        if event.ShiftDown():
+            self.select(i, i if target is None else target)
+            return
+        while target is not None and self.document.blocks[target].type == "divider":
+            target = self.document.neighbor(target, step)
+        if target is None:
+            event.Skip()
+            return
+        box, target_box = self.rows[i].box, self.rows[target].box
+        edge = target_box.GetLastPosition() if step == -1 else 0
+        x = box.PositionToCoords(box.GetInsertionPoint()).x    # imlecin yatay yeri korunur
+        _, position = target_box.HitTestPos(wx.Point(x, target_box.PositionToCoords(edge).y))
+        target_box.SetFocus()
+        target_box.SetInsertionPoint(position)
+
+    # --- Pano ---
+
+    def copy(self, first, last):
+        blocks = self.document.blocks[first:self.document.range_end(first, last)]
+        level = min(block.indent for block in blocks)
+        blocks = [replace(block, indent=block.indent - level) for block in blocks]
+        text = blocks_to_markdown(blocks)
+        self.copied = (text, blocks)
+        write_clipboard(text)
+
+    def to_blocks(self, text):
+        """Panodaki yazı bizim kopyamızsa asıl bloklar kullanılır (renk ve açılır liste kaybolmaz)."""
+        copied_text, blocks = self.copied
+        return blocks if blocks and text == copied_text else from_markdown(text)
+
+    def paste_into_text(self, i):
+        text = read_clipboard()
+        box = self.rows[i].box
+        ours = self.copied[1] and text == self.copied[0]
+        if self.document.blocks[i].type == "code" or ("\n" not in text and not ours):
+            box.WriteText(text)
+            return
+        start, end = box.get_selected_range()
+        self.document.end_typing()
+        self.remove_selected_text(i, start, end)
+        self.apply(self.document.insert_blocks(i, start, self.to_blocks(text)))
 
     # --- "/" menüsü ---
 
     def menu_key(self, key):
         """Tuş menüye aitse işler ve True döndürür."""
-        if key == wx.WXK_UP:
-            self.menu.step(-1)
-        elif key == wx.WXK_DOWN:
-            self.menu.step(1)
-        elif key in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+        if key in STEPS:
+            self.menu.step(STEPS[key])
+        elif key in ENTER or key == wx.WXK_TAB:
             self.menu.pick()
         elif key == wx.WXK_ESCAPE:
             self.menu.Hide()
@@ -227,61 +422,75 @@ class Editor(ScrolledPanel):
             return False
         return True
 
-    def pick_type(self, type):
-        i = self.rows.index(self.menu_row)
-        self.document.set_text(i, "")
-        self.document.set_type(i, type)
-        self.apply((i, 0))
-
-    def on_focus_lost(self, event):
-        event.Skip()
-        self.menu.Hide()
+    def pick_from_menu(self, kind, value):
+        i, slash = self.menu_place
+        cursor = self.rows[i].box.get_selected_range()[0]
+        self.remove_selected_text(i, slash, cursor)    # "/başlık" yazısı silinir
+        if kind == "color":
+            self.document.set_color(i, i, value)
+        else:
+            self.document.set_type(i, value)
+        self.apply(self.document.insert_after(i) if value == "divider" else (i, slash))
 
     # --- Fare ---
 
     def on_marker_click(self, event):
         i = self.rows.index(event.GetEventObject().GetParent())
-        if self.document.blocks[i].type == "todo":
+        if self.document.blocks[i].type in ("todo", "toggle"):
             self.document.toggle(i)
             self.apply((i, len(self.document.blocks[i].text)))
 
     def on_empty_click(self, event):
         """Blokların altındaki boşluğa tıklayınca son bloğa geçer."""
         if self.rows:
-            self.focus(len(self.rows) - 1, len(self.document.blocks[-1].text))
+            i = len(self.rows) - 1
+            self.focus(i, len(self.document.blocks[i].text))
 
     def on_drag_start(self, event):
-        self.dragged = event.GetEventObject().GetParent()
+        i = self.rows.index(event.GetEventObject().GetParent())
+        if not self.selected or not self.selected[0] <= i <= self.selected[1]:
+            self.select(i, i)
+        self.dragged = self.selected
+        self.drag_y = self.ScreenToClient(event.GetEventObject().ClientToScreen(event.GetPosition())).y
         self.CaptureMouse()    # fare editörün dışına çıksa da olaylar gelmeye devam eder
 
     def on_drag(self, event):
         if not self.dragged:
             return
         y = event.GetPosition().y
+        if not self.drop_line.IsShown() and abs(y - self.drag_y) < 4:    # tıklarken el titremesi sürükleme sayılmaz
+            return
         if y < 20 or y > self.GetClientSize().height - 20:    # kenarda sayfa kayar
             self.Scroll(-1, self.GetViewStart()[1] + (-1 if y < 20 else 1))
         gap = self.gap_at(y)
         if gap < len(self.rows):
             line_y = self.rows[gap].GetPosition().y - 3
         else:
-            line_y = self.rows[-1].GetRect().GetBottom()
+            line_y = max(row.GetRect().GetBottom() for row in self.rows if row.IsShown())
         self.drop_line.SetSize(30, line_y, self.GetClientSize().width - 40, 3)
         self.drop_line.Show()
         self.drop_line.Raise()
 
     def gap_at(self, y):
-        """y yüksekliğinin üstünde kalan satır sayısı, yani bırakılacak aralık."""
-        return sum(row.GetPosition().y + row.GetSize().height / 2 < y for row in self.rows)
+        """Bırakılan bloğun önüne geleceği satırın sırası."""
+        for i, row in enumerate(self.rows):
+            if row.IsShown() and row.GetPosition().y + row.GetSize().height / 2 > y:
+                return i
+        return len(self.rows)
 
     def on_drop(self, event):
         if not self.dragged:
             return
-        i = self.rows.index(self.dragged)
+        first, last = self.dragged
         gap = self.gap_at(event.GetPosition().y)
+        clicked = not self.drop_line.IsShown()
         self.end_drag()
-        new_i = gap - 1 if gap > i else gap    # satır yerinden çıkınca alttakiler bir yukarı kayar
-        if new_i != i:
-            self.apply((self.document.move(i, new_i), 0))
+        if clicked:
+            self.PopupMenu(self.block_menu(first, last))
+            return
+        new = self.document.move_to(first, last, gap)
+        if new != first:
+            self.apply_to(new, new + last - first, None)
 
     def end_drag(self):
         self.dragged = None
@@ -289,19 +498,50 @@ class Editor(ScrolledPanel):
         if self.HasCapture():
             self.ReleaseMouse()
 
+    def block_menu(self, first, last):
+        def set_type(type):
+            self.document.set_type(first, type, last)
+            self.apply_to(first, last, None)
+
+        def set_color(color):
+            self.document.set_color(first, last, color)
+            self.apply_to(first, last, None)
+
+        return BlockMenu(self.document.count(first, last), set_type, set_color,
+                         lambda: self.apply_to(*self.document.duplicate(first, last), None),
+                         lambda: self.apply(self.document.delete(first, last)))
+
+
+def read_clipboard():
+    data = wx.TextDataObject()
+    if wx.TheClipboard.Open():
+        wx.TheClipboard.GetData(data)
+        wx.TheClipboard.Close()
+    return data.GetText().replace("\r\n", "\n")
+
+
+def write_clipboard(text):
+    if wx.TheClipboard.Open():
+        wx.TheClipboard.SetData(wx.TextDataObject(text))
+        wx.TheClipboard.Close()
+
 
 def sample_blocks():
     return [
         Block("h1", "Python projesi"),
         Block("text", "Bu sayfa editörü tek başına denemek için. Boş bir satırda / yazın."),
+        Block("callout", "Esc bloğu seçer, Tab içeri alır."),
         Block("h2", "Yapılacaklar"),
         Block("todo", "Kapsamı belirle", True),
         Block("todo", "Editörü bitir"),
-        Block("bullet", "Birinci madde"),
-        Block("bullet", "İkinci madde"),
+        Block("todo", "Testleri yaz", indent=1),
+        Block("toggle", "Açılır liste"),
+        Block("bullet", "Birinci madde", indent=1),
+        Block("bullet", "İkinci madde", indent=1),
         Block("number", "Önce bu"),
-        Block("number", "Sonra bu"),
-        Block("quote", "Az kod, az hata."),
+        Block("number", "Sonra bu", color="red"),
+        Block("divider"),
+        Block("quote", "Az kod, az hata.", color="blue_back"),
         Block("code", "def topla(a, b):\n    return a + b"),
         Block(),
     ]
@@ -312,7 +552,7 @@ if __name__ == "__main__":
     # py -m ui.editor 200   200 bloklu sayfa
     blocks = [Block("text", f"Blok {n + 1}") for n in range(int(sys.argv[1]))] if len(sys.argv) > 1 else sample_blocks()
     app = wx.App()
-    frame = wx.Frame(None, title="Editör", size=(800, 700))
+    frame = wx.Frame(None, title="Editör", size=(800, 800))
     editor = Editor(frame, on_change=lambda: None)
     editor.show(Document(blocks))
     editor.focus(len(blocks) - 1, 0)
