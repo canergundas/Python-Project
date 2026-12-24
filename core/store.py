@@ -3,6 +3,18 @@ import sqlite3
 from core.document import Block
 
 
+StoreError = sqlite3.Error
+
+
+def fold(text):
+    return (
+        text.replace("İ", "i")
+        .replace("I", "i")
+        .replace("ı", "i")
+        .lower()
+    )
+
+
 SCHEMA = (
     """
     CREATE TABLE IF NOT EXISTS page (
@@ -29,8 +41,9 @@ SCHEMA = (
 
 class Store:
     def __init__(self, path):
-        self.db = sqlite3.connect(path)
+        self.db = sqlite3.connect(path, timeout=1)
         self.db.execute("PRAGMA foreign_keys = ON")
+        self.db.create_function("fold", 1, fold)
         with self.db:
             for sql in SCHEMA:
                 self.db.execute(sql)
@@ -107,6 +120,21 @@ class Store:
                     "VALUES (?, ?, ?, ?, ?)",
                     (page_id, block.type, block.text, int(block.checked), pos),
                 )
+
+    def search(self, text):
+        query = fold(text.strip())
+        if not query:
+            return []
+        return self.db.execute(
+            "SELECT DISTINCT p.id, p.title "
+            "FROM page p "
+            "LEFT JOIN block b ON b.page_id = p.id "
+            "WHERE p.deleted = 0 "
+            "  AND (instr(fold(p.title), ?) > 0 "
+            "       OR instr(fold(coalesce(b.text, '')), ?) > 0) "
+            "ORDER BY p.pos, p.id",
+            (query, query),
+        ).fetchall()
 
     def close(self):
         self.db.close()

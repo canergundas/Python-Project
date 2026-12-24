@@ -1,5 +1,7 @@
 import wx
 
+from core.store import StoreError
+
 
 def _label(title):
     return title.strip() or "Adsız"
@@ -10,8 +12,17 @@ class Sidebar(wx.Panel):
         super().__init__(parent)
         self.store = store
         self.on_open = on_open
+        self.on_before_search = None
         self._items = {}
+        self._result_ids = []
         self._loading = False
+        self._drag_page_id = None
+
+        self.search_box = wx.SearchCtrl(self, style=wx.TE_PROCESS_ENTER)
+        self.search_box.SetDescriptiveText("Ara...")
+        self.search_box.ShowCancelButton(True)
+        self.search_box.Bind(wx.EVT_TEXT, self._on_search)
+        self.search_box.Bind(wx.EVT_SEARCHCTRL_CANCEL_BTN, self._on_search_cancel)
 
         btn_add = wx.Button(self, label="+ Sayfa")
         btn_sub = wx.Button(self, label="+ Alt Sayfa")
@@ -37,17 +48,46 @@ class Sidebar(wx.Panel):
         self.root = self.tree.AddRoot("")
         self.tree.Bind(wx.EVT_TREE_SEL_CHANGED, self._on_select)
         self.tree.Bind(wx.EVT_TREE_ITEM_MENU, self._on_context_menu)
+        self.tree.Bind(wx.EVT_TREE_BEGIN_DRAG, self._on_begin_drag)
+        self.tree.Bind(wx.EVT_TREE_END_DRAG, self._on_end_drag)
+
+        self.results = wx.ListBox(self)
+        self.results.Hide()
+        self.results.Bind(wx.EVT_LISTBOX, self._on_result_select)
 
         sizer = wx.BoxSizer(wx.VERTICAL)
+        sizer.Add(self.search_box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 6)
         sizer.Add(buttons, 0, wx.EXPAND | wx.ALL, 6)
         sizer.Add(self.tree, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
+        sizer.Add(self.results, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
         self.SetSizer(sizer)
 
+    def focus_search(self):
+        self.search_box.SetFocus()
+        self.search_box.SelectAll()
+
     def selected_page_id(self):
+        if self.results.IsShown():
+            idx = self.results.GetSelection()
+            if idx != wx.NOT_FOUND and idx < len(self._result_ids):
+                return self._result_ids[idx]
+            return None
         item = self.tree.GetSelection()
         if not item.IsOk() or item == self.root:
             return None
         return self.tree.GetItemData(item)
+
+    def _show_tree(self):
+        if not self.tree.IsShown():
+            self.results.Hide()
+            self.tree.Show()
+            self.Layout()
+
+    def _show_results(self):
+        if not self.results.IsShown():
+            self.tree.Hide()
+            self.results.Show()
+            self.Layout()
 
     def refresh(self, select_id=None):
         by_parent = {}
@@ -92,7 +132,14 @@ class Sidebar(wx.Panel):
         finally:
             dlg.Destroy()
 
-        page_id = self.store.add_page(parent_id, title)
+        try:
+            page_id = self.store.add_page(parent_id, title)
+        except StoreError as err:
+            wx.MessageBox(f"Sayfa eklenemedi: {err}", "Veritabanı Hatası", wx.OK | wx.ICON_ERROR, self)
+            return
+
+        self.search_box.ChangeValue("")
+        self._show_tree()
         self.refresh(select_id=page_id)
 
     def rename_selected(self):
@@ -112,8 +159,15 @@ class Sidebar(wx.Panel):
         finally:
             dlg.Destroy()
 
-        self.store.rename_page(page_id, title)
+        try:
+            self.store.rename_page(page_id, title)
+        except StoreError as err:
+            wx.MessageBox(f"Sayfa adı değiştirilemedi: {err}", "Veritabanı Hatası", wx.OK | wx.ICON_ERROR, self)
+            return
+
         self.refresh(select_id=page_id)
+        if self.search_box.GetValue().strip():
+            self._run_search()
 
     def delete_selected(self):
         page_id = self.selected_page_id()
@@ -130,8 +184,77 @@ class Sidebar(wx.Panel):
             return
 
         self.on_open(None)
-        self.store.delete_page(page_id)
+        try:
+            self.store.delete_page(page_id)
+        except StoreError as err:
+            wx.MessageBox(f"Sayfa silinemedi: {err}", "Veritabanı Hatası", wx.OK | wx.ICON_ERROR, self)
+            return
+
+        self.search_box.ChangeValue("")
+        self._show_tree()
         self.refresh()
+
+    def _on_search_cancel(self, event):
+        self.search_box.ChangeValue("")
+        self._show_tree()
+
+    def _on_search(self, event):
+        self._run_search()
+
+    def _run_search(self):
+        query = self.search_box.GetValue().strip()
+        if not query:
+            self._result_ids = []
+            self._show_tree()
+            return
+
+        if self.on_before_search:
+            self.on_before_search()
+
+        try:
+            matches = self.store.search(query)
+        except StoreError as err:
+            wx.MessageBox(f"Arama yapılamadı: {err}", "Veritabanı Hatası", wx.OK | wx.ICON_ERROR, self)
+            return
+
+        self._result_ids = [pid for pid, _ in matches]
+        self.results.Set([_label(title) for _, title in matches])
+        self._show_results()
+
+    def _on_result_select(self, event):
+        idx = self.results.GetSelection()
+        if idx != wx.NOT_FOUND and idx < len(self._result_ids):
+            self.on_open(self._result_ids[idx])
+
+    def _on_begin_drag(self, event):
+        item = event.GetItem()
+        if not item.IsOk() or item == self.root:
+            return
+        self._drag_page_id = self.tree.GetItemData(item)
+        event.Allow()
+
+    def _on_end_drag(self, event):
+        source_id = self._drag_page_id
+        self._drag_page_id = None
+        if source_id is None:
+            return
+
+        target_item = event.GetItem()
+        if target_item.IsOk() and target_item != self.root:
+            target_id = self.tree.GetItemData(target_item)
+        else:
+            target_id = None
+
+        try:
+            self.store.move_page(source_id, target_id)
+        except ValueError as err:
+            wx.MessageBox(str(err), "Taşıma Hatası", wx.OK | wx.ICON_WARNING, self)
+            return
+        except StoreError as err:
+            wx.MessageBox(f"Sayfa taşınamadı: {err}", "Veritabanı Hatası", wx.OK | wx.ICON_ERROR, self)
+            return
+
+        self.refresh(select_id=source_id)
 
     def _on_select(self, event):
         if self._loading:

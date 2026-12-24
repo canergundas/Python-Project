@@ -84,6 +84,29 @@ class TestStore(unittest.TestCase):
         remaining = self.store.db.execute("SELECT COUNT(*) FROM block").fetchone()[0]
         self.assertEqual(remaining, 1)
 
+    def test_search(self):
+        p_isi = self.store.add_page(None, "Fizik")
+        self.store.save_blocks(p_isi, [Block(text="ISI ve sıcaklık"), Block(text="ISI tekrar")])
+
+        p_ist = self.store.add_page(None, "İstanbul Notları")
+        self.store.save_blocks(p_ist, [Block(text="Boğaz turu")])
+
+        p_pct = self.store.add_page(None, "İndirim")
+        self.store.save_blocks(p_pct, [Block(text="%50 indirim başladı")])
+
+        p_150 = self.store.add_page(None, "Sayılar")
+        self.store.save_blocks(p_150, [Block(text="150 adet")])
+
+        p_empty = self.store.add_page(None, "Bloksuz Sayfa")
+
+        self.assertEqual(self.store.search("ısı"), [(p_isi, "Fizik")])
+        self.assertEqual(self.store.search("istanbul"), [(p_ist, "İstanbul Notları")])
+        self.assertEqual(self.store.search("%50"), [(p_pct, "İndirim")])
+        self.assertEqual(self.store.search(""), [])
+        self.assertEqual(self.store.search("   "), [])
+        self.assertEqual(self.store.search("bloksuz"), [(p_empty, "Bloksuz Sayfa")])
+        self.assertEqual(self.store.search("olmayan"), [])
+
 
 if __name__ == "__main__":
     unittest.main()

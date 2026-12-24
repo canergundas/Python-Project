@@ -1,6 +1,7 @@
 import wx
 
 from core.document import Block, Document
+from core.store import StoreError
 from ui.sidebar import Sidebar
 
 
@@ -47,15 +48,18 @@ except ImportError:
 
 class MainFrame(wx.Frame):
     AUTOSAVE_MS = 800
+    RETRY_MS = 2000
 
     def __init__(self, store):
         super().__init__(None, title="Notion Klon", size=(960, 640))
         self.SetMinSize((640, 420))
+        self.CreateStatusBar()
 
         self.store = store
         self.current_page_id = None
         self.document = None
         self.dirty = False
+        self._save_error_shown = False
 
         self.timer = wx.Timer(self)
         self.Bind(wx.EVT_TIMER, self._on_autosave, self.timer)
@@ -63,6 +67,7 @@ class MainFrame(wx.Frame):
 
         splitter = wx.SplitterWindow(self, style=wx.SP_LIVE_UPDATE)
         self.sidebar = Sidebar(splitter, self.store, self.open_page)
+        self.sidebar.on_before_search = self.save_now
         self.editor = Editor(splitter, self.on_editor_change)
         splitter.SplitVertically(self.sidebar, self.editor, 240)
         splitter.SetMinimumPaneSize(180)
@@ -76,6 +81,7 @@ class MainFrame(wx.Frame):
         if self.current_page_id is None:
             return
         self.dirty = True
+        self.SetStatusText("Değişiklikler bekleniyor...")
         self.timer.StartOnce(self.AUTOSAVE_MS)
 
     def _on_autosave(self, event):
@@ -84,25 +90,59 @@ class MainFrame(wx.Frame):
     def save_now(self):
         self.timer.Stop()
         if not self.dirty or self.current_page_id is None or self.document is None:
-            return
-        self.document.end_typing()
-        self.store.save_blocks(self.current_page_id, self.document.blocks)
+            return True
+        try:
+            self.document.end_typing()
+            self.store.save_blocks(self.current_page_id, self.document.blocks)
+        except StoreError as err:
+            self.SetStatusText("Kayıt hatası — yeniden deneniyor...")
+            if not self._save_error_shown:
+                self._save_error_shown = True
+                wx.MessageBox(
+                    f"Not kaydedilemedi ({err}).\n"
+                    "Yazınız ekranda korunuyor; kayıt otomatik olarak yeniden denenecek.",
+                    "Kayıt Hatası",
+                    wx.OK | wx.ICON_ERROR,
+                    self,
+                )
+            self.timer.StartOnce(self.RETRY_MS)
+            return False
+
         self.dirty = False
+        self._save_error_shown = False
+        self.SetStatusText("Kaydedildi")
+        return True
 
     def open_page(self, page_id):
-        self.save_now()
+        if not self.save_now():
+            return
         self.current_page_id = page_id
         if page_id is None:
             self.document = None
             self.editor.show(Document())
             self.editor.Enable(False)
             return
-        blocks = self.store.load_blocks(page_id)
+        try:
+            blocks = self.store.load_blocks(page_id)
+        except StoreError as err:
+            wx.MessageBox(f"Sayfa okunamadı: {err}", "Veritabanı Hatası", wx.OK | wx.ICON_ERROR, self)
+            return
         self.document = Document(blocks)
         self.editor.Enable(True)
         self.editor.show(self.document)
+        self.SetStatusText("")
 
     def _on_close(self, event):
-        self.save_now()
+        if not self.save_now() and event.CanVeto():
+            answer = wx.MessageBox(
+                "Son değişiklikler kaydedilemedi. Yine de çıkmak istiyor musunuz?",
+                "Kayıt Hatası",
+                wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING,
+                self,
+            )
+            if answer != wx.YES:
+                event.Veto()
+                return
+        self.timer.Stop()
         self.store.close()
         event.Skip()
