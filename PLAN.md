@@ -53,12 +53,14 @@ core/markdown.py     A    dışa aktarma (Aşama 4)
 core/store.py        B    veritabanı, arama
 ui/editor.py         A    blokları dizer, klavye ve odak
 ui/block_row.py      A    tek bloğun görünümü
+ui/slash_menu.py     A    "/" menüsü
+ui/theme.py          A    açık ve koyu renkler; bütün pencereler buradan alır
 ui/main_frame.py     B    ana pencere, otomatik kayıt
 ui/sidebar.py        B    sayfa ağacı, arama kutusu
 ui/board.py          B    pano (Aşama 4)
 gunluk/                   yapılanların günlük kaydı
 tests/__init__.py         boş dosya, testlerin bulunması için gerekli
-tests/test_document.py  tests/test_markdown.py   A
+tests/test_document.py  test_markdown.py  test_editor.py   A
 tests/test_store.py                              B
 ```
 
@@ -84,6 +86,7 @@ class Document:
     def set_type(self, i, type): ...
     def toggle(self, i): ...               # yapılacak kutusu
     def split(self, i, cursor): ...        # (blok, imleç) döndürür
+    def insert_after(self, i): ...         # altına boş blok; (blok, imleç)
     def merge_up(self, i): ...             # (blok, imleç) ya da None
     def move(self, i, new_i): ...          # yeni sırayı döndürür
     def shortcut(self, i): ...             # "# " gibi başlangıcı türe çevirir
@@ -116,6 +119,7 @@ class Editor(wx.Panel):                    # A
     def show(self, document): ...
     def undo(self): ...                    # Document.undo + ekranı yenileme; menü bunu çağırır
     def redo(self): ...
+    def set_theme(self, theme): ...        # ui/theme.py: LIGHT ya da DARK
 class Sidebar(wx.Panel):                   # B
     def __init__(self, parent, store, on_open): ...
 ```
@@ -191,8 +195,8 @@ Bilinen sınır: birden çok blok birlikte seçilemez, çünkü her blok ayrı b
 
 - **Çalıştırılarak:** `core/` sözleşmesinin tamamı geçici kodla yazıldı ve görev dosyalarındaki 14 otomatik testin hepsi geçti (Python 3.14). Geçici kod projede değil; siz kendi kodunuzu yazacaksınız.
 - **Belgelerden:** Planda geçen wxPython bileşen ve olaylarının varlığı.
-- **Gerçek pencerede:** Blok bölme, birleştirme, oklarla gezme ve kutunun büyümesi (`gunluk/2026-12-24.md`).
-- **Henüz değil:** Klavyeyle elle kullanım, blok türleri, sürükleme ve B'nin pencereleri.
+- **A kısmı:** Kod bitti, 25 otomatik test geçiyor (`gunluk/2026-12-25.md`).
+- **Henüz değil:** B'nin pencereleri ve iki kısmın birlikte çalışması.
 
 ## 10. Ekip büyürse
 
