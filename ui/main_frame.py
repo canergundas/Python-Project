@@ -71,11 +71,44 @@ class MainFrame(wx.Frame):
         self.editor = Editor(splitter, self.on_editor_change)
         splitter.SplitVertically(self.sidebar, self.editor, 240)
         splitter.SetMinimumPaneSize(180)
+        splitter.SetSashGravity(0.0)
+
+        self._build_menu()
 
         if not self.store.pages():
             self.store.add_page(None, "İlk Sayfa")
 
         self.sidebar.refresh()
+
+    def _build_menu(self):
+        bar = wx.MenuBar()
+
+        file_menu = wx.Menu()
+        m_new = file_menu.Append(wx.ID_NEW, "Yeni Sayfa\tCtrl+N")
+        m_sub = file_menu.Append(wx.ID_ANY, "Yeni Alt Sayfa\tCtrl+Shift+N")
+        file_menu.AppendSeparator()
+        m_exit = file_menu.Append(wx.ID_EXIT, "Çıkış\tCtrl+Q")
+
+        edit_menu = wx.Menu()
+        m_undo = edit_menu.Append(wx.ID_UNDO, "Geri Al\tCtrl+Z")
+        m_redo = edit_menu.Append(wx.ID_REDO, "Yinele\tCtrl+Shift+Z")
+        edit_menu.AppendSeparator()
+        m_find = edit_menu.Append(wx.ID_FIND, "Ara\tCtrl+F")
+
+        bar.Append(file_menu, "Dosya")
+        bar.Append(edit_menu, "Düzenle")
+        self.SetMenuBar(bar)
+
+        self.Bind(wx.EVT_MENU, lambda e: self.sidebar.add_page(None), m_new)
+        self.Bind(
+            wx.EVT_MENU,
+            lambda e: self.sidebar.add_page(self.sidebar.selected_page_id()),
+            m_sub,
+        )
+        self.Bind(wx.EVT_MENU, lambda e: self.Close(), m_exit)
+        self.Bind(wx.EVT_MENU, lambda e: self.editor.undo(), m_undo)
+        self.Bind(wx.EVT_MENU, lambda e: self.editor.redo(), m_redo)
+        self.Bind(wx.EVT_MENU, lambda e: self.sidebar.focus_search(), m_find)
 
     def on_editor_change(self):
         if self.current_page_id is None:
