@@ -106,6 +106,17 @@ class EditorTest(unittest.TestCase):
         self.type(0, "/yok")
         self.assertFalse(self.editor.menu.IsShown())
 
+    def test_slash_menu_click(self):
+        self.open(("text", ""))
+        self.type(0, "/")
+        menu_list = self.editor.menu.list
+        third = next(y for y in range(200) if menu_list.HitTest(wx.Point(20, y)) == 2)
+        click = wx.MouseEvent(wx.wxEVT_LEFT_DOWN)
+        click.SetPosition(wx.Point(20, third + 2))
+        menu_list.GetEventHandler().ProcessEvent(click)
+        self.check(("h2", ""))
+        self.assertFalse(self.editor.menu.IsShown())
+
     def test_type_change_keeps_text(self):
         self.open(("text", "yazı"))
         for type in ("h1", "h2", "bullet", "number", "todo", "quote", "code", "text"):

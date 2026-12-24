@@ -21,7 +21,7 @@ class SlashMenu(wx.PopupWindow):
         self.on_pick = on_pick
         self.types = []
         self.list = wx.ListBox(self, size=(170, 165))
-        self.list.Bind(wx.EVT_LISTBOX, lambda event: self.pick())
+        self.list.Bind(wx.EVT_LEFT_DOWN, self.on_click)
         self.Fit()
 
     def open_below(self, box):
@@ -41,6 +41,13 @@ class SlashMenu(wx.PopupWindow):
 
     def step(self, amount):
         self.list.SetSelection((self.list.GetSelection() + amount) % len(self.types))
+
+    def on_click(self, event):
+        # Odak almayan pencerede EVT_LISTBOX gelmez, tıklanan satırı kendimiz buluruz.
+        i = self.list.HitTest(event.GetPosition())
+        if i != wx.NOT_FOUND:
+            self.list.SetSelection(i)
+            self.pick()
 
     def pick(self):
         type = self.types[self.list.GetSelection()]

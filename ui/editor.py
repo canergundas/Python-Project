@@ -235,8 +235,7 @@ class Editor(ScrolledPanel):
 
     def on_focus_lost(self, event):
         event.Skip()
-        if event.GetWindow() is not self.menu.list:    # menüye tıklanınca kapanmasın
-            self.menu.Hide()
+        self.menu.Hide()
 
     # --- Fare ---
 
