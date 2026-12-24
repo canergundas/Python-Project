@@ -27,7 +27,10 @@
 | "/" menüsünde fareyle seç | Tür değişir, yazmaya devam edilebilir |
 | Tutamaktan (⋮⋮) bloğu sürükle | Mavi çizgi yeri gösterir, blok oraya gider |
 | Uzun sayfada bloğu alt kenara sürükle | Sayfa kayar |
-| Çok satırlı yazı yapıştır | Tek blokta kalır (bilinen sınır) |
+| Başka programdan çok satırlı yazı yapıştır | Her satır ayrı blok olur |
+| Esc, Shift+Aşağı, Ctrl+C, sonra Ctrl+V | Seçili bloklar aynen kopyalanır |
+| Tutamağa (⋮⋮) tıkla | Tür, renk, çoğalt ve sil menüsü açılır |
+| Açılır listeyi okundan kapat | Altındaki bloklar gizlenir |
 
 ## Sunumda size gelebilecek sorular
 

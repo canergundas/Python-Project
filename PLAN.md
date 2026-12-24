@@ -25,13 +25,7 @@ Web'in tek belirgin üstünlüğü görünüm. Karşılığında projenin en ön
 
 ## 2. Kapsam
 
-| Temel sürüm (Aşama 0-3) | Öne çıkaranlar (Aşama 4) | Yapılmayacaklar |
-|---|---|---|
-| İç içe sayfalar: ekle, adlandır, taşı, sil | Pano: Yapılacak / Sürüyor / Bitti | Hesap, paylaşım, eşzamanlı düzenleme |
-| Metin, başlık 1, başlık 2, madde, numaralı, yapılacak, alıntı, kod | Markdown dışa aktarma | Yapay zekâ, takvim, formül |
-| "/" menüsü, satır başı kısayolları | Çöp kutusu | Blok içinde kalın/italik |
-| Blok taşıma, geri al / yinele | Koyu tema | Görsel ve dosya ekleme |
-| Otomatik kayıt, arama | | |
+Notion'un özelliklerinin tam listesi, hangilerini yaptığımız ve yapmayacaklarımız: [KAPSAM.md](KAPSAM.md). Bölüm 1-3 A'nın, Bölüm 4 B'nin işi. Bölüm 5 (veritabanı) iki kısım birleşince başlar.
 
 ## 3. Kullanılan araçlar
 
@@ -74,25 +68,18 @@ tests/test_store.py                              B
 # core/document.py  (A yazar)
 @dataclass
 class Block:
-    type: str = "text"      # text h1 h2 bullet number todo quote code
+    type: str = "text"      # text h1 h2 h3 bullet number todo toggle quote callout code divider
     text: str = ""
     checked: bool = False
+    ...                     # girinti, renk gibi A'nın alanları; B bunları bilmek zorunda değil
+    def extra(self): ...                       # type, text ve checked dışındaki her şey, tek metin (JSON)
+    def load(type, text, checked, extra): ...  # satırdan blok kurar: Block.load(...)
 
 class Document:
     def __init__(self, blocks=None): ...   # boşsa tek boş metin bloğu
     blocks: list[Block]
-    def set_text(self, i, text): ...
     def end_typing(self): ...              # yazma duraklayınca; geri alma adımını kapatır
-    def set_type(self, i, type): ...
-    def toggle(self, i): ...               # yapılacak kutusu
-    def split(self, i, cursor): ...        # (blok, imleç) döndürür
-    def insert_after(self, i): ...         # altına boş blok; (blok, imleç)
-    def merge_up(self, i): ...             # (blok, imleç) ya da None
-    def move(self, i, new_i): ...          # yeni sırayı döndürür
-    def shortcut(self, i): ...             # "# " gibi başlangıcı türe çevirir
-    def number(self, i): ...               # numaralı maddenin sayısı
-    def undo(self): ...
-    def redo(self): ...
+    ...                                    # diğer işlemleri yalnızca Editor çağırır
 
 # core/store.py  (B yazar)
 class Store:
@@ -102,7 +89,7 @@ class Store:
     def rename_page(self, page_id, title): ...
     def move_page(self, page_id, parent_id): ...   # kendi altına ise ValueError
     def delete_page(self, page_id): ...
-    def load_blocks(self, page_id): ...    # Block listesi
+    def load_blocks(self, page_id): ...    # Block.load(type, text, checked, extra) listesi
     def save_blocks(self, page_id, blocks): ...
     def search(self, text): ...            # (id, title) listesi
     def set_status(self, page_id, status): ...     # Aşama 4
@@ -112,6 +99,7 @@ class Store:
 
 # core/markdown.py  (A yazar, Aşama 4)
 def to_markdown(title, blocks): ...        # metin döndürür
+def from_markdown(text): ...               # Block listesi döndürür
 
 # ui  (pencereyi B kurar, editörü A verir)
 class Editor(wx.Panel):                    # A
@@ -195,7 +183,7 @@ Bilinen sınır: birden çok blok birlikte seçilemez, çünkü her blok ayrı b
 
 - **Çalıştırılarak:** `core/` sözleşmesinin tamamı geçici kodla yazıldı ve görev dosyalarındaki 14 otomatik testin hepsi geçti (Python 3.14). Geçici kod projede değil; siz kendi kodunuzu yazacaksınız.
 - **Belgelerden:** Planda geçen wxPython bileşen ve olaylarının varlığı.
-- **A kısmı:** Kod bitti, 26 otomatik test geçiyor (`gunluk/2026-12-25.md`).
+- **A kısmı:** Otomatik testlerin ve ölçümlerin sonucu günlükte (`gunluk/2026-12-25.md`).
 - **Henüz değil:** B'nin pencereleri ve iki kısmın birlikte çalışması.
 
 ## 10. Ekip büyürse

@@ -40,15 +40,21 @@ CREATE TABLE block (
   type    TEXT    NOT NULL,
   text    TEXT    NOT NULL DEFAULT '',
   checked INTEGER NOT NULL DEFAULT 0,
+  extra   TEXT    NOT NULL DEFAULT '{}',  -- girinti, renk gibi alanlar; içine bakmanız gerekmez
   pos     INTEGER NOT NULL
 );
 ```
+
+`extra` sütununu A'nın kodu doldurur ve okur; blok özellikleri artsa da tablo değişmez:
+
+- **Kaydederken:** `(block.type, block.text, block.checked, block.extra())`
+- **Okurken:** `Block.load(type, text, checked, extra)`
 
 **Otomatik test** (her test geçici bir klasörde yeni dosya açar)
 
 | Test | Beklenen |
 |---|---|
-| `test_roundtrip` | Kaydet, kapat, aç: sıra, tür, işaret ve "ığüşöçİ" aynı |
+| `test_roundtrip` | Kaydet, kapat, aç: bloklar birebir aynı (`==`); "ığüşöçİ", girinti ve renk dahil |
 | `test_failed_save` | Kaydın ortasında hata çıkarsa eski içerik duruyor |
 | `test_tree` | Sayfa kendine veya alt sayfasına taşınamaz; silinince alt sayfalar ve bloklar da gider |
 
