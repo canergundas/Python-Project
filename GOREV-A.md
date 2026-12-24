@@ -20,11 +20,12 @@ Kendi otomatik testleriniz:
 
 ## Aşama 0: Editör denemesi
 
-Projenin en riskli parçası. Yalnızca metin blokları, kayıt yok. Kod geçici olabilir.
+Projenin en riskli parçası. Yalnızca metin blokları, kayıt yok. Kod `ui/editor.py` içinde hazır.
 
-- [ ] Kaydırılabilir panel (`ScrolledPanel`) içinde alt alta `ExpandoTextCtrl` kutuları
-- [ ] Enter ve satır başında Backspace (`EVT_KEY_DOWN`, `GetInsertionPoint`)
-- [ ] Yukarı/aşağı ok ile bloklar arası geçiş
+- [ ] Aşağıdaki elle testleri yap ve geçip geçmediğine karar ver
+- [ ] `ui/editor.py` dosyasını satır satır anlatabil
+
+200 blokla açmak için: `.venv\Scripts\python -m ui.editor 200`
 
 **Elle test**
 

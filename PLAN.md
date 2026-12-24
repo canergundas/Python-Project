@@ -56,6 +56,7 @@ ui/block_row.py      A    tek bloğun görünümü
 ui/main_frame.py     B    ana pencere, otomatik kayıt
 ui/sidebar.py        B    sayfa ağacı, arama kutusu
 ui/board.py          B    pano (Aşama 4)
+gunluk/                   yapılanların günlük kaydı
 tests/__init__.py         boş dosya, testlerin bulunması için gerekli
 tests/test_document.py  tests/test_markdown.py   A
 tests/test_store.py                              B
@@ -146,9 +147,9 @@ py -3 -m venv .venv
 .venv\Scripts\python -m pip install wxPython==4.4.0
 ```
 
-- [ ] `requirements.txt` ve `.gitignore` (`.venv/`, `__pycache__/`, `*.db`, `build/`, `dist/`)
-- [ ] Bölüm 5'teki imzalarla boş dosyalar; `Block` tam yazılmış olsun
-- [ ] İki bilgisayarda da boş wxPython penceresi açılıyor
+- [ ] B'nin bilgisayarında da boş wxPython penceresi açılıyor
+
+Herkes kendi dosyalarını bölüm 5'teki imzalarla oluşturur. `Block` hazır.
 
 ### Git düzeni
 
@@ -190,7 +191,8 @@ Bilinen sınır: birden çok blok birlikte seçilemez, çünkü her blok ayrı b
 
 - **Çalıştırılarak:** `core/` sözleşmesinin tamamı geçici kodla yazıldı ve görev dosyalarındaki 14 otomatik testin hepsi geçti (Python 3.14). Geçici kod projede değil; siz kendi kodunuzu yazacaksınız.
 - **Belgelerden:** Planda geçen wxPython bileşen ve olaylarının varlığı.
-- **Henüz değil:** Arayüzün gerçekten iyi çalışması. wxPython kurulmadı; bunu A'nın 0. aşaması gösterecek.
+- **Gerçek pencerede:** Blok bölme, birleştirme, oklarla gezme ve kutunun büyümesi (`gunluk/2026-12-24.md`).
+- **Henüz değil:** Klavyeyle elle kullanım, blok türleri, sürükleme ve B'nin pencereleri.
 
 ## 10. Ekip büyürse
 
