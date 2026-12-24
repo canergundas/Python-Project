@@ -195,7 +195,7 @@ Bilinen sınır: birden çok blok birlikte seçilemez, çünkü her blok ayrı b
 
 - **Çalıştırılarak:** `core/` sözleşmesinin tamamı geçici kodla yazıldı ve görev dosyalarındaki 14 otomatik testin hepsi geçti (Python 3.14). Geçici kod projede değil; siz kendi kodunuzu yazacaksınız.
 - **Belgelerden:** Planda geçen wxPython bileşen ve olaylarının varlığı.
-- **A kısmı:** Kod bitti, 25 otomatik test geçiyor (`gunluk/2026-12-25.md`).
+- **A kısmı:** Kod bitti, 26 otomatik test geçiyor (`gunluk/2026-12-25.md`).
 - **Henüz değil:** B'nin pencereleri ve iki kısmın birlikte çalışması.
 
 ## 10. Ekip büyürse
