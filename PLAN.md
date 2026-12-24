@@ -1,0 +1,201 @@
+# Notion klonu: ortak plan
+
+İki kişilik sürüm · Python + wxPython + SQLite · 24 Aralık 2026
+
+**Hedef:** İç içe sayfaları olan, içeriği bloklarla yazılan ve kendiliğinden kaydeden bir masaüstü not uygulaması.
+
+Bu dosya iki kişinin de okuyacağı ortak kısımdır. Görevler ve testler iki ayrı dosyada:
+
+- **A kısmı, Editör:** `GOREV-A.md`
+- **B kısmı, Veri ve pencere:** `GOREV-B.md`
+
+## 1. Masaüstü mü, web mi?
+
+**Karar: masaüstü, wxPython.** Web bu proje için daha verimli değil.
+
+| | wxPython masaüstü | Python ile web (NiceGUI, Reflex, Flask) |
+|---|---|---|
+| Blok editörü | Enter, Backspace ve imleç Python'da yönetilir | Bunlar tarayıcıda olur; imleç ve tuş kontrolü için JavaScript gerekir |
+| Python oranı | Uygulama kodunun tamamı | Editör kısmı JavaScript'e kayar |
+| Hocanın önerisi | Uyuyor | Uymuyor |
+| Satır satır anlatım | Tek dil, tek program | Tarayıcı, sunucu ve aradaki iletişim de anlatılır |
+| Görünüm | Daha sade | Daha kolay güzelleşir |
+
+Web'in tek belirgin üstünlüğü görünüm. Karşılığında projenin en önemli parçası Python'dan çıkardı.
+
+## 2. Kapsam
+
+| Temel sürüm (Aşama 0-3) | Öne çıkaranlar (Aşama 4) | Yapılmayacaklar |
+|---|---|---|
+| İç içe sayfalar: ekle, adlandır, taşı, sil | Pano: Yapılacak / Sürüyor / Bitti | Hesap, paylaşım, eşzamanlı düzenleme |
+| Metin, başlık 1, başlık 2, madde, numaralı, yapılacak, alıntı, kod | Markdown dışa aktarma | Yapay zekâ, takvim, formül |
+| "/" menüsü, satır başı kısayolları | Çöp kutusu | Blok içinde kalın/italik |
+| Blok taşıma, geri al / yinele | Koyu tema | Görsel ve dosya ekleme |
+| Otomatik kayıt, arama | | |
+
+## 3. Kullanılan araçlar
+
+| İş | Araç | Kaynak |
+|---|---|---|
+| Arayüz | wxPython 4.4.0 | Kurulacak tek uygulama kütüphanesi |
+| Veritabanı | `sqlite3` | Python'la gelir |
+| Test | `unittest` | Python'la gelir |
+| `.exe` paketi | PyInstaller | Yalnızca paketlerken |
+
+SQL yalnızca `sqlite3` için Python dosyasının içinde yazılır. HTML, CSS ve JavaScript yok.
+
+## 4. Dosyalar ve sahipleri
+
+```text
+main.py              B    uygulamayı başlatır
+core/document.py     A    blok işlemleri, geri al
+core/markdown.py     A    dışa aktarma (Aşama 4)
+core/store.py        B    veritabanı, arama
+ui/editor.py         A    blokları dizer, klavye ve odak
+ui/block_row.py      A    tek bloğun görünümü
+ui/main_frame.py     B    ana pencere, otomatik kayıt
+ui/sidebar.py        B    sayfa ağacı, arama kutusu
+ui/board.py          B    pano (Aşama 4)
+tests/__init__.py         boş dosya, testlerin bulunması için gerekli
+tests/test_document.py  tests/test_markdown.py   A
+tests/test_store.py                              B
+```
+
+**Kurallar:** `core/` içinde `import wx` yok, `ui/` içinde SQL yok. Diğerinin dosyasında değişiklik gerekiyorsa sahibinden isteyin.
+
+## 5. Ortak sözleşme
+
+İki kısım yalnızca buradan birbirine bağlanır. İkiniz de onaylamadan değiştirmeyin.
+
+```python
+# core/document.py  (A yazar)
+@dataclass
+class Block:
+    type: str = "text"      # text h1 h2 bullet number todo quote code
+    text: str = ""
+    checked: bool = False
+
+class Document:
+    def __init__(self, blocks=None): ...   # boşsa tek boş metin bloğu
+    blocks: list[Block]
+    def set_text(self, i, text): ...
+    def end_typing(self): ...              # yazma duraklayınca; geri alma adımını kapatır
+    def set_type(self, i, type): ...
+    def toggle(self, i): ...               # yapılacak kutusu
+    def split(self, i, cursor): ...        # (blok, imleç) döndürür
+    def merge_up(self, i): ...             # (blok, imleç) ya da None
+    def move(self, i, new_i): ...          # yeni sırayı döndürür
+    def shortcut(self, i): ...             # "# " gibi başlangıcı türe çevirir
+    def number(self, i): ...               # numaralı maddenin sayısı
+    def undo(self): ...
+    def redo(self): ...
+
+# core/store.py  (B yazar)
+class Store:
+    def __init__(self, path): ...
+    def pages(self): ...                   # (id, parent_id, title, status) listesi
+    def add_page(self, parent_id, title): ...
+    def rename_page(self, page_id, title): ...
+    def move_page(self, page_id, parent_id): ...   # kendi altına ise ValueError
+    def delete_page(self, page_id): ...
+    def load_blocks(self, page_id): ...    # Block listesi
+    def save_blocks(self, page_id, blocks): ...
+    def search(self, text): ...            # (id, title) listesi
+    def set_status(self, page_id, status): ...     # Aşama 4
+    def trash_page(self, page_id): ...             # Aşama 4, alt sayfalarla birlikte
+    def restore_page(self, page_id): ...           # Aşama 4; üst sayfası çöpteyse en üste gelir
+    def close(self): ...
+
+# core/markdown.py  (A yazar, Aşama 4)
+def to_markdown(title, blocks): ...        # metin döndürür
+
+# ui  (pencereyi B kurar, editörü A verir)
+class Editor(wx.Panel):                    # A
+    def __init__(self, parent, on_change): ...
+    def show(self, document): ...
+    def undo(self): ...                    # Document.undo + ekranı yenileme; menü bunu çağırır
+    def redo(self): ...
+class Sidebar(wx.Panel):                   # B
+    def __init__(self, parent, store, on_open): ...
+```
+
+**Akış:** Kullanıcı yazar → `Editor` `Document`'ı değiştirir ve `on_change()` çağırır → `MainFrame` 0,8 saniye bekler → `document.end_typing()` ve `store.save_blocks(...)`.
+
+**Veri dosyası:** Kullanıcı klasöründe `NotionKlon/notlar.db`. Programın yanına koymayın; tek dosyalık `.exe` geçici klasörden çalıştığı için notlar kaybolabilir. Denemede başka dosya vermek için: `main.py deneme.db`.
+
+## 6. Birlikte ilerleyiş
+
+| Aşama | A: Editör | B: Veri ve pencere | Birleşince |
+|---|---|---|---|
+| Hazırlık | Birlikte: repo, sanal ortam, sözleşme dosyaları | Birlikte | Boş pencere iki bilgisayarda da açılıyor |
+| 0 | Editör denemesi | `Store` ve testleri | Editör yolu kesinleşiyor |
+| 1 | `Document` ve gerçek editör | Pencere, sayfa ağacı, otomatik kayıt | Yazılan not kaybolmuyor |
+| 2 | Blok türleri, "/" menüsü | Arama, sayfa taşıma, hata mesajları | Gerçek bir not tutulabiliyor |
+| 3 | Taşıma, geri alma | Demo verisi, README, ilk `.exe` | **Teslim edilebilir sürüm** |
+| 4 | Markdown, koyu tema | Pano, çöp kutusu | Öne çıkaranlar tamam |
+| 5 | Birlikte: son test, paket, kod provası | Birlikte | Teslim |
+
+Süre daralırsa 4. aşamadan kısın, 5. aşamayı atlamayın. Bir aşamanın testleri geçmeden sonrakine geçmeyin.
+
+### Hazırlık (birlikte)
+
+```powershell
+git clone https://github.com/canergundas/Python-Project.git
+cd Python-Project
+py -3 -m venv .venv
+.venv\Scripts\python -m pip install wxPython==4.4.0
+```
+
+- [ ] `requirements.txt` ve `.gitignore` (`.venv/`, `__pycache__/`, `*.db`, `build/`, `dist/`)
+- [ ] Bölüm 5'teki imzalarla boş dosyalar; `Block` tam yazılmış olsun
+- [ ] İki bilgisayarda da boş wxPython penceresi açılıyor
+
+### Git düzeni
+
+- Dallar: `a/asama-1`, `b/asama-1` gibi. `main` her zaman çalışır.
+- Aşama testleri geçince birleştirin. Birleştirmeden önce diğeri kodu okur ve kendi cümleleriyle anlatır.
+
+## 7. Birleştirme testleri
+
+Her aşamada iki dal birleşince **ikiniz birlikte** yaparsınız. Önce bütün otomatik testler:
+
+```powershell
+.venv\Scripts\python -m unittest
+```
+
+| Aşama | Yapılacak | Beklenen |
+|---|---|---|
+| 1 | Sayfa aç, üç blok yaz, 2 saniye bekle, programı kapat ve aç | Üç blok aynı sırada duruyor |
+| 1 | Bir harf yaz ve hemen başka sayfaya geç, geri dön | Harf duruyor |
+| 1 | Bir harf yaz ve pencereyi hemen kapat, yeniden aç | Harf duruyor |
+| 2 | 8 türden birer blok yaz, kapat ve aç | Tür, işaret ve yazı aynı |
+| 2 | Yeni yazdığın bir kelimeyi hemen ara | Sayfa sonuçlarda çıkıyor |
+| 3 | Blok taşı, geri al, kapat ve aç | Geri alınmış hâli kayıtlı |
+| 3 | `.exe` dosyasını Python'suz bilgisayarda çalıştır, not yaz, kapat ve aç | Açılıyor, not duruyor |
+| 4 | Karta tıkla, içeriğini değiştir, panoya dön | Değişiklik kayıtlı, kart aynı sütunda |
+| 5 | Demoyu baştan sona iki kez yap | Hata yok |
+
+**Hata çıkarsa:** Önce hatayı gösteren bir test yazın (`core/` içindeyse), sonra düzeltin.
+
+## 8. Son aşama: teslim ve sunum
+
+- [ ] Bütün otomatik testler ve 1-4. aşamaların birleştirme testleri yeniden geçiyor
+- [ ] README: kurulum, çalıştırma, özellikler, bilinen sınırlar
+- [ ] Demonun kısa ekran kaydı (yedek)
+- [ ] **Rol değişimi:** A, B'nin dosyalarını satır satır anlatır; B de A'nınkileri
+
+Bilinen sınır: birden çok blok birlikte seçilemez, çünkü her blok ayrı bir metin kutusudur. Sorulursa açıkça söyleyin.
+
+## 9. Bu planda ne doğrulandı?
+
+- **Çalıştırılarak:** `core/` sözleşmesinin tamamı geçici kodla yazıldı ve görev dosyalarındaki 14 otomatik testin hepsi geçti (Python 3.14). Geçici kod projede değil; siz kendi kodunuzu yazacaksınız.
+- **Belgelerden:** Planda geçen wxPython bileşen ve olaylarının varlığı.
+- **Henüz değil:** Arayüzün gerçekten iyi çalışması. wxPython kurulmadı; bunu A'nın 0. aşaması gösterecek.
+
+## 10. Ekip büyürse
+
+| Yeni kişi | Devralacağı iş | Kimden |
+|---|---|---|
+| 3. | Pano ve çöp kutusu | B |
+| 4. | Blok türleri ve koyu tema | A |
+| 5. | Arama, Markdown, demo ve README | A ve B |
