@@ -1,2 +1,2 @@
-# Python_Project
+# Python-Project
 Python Project Notion Clone
