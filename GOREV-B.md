@@ -1,150 +1,148 @@
 # B kısmı: Veri ve pencere
 
-Önce `PLAN.md` dosyasını okuyun; sözleşme ve ortak testler orada.
+## Son güncelleme: 25 Aralık 2026
 
-**Sorumluluk:** Notların saklanması ve editörün çevresindeki her şey. Veritabanı, ana pencere, sayfa ağacı, arama, pano.
+Bu bölüm A'nın her gönderiminde yenilenir. Eski kayıtlar `gunluk/` klasöründe.
 
-**Dosyalar:** `main.py`, `core/store.py`, `ui/main_frame.py`, `ui/sidebar.py`, `ui/board.py`, `tests/test_store.py`
+**Eklenen ve değişen**
 
-**A'yı beklemeden çalışma:** Gerçek editör gelene kadar sağ tarafa düz bir `wx.TextCtrl` koyun: her satır bir metin bloğu olsun. Sözleşme aynı kaldığı için sonra yalnızca bu parça değişir.
+- **Bloklar:** başlık 3, ayraç, açılır liste, bilgi kutusu, Tab ile iç içe bloklar
+- **Düzenleme:** blok seçme, kopyala/yapıştır, çoğaltma, renk, ⋮⋮ menüsü
+- **Yazı:** kalın, italik, altı ve üstü çizili, kod, tıklanabilir web adresi
+- **Markdown:** `from_markdown(text)` eklendi, artık içe aktarma da yapılabilir
+- **Sayfa bağlantıları (yeni):** `[[` ile bağlantı, `/` menüsünden alt sayfa ve içindekiler. Pencereye bağlanması 6. iş
+- **Veritabanı (yeni):** bir sayfa tablo, liste ya da pano olabiliyor; alt sayfaları satır oluyor. Pencereye bağlanması 5. iş
+- **Sürüm geçmişi (yeni):** sayfanın eski hâllerini saklar, eskisine döner. Pencereye bağlanması 4. iş
+- **Sözleşme:** `Block.extra()` ve `Block.load(...)` eklendi (`PLAN.md` bölüm 5)
+
+**Bakman gerekenler**
+
+| Dosya | Neye bak |
+|---|---|
+| `core/document.py` | Yalnızca `Block` sınıfı: `extra()` ve `load()`. Kaydederken bunları kullanacaksın |
+| `core/markdown.py` | `to_markdown` ve `from_markdown`; menüye bağlayacaksın |
+| `core/history.py`, `ui/history_dialog.py` | Kaç dakikada bir sürüm açıldığı ve `HistoryDialog`; menüye bağlayacaksın |
+| `ui/database_view.py` | `DatabaseView(parent, store, on_open, on_change)`, `show(page_id)` ve `commit()`. `Store`'dan yalnızca `add_page`, `rename_page`, `trash_page` ve `db` kullanır |
+| `ui/theme.py` | `LIGHT` ve `DARK` renkleri. Şu an Çini renkleri var ama **değişecek**: görünüş Notion'un koyu temasına çevriliyor |
+| `KAPSAM.md` | Notion'un hangi özelliklerini yapıyoruz, hangilerini yapmıyoruz |
+
+**Sana düşen:** Önce 1. iş (`extra` sütunu); o bitene kadar girinti, renk ve kalın/italik sayfa yeniden açılınca kayboluyor. Hemen ardından "Düzeltilecek hatalar", ilk ikisi yanlış sayfayı silebiliyor ya da yazıyı ezebiliyor.
+
+**A'da yapılıyor (sen başlama):** Notion görünüşü. Bitince burada yazacak.
+
+**Denenmeyen:** Editör yalnızca Windows'ta çalıştırıldı. Mac'te açarsan gördüğün farkları yaz.
+
+**Dosyalar:** `main.py`, `core/store.py`, `ui/main_frame.py`, `ui/sidebar.py`, `ui/board.py`, `demo_data.py`, `tests/test_store.py`
+
+Aşama 0-4 `b/asama-4` dalında bitti. İki dal geçici bir kopyada birleştirilip denendi (25 Aralık 2026): çakışma yok, gerçek editör pencereye kendiliğinden takılıyor, kayıt, arama ve pano çalışıyor. **Tek eksik:** girinti, renk ve kalın/italik kaydedilmiyor (1. iş).
+
+## Başlamadan
 
 ```powershell
-.venv\Scripts\python main.py deneme.db
+git fetch
+git switch -c b/asama-5 origin/b/asama-4
+git merge origin/a/notion-kapsam
+.venv\Scripts\python -m unittest
 ```
 
-Kendi otomatik testleriniz:
+## Kararlar
 
-```powershell
-.venv\Scripts\python -m unittest tests.test_store
-```
+- **Tasarım: Notion'un koyu teması.** Çini'den vazgeçildi. Renkleri ve ölçüleri A `ui/theme.py` içinde hazırlıyor; kenar çubuğu, pano ve pencere bunları kullanacak. Kendi renginizi yazmayın ve görünüşe başlamayın; dosya gelene kadar 1. işle ve hatalarla ilerleyin.
+- **Masaüstü, internetsiz, tek kullanıcı.** Hesap, paylaşım, yorum ve yapay zekâ yok. Tam liste: `KAPSAM.md`.
+- **Yazı biçimi ve renk A'nın verisi.** `Store` bunları okumadan `extra` sütununda saklar.
+- **Veritabanı, sürüm geçmişi ve sayfa bağlantıları A'da.** Kendi tablolarını kendileri kurar, `Store` değişmez.
 
-## Aşama 0: Store
+## 1. Blokların bütün bilgisini kaydetme (önce bu)
 
-- [ ] Tablolar (aşağıda) ve her bağlantıda `PRAGMA foreign_keys = ON`
-- [ ] Sayfa işlemleri; `move_page` kendi altına taşımayı reddeder
-- [ ] `save_blocks`: sayfanın bloklarını siler ve yeniden yazar, ikisi tek işlemde (`with self.db:`)
-- [ ] Değerler her zaman `?` ile verilir, SQL metnine eklenmez
+Blokların artık girintisi, rengi ve yazı biçimi var. Hepsi tek sütunda durur; içine bakmanız gerekmez.
 
-```sql
-CREATE TABLE page (
-  id        INTEGER PRIMARY KEY,
-  parent_id INTEGER REFERENCES page(id) ON DELETE CASCADE,
-  title     TEXT    NOT NULL DEFAULT '',
-  pos       INTEGER NOT NULL DEFAULT 0,
-  status    TEXT,                         -- pano sütunu; panoda değilse NULL
-  deleted   INTEGER NOT NULL DEFAULT 0    -- çöp kutusu
-);
-CREATE TABLE block (
-  id      INTEGER PRIMARY KEY,
-  page_id INTEGER NOT NULL REFERENCES page(id) ON DELETE CASCADE,
-  type    TEXT    NOT NULL,
-  text    TEXT    NOT NULL DEFAULT '',
-  checked INTEGER NOT NULL DEFAULT 0,
-  pos     INTEGER NOT NULL
-);
-```
-
-**Otomatik test** (her test geçici bir klasörde yeni dosya açar)
+- [ ] `block` tablosuna sütun: `extra TEXT NOT NULL DEFAULT '{}'`
+- [ ] Var olan `notlar.db` dosyaları: `CREATE TABLE IF NOT EXISTS` eski tabloya sütun eklemez. `PRAGMA table_info(block)` ile bakın, `extra` yoksa `ALTER TABLE block ADD COLUMN ...` çalıştırın
+- [ ] `save_blocks`: `extra` sütununa `block.extra()` yazılır
+- [ ] `load_blocks`: satır `Block.load(type, text, checked, extra)` ile bloğa çevrilir
 
 | Test | Beklenen |
 |---|---|
-| `test_roundtrip` | Kaydet, kapat, aç: sıra, tür, işaret ve "ığüşöçİ" aynı |
-| `test_failed_save` | Kaydın ortasında hata çıkarsa eski içerik duruyor |
-| `test_tree` | Sayfa kendine veya alt sayfasına taşınamaz; silinince alt sayfalar ve bloklar da gider |
+| `test_roundtrip` | Şu blok da aynen dönüyor: `Block("todo", "iç", True, indent=1, color="red", styles="11")` |
+| `test_old_file` | `extra` sütunu olmayan eski dosya açılıyor, notlar duruyor |
 
-**Elle test:** `Store` ile bir dosya oluşturun, programı kapatıp aynı dosyayı yeniden açın. Sayfalar duruyor olmalı.
+## Düzeltilecek hatalar
 
-## Aşama 1: Pencere, sayfa ağacı, otomatik kayıt
+İki kısım birleştirilip bağımsız olarak incelendi. "Denendi" yazanlar çalıştırılarak görüldü.
 
-- [ ] Ana pencere: solda `Sidebar`, sağda editör (`wx.SplitterWindow`)
-- [ ] Sayfa ağacı (`wx.TreeCtrl`): ekleme, alt sayfa ekleme, adlandırma, onaylı silme
-- [ ] Otomatik kayıt (`wx.Timer.StartOnce`): son tuştan 0,8 sn sonra
-- [ ] Sayfa değişirken ve pencere kapanırken beklemeden kayıt
-- [ ] İlk açılışta veri klasörünü ve boş bir sayfa oluşturma
+- [ ] **Sayfa okunamazsa başka sayfanın üstüne yazılabilir** (`main_frame.py`, `open_page`). `current_page_id`, `load_blocks` başarılı olmadan değişiyor; okuma hata verirse editörde eski sayfa kalıyor ve ilk tuşta yeni sayfanın üstüne kaydediliyor. Önce okuyun, sonra `current_page_id` değiştirin.
+- [ ] **Aramadan sonra yanlış sayfa siliniyor** (`sidebar.py`, `_on_result_select`). Alfa açıkken Beta'yı arayıp açın, aramayı kapatın: editörde Beta, ağaçta Alfa seçili, "Sil" Alfa'yı siliyor. Sonuç açılırken `select_page(id)` çağırın. Denendi.
+- [ ] **Pano açıkken Ctrl+Z görünmeyen sayfayı değiştiriyor** (`main_frame.py`). Pano açıkken geri al çalışmasın; arama kutusundayken Ctrl+Z arama yazısını geri alsın. Denendi.
+- [ ] **Ad değiştirince ya da sayfa taşıyınca geri alma geçmişi siliniyor**, taşınan sayfa kendiliğinden açılıyor (`sidebar.py`, `refresh`). Açık sayfa değişmediyse yeniden yüklemeyin. Denendi.
+- [ ] **Üst sayfa geri yüklenince daha önce ayrıca silinen alt sayfa da dönüyor** (`store.py`, `restore_page`). Denendi.
+- [ ] `SimpleEditor` ve `try / except ImportError` kalksın: editörde bir hata olursa düz kutu açılır ve bütün biçimler silinerek kaydedilir.
+- [ ] Sayfayı kendi üstüne bırakınca hata penceresi açılıyor; sessizce geçilsin.
 
-**Otomatik test:** Aşama 0 testleri yeniden geçiyor.
+Her düzeltmenin `core/` tarafında testi olsun.
 
-**Elle test**
+## 2. Editörün hazır özelliklerini menüye bağlama
 
-| Yapılacak | Beklenen |
-|---|---|
-| Üç seviye iç içe sayfa ekle, programı kapat ve aç | Ağaç aynı |
-| Alt sayfası olan sayfayı sil, "Hayır" de | Hiçbir şey silinmez |
-| Aynısını "Evet" ile yap | Sayfa ve altındakiler gider, başka bir sayfa açılır |
-| Bütün sayfaları sil | Program çökmez, yeni sayfa eklenebilir |
-| Sayfa adını boş bırak | Ağaçta "Adsız" görünür |
+- [ ] **Markdown dışa aktar:** `to_markdown(title, blocks)` metin döndürür; `wx.FileDialog` ile `.md` olarak UTF-8 kaydedin
+- [ ] **Markdown içe aktar:** `from_markdown(text)` blok listesi döndürür; yeni sayfa açıp `save_blocks` ile yazın
+- [ ] **Koyu tema:** `editor.set_theme(DARK)` ya da `LIGHT` (`ui/theme.py`). Pencerenin geri kalanı da renklerini buradan alır
+- [ ] **Notion görünüşü:** A'nın renkleri gelince kenar çubuğu, arama kutusu, düğmeler ve panoya uygulayın
 
-Sonra A ile birlikte: `PLAN.md` bölüm 7, Aşama 1. Geçici metin kutusu yerine `Editor` bu aşamada takılır.
+## 3. Sayfalar için yeni Store fonksiyonları
 
-## Aşama 2: Arama, sayfa taşıma, hatalar
+Sırayla yapın; her biri testiyle birlikte biter. `pages()` aynı dört değeri döndürmeye devam etsin, yoksa ağaç ve pano bozulur.
 
-- [ ] `fold()`: `İ`, `I`, `ı` harflerini `i` yapar, kalanı küçültür. Python'un `lower()` metodu tek başına Türkçe aramada yetmez
-- [ ] `search`: `fold`'u `create_function` ile SQLite'a tanıtın, `instr` ile arayın. Hiç bloğu olmayan sayfada `text` NULL gelir ve `fold` hata verir; `coalesce(text, '')` kullanın
-- [ ] Aramadan önce bekleyen kaydı yazma
-- [ ] Sonuç listesi; tıklayınca sayfa açılır
-- [ ] Ağaçta sürükleyerek sayfa taşıma
-- [ ] Kayıt hatasında mesaj; yazı ekranda kalır ve yeniden denenir. Bağlantıyı `timeout=1` ile açın, yoksa kilitli dosyada pencere 5 saniye donar
+| Fonksiyon | Ne yapar | Arayüzde |
+|---|---|---|
+| `duplicate_page(page_id)` | Sayfayı, alt sayfalarını ve bloklarını kopyalar; yeni sayfanın id'sini döndürür. Tek işlemde (`with self.db:`), yarım kopya kalmaz | Sağ tık: "Çoğalt" |
+| `page_path(page_id)` | En üstten bu sayfaya kadar `(id, title)` listesi | Editörün üstünde "Dersler / Python / Notlar" yolu |
+| `set_favorite(page_id, value)` ve `favorites()` | `page` tablosuna `favorite` sütunu; `favorites()` çöpte olmayanların `(id, title)` listesi | Ağacın üstünde favoriler |
+| `move_page(page_id, parent_id, before_id=None)` | `before_id` verilirse sayfa onun önüne girer ve kardeşlerin `pos` değeri yeniden yazılır; verilmezse bugünkü gibi sona gider | Ağaçta sıralama |
 
-**Otomatik test**
+Sonra, yeni Store fonksiyonu gerekmeden:
 
-| Test | Beklenen |
-|---|---|
-| `test_search` | "ısı" → "ISI", "istanbul" → "İstanbul", "%50" düz yazı gibi aranır; boş arama sonuç vermez; bir sayfa bir kez çıkar; bloksuz sayfa hata vermez |
+- [ ] Ctrl+K ile hızlı geçiş (`search` sonucundan sayfa açma)
+- [ ] Sayfa adını editörün üstünde tıklayıp değiştirme; yeni sayfa pencere sormadan "Adsız" açılsın
+- [ ] Geri / ileri (Alt+Sol, Alt+Sağ)
+- [ ] Son açılan sayfa ve kapalı dallar hatırlansın; şu an her işlemde bütün ağaç açılıyor
 
-**Elle test**
+## 4. Sürüm geçmişini bağlama
 
-| Yapılacak | Beklenen |
-|---|---|
-| Sayfayı kendi alt sayfasının üstüne sürükle | Açıklayıcı mesaj, ağaç değişmez |
-| Arama kutusunu temizle | Ağaç geri gelir |
-| Veri dosyasını başka bir programda kilitle ve yaz | Mesaj çıkar, yazı kaybolmaz; kilit kalkınca kaydedilir |
+1. iş bittikten sonra. Tabloyu `History` kendisi kurar, `Store` değişmez.
 
-Sonra A ile birlikte: Aşama 2 birleştirme testleri.
+- [ ] Açılışta: `self.history = History(self.store.db)`
+- [ ] Sayfa açılınca ve her başarılı kayıttan sonra: `self.history.add(page_id, blocks)`. Son sürüm 10 dakikadan yeniyse kendisi bir şey yapmaz
+- [ ] Sayfa menüsüne "Sürüm geçmişi…":
 
-## Aşama 3: Sağlamlaştırma ve ilk paket
+```python
+with HistoryDialog(self, self.history, self.current_page_id) as dialog:
+    if dialog.ShowModal() == wx.ID_OK:
+        self.editor.restore(dialog.chosen_blocks())    # Ctrl+Z ile vazgeçilebilir
+```
 
-- [ ] Menüler: yeni sayfa, ara, geri al / yinele (`Editor.undo()` / `redo()`)
-- [ ] Sunum için örnek içerik üreten küçük bir Python betiği
-- [ ] README: kurulum ve çalıştırma
-- [ ] PyInstaller ile ilk `.exe`. Paket sorunları sona kalmasın
+Deneme: bir sayfaya yazın, hepsini silin, eski sürüme dönün, programı kapatıp açın; yazı durmalı.
 
-**Otomatik test:** `test_document` ve `test_store` birlikte geçiyor.
+## 5. Veritabanını bağlama
 
-**Elle test**
+1. iş ve "Düzeltilecek hatalar" bittikten sonra. Tabloları `DatabaseView` kendisi kurar, `Store` değişmez.
 
-| Yapılacak | Beklenen |
-|---|---|
-| Menüdeki her komutu bir kez çalıştır | Hepsi çalışır |
-| 100 sayfalık dosyayı aç | Ağaç ve arama takılmaz |
-| Pencereyi küçült ve büyüt | Hiçbir parça kaybolmaz |
-| README'yi boş bir klasörde adım adım uygula | Program açılır |
+- [ ] Editörün yanına, gizli: `self.database_view = DatabaseView(parent, self.store, self.open_page, on_change)`. `on_change` sayfa ağacını yeniler ama açık sayfayı yeniden yüklemez
+- [ ] Sayfa açılınca: `self.database_view.data.load(page_id)` `None` değilse editör yerine `DatabaseView` görünür ve `show(page_id)` çağrılır
+- [ ] Sayfa menüsüne "Veritabanına çevir": `self.database_view.data.save(page_id, Database.new())`, sonra sayfa yeniden açılır
+- [ ] Sayfa menüsüne "Normal sayfaya çevir": **önce onay sorun**, sonra `data.remove(page_id)`. Satırlar sayfa olarak kalır ama Durum, Tarih gibi bütün değerleri silinir
+- [ ] Pencere kapanmadan ve başka sayfaya geçmeden önce `self.database_view.commit()`; yoksa yarım yazılmış hücre kaybolur
+- [ ] Sizin `ui/board.py` panonuz şimdilik kalsın. Bu bağlanınca ikisini karşılaştırıp birini seçeceğiz
 
-Sonra A ile birlikte: Aşama 3 birleştirme testleri. **Bundan sonrası ek özellik.**
+Deneme: sayfayı veritabanına çevirin, iki satır ekleyin, tarih yazın, panoda kart taşıyın, kapatıp açın; hepsi durmalı.
 
-## Aşama 4: Pano ve çöp kutusu
+## 6. Sayfa bağlantılarını bağlama
 
-- [ ] Pano: açık sayfanın alt sayfaları üç sütunda kart olur. Yeni tablo gerekmez, sütun bilgisi `status` alanındadır
-- [ ] `Store.set_status(page_id, status)`; kartı sürükleyince çağrılır
-- [ ] Çöp kutusu: silme artık `trash_page` çağırır ve `deleted = 1` yapar; sayfayla birlikte **bütün alt sayfaları** işaretler
-- [ ] Geri yükleme ve onaylı kalıcı silme
+1. iş bittikten sonra; bağlantının hedefi `extra` sütununda durur.
 
-**Otomatik test**
-
-| Test | Beklenen |
-|---|---|
-| `test_status` | Durum kaydedilir, kapatıp açınca aynı |
-| `test_trash` | Silinen sayfa ve altındakiler listede ve aramada çıkmaz; geri yüklenince hepsi içeriğiyle döner; üst sayfası çöpteyse en üste gelir |
-| `test_tree` | Kalıcı silmede alt sayfalar ve bloklar da gider |
-
-**Elle test**
-
-| Yapılacak | Beklenen |
-|---|---|
-| Kartı her sütuna sürükle, kapat ve aç | Son sütunda duruyor |
-| Kartı sütunların dışına bırak | Eski yerinde kalır |
-| Alt sayfası olmayan sayfada panoyu aç | Boş sütunlar ve "kart ekle" görünür |
-
-Önce panoyu bitirin; süre kalırsa çöp kutusuna geçin.
+- [ ] Editörü `Editor(parent, on_change, pages)` ile kurun. `pages` üç fonksiyonu olan bir nesnedir, pencerenin kendisi olabilir:
+  - `page_titles()` silinmemiş sayfaları `{id: ad}` olarak verir
+  - `open_page(id)` sayfayı açar ve ağaçta seçer
+  - `create_page(title)` açık sayfanın altına sayfa ekler, ağacı yeniler, id döndürür. Açık sayfayı yeniden yüklemez
+- [ ] Sayfanın altında "Bu sayfaya bağlantı verenler": `core.links.backlinks(self.store.db, page_id)` → `(id, ad)` listesi
 
 ## Sunumda size gelebilecek sorular
 
@@ -153,3 +151,4 @@ Sonra A ile birlikte: Aşama 3 birleştirme testleri. **Bundan sonrası ek özel
 - SQL sorgularında neden `?` kullandınız?
 - İç içe sayfalar tabloda nasıl tutuluyor?
 - Arama "ISI" ile "ısı"yı nasıl eşleştiriyor?
+- `extra` neden ayrı sütunlar değil de tek metin? Eski dosyalar nasıl açılıyor?

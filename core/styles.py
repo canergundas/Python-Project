@@ -1,0 +1,153 @@
+"""Yazı biçimleri: kalın, italik, altı çizili, üstü çizili, kod.
+
+Bir bloğun biçimi, yazısıyla aynı uzunlukta bir metindir: her harfin biçimi bir rakamdır.
+Rakam, biçimlerin toplamıdır (kalın 1 + italik 2 = "3"). Yazı bölünüp birleşince biçim de
+aynı yerden bölünür. Hiç biçim yoksa boş metin tutulur.
+"""
+import re
+from itertools import groupby
+
+BOLD, ITALIC, UNDERLINE, STRIKE, CODE = 1, 2, 4, 8, 16
+DIGITS = "0123456789abcdefghijklmnopqrstuv"    # toplam en çok 31
+MARKS = [("**", BOLD), ("~~", STRIKE), ("~", STRIKE), ("*", ITALIC), ("`", CODE)]    # uzun olan önce
+INLINE = re.compile(
+    r"\\(?P<plain>[\\*~`])"
+    r"|`(?P<code>[^`]+)`"
+    r"|\*\*(?=\S)(?P<bold>.+?)(?<=\S)\*\*(?!\*)"
+    r"|~~(?=\S)(?P<strike>.+?)(?<=\S)~~"
+    r"|\*(?=[^\s*])(?P<italic>.+?)(?<=[^\s*])\*", re.DOTALL)
+
+
+def fill(text, styles):
+    """Boş biçimi yazının uzunluğuna tamamlar."""
+    return styles or "0" * len(text)
+
+
+def clean(styles):
+    return styles if styles.strip("0") else ""
+
+
+def has_style(text, styles, start, end, style):
+    """start-end arasındaki her harfte bu biçim var mı?"""
+    return all(DIGITS.index(digit) & style for digit in fill(text, styles)[start:end])
+
+
+def change_style(text, styles, start, end, style, on):
+    """start-end arasına biçimi verir (on) ya da oradan kaldırır."""
+    styles = fill(text, styles)
+    values = [DIGITS.index(digit) for digit in styles[start:end]]
+    values = [value | style if on else value & ~style for value in values]
+    return clean(styles[:start] + "".join(DIGITS[value] for value in values) + styles[end:])
+
+
+def follow_text(old, styles, new, cursor):
+    """Yazı old iken new olduysa biçimi uydurur. cursor, değişiklikten sonraki imleç yeridir.
+
+    Araya yazılanlar solundaki harfin, seçili yazının yerine yazılanlar onun biçimini alır.
+    """
+    if not styles:
+        return ""
+    end = 0                                      # imleçten sonra değişmeden kalan harf sayısı
+    while end < min(len(old), len(new) - cursor) and old[-1 - end] == new[-1 - end]:
+        end += 1
+    start = 0                                    # baştan değişmeden kalan harf sayısı
+    while start < min(len(old), len(new)) - end and old[start] == new[start]:
+        start += 1
+    replaced = len(old) - end > start
+    model = styles[start] if replaced else styles[start - 1] if start else "0"
+    return clean(styles[:start] + model * (len(new) - start - end) + styles[len(old) - end:])
+
+
+def runs(styles):
+    """Aynı biçimdeki parçalar: (başlangıç, bitiş, biçim)."""
+    start = 0
+    for digit, group in groupby(styles):
+        end = start + len(list(group))
+        yield start, end, DIGITS.index(digit)
+        start = end
+
+
+def find_mark(text, cursor):
+    """İmlecin solunda yeni kapanan **kalın** gibi bir işaret varsa (başlangıç, işaret, biçim)."""
+    for mark, style in MARKS:
+        close = cursor - len(mark)
+        if text[:cursor].endswith(mark):
+            start = text.rfind(mark, 0, max(close, 0))
+            inside = text[start + len(mark):close]
+            if start >= 0 and inside and inside == inside.strip() and text[start - 1:start] != mark[0] and inside[0] != mark[0]:
+                return start, mark, style
+    return None
+
+
+def to_inline(text, styles):
+    """Biçimli yazıyı Markdown'a çevirir. Altı çizili Markdown'da yoktur, atlanır."""
+    for style in (BOLD, ITALIC, STRIKE):
+        styles = trim_spaces(text, styles, style)
+    # Yan yana gelen bazı biçimler Markdown'da yazılamaz; o zaman önce italik, sonra üstü çizili bırakılır.
+    for dropped in (UNDERLINE, UNDERLINE | ITALIC, UNDERLINE | ITALIC | STRIKE):
+        kept = change_style(text, styles, 0, len(text), dropped, False)
+        for escape in (False, True):    # yazıdaki * gibi harfler yalnızca biçim sanılacaksa \ ile korunur
+            result = add_marks(text, kept, escape)
+            if from_inline(result) == (text, kept):
+                return result
+    return re.sub(r"([\\*~`])", r"\\\1", text)
+
+
+def trim_spaces(text, styles, style):
+    """Biçimli parçanın iki ucundaki boşluklardan biçimi kaldırır: Markdown'da "**a **" kalın olmaz."""
+    for order, neighbor in ((range(len(text)), -1), (reversed(range(len(text))), 1)):
+        for i in order:
+            beside = i + neighbor
+            outside = not 0 <= beside < len(text) or not has_style(text, styles, beside, beside + 1, style)
+            if text[i].isspace() and outside:
+                styles = change_style(text, styles, i, i + 1, style, False)
+    return styles
+
+
+def add_marks(text, styles, escape):
+    marks = {BOLD: "**", ITALIC: "*", STRIKE: "~~", CODE: "`"}
+    parts = list(runs(fill(text, styles)))
+    result = ""
+    active = []    # açık biçimler, dıştan içe
+    for n, (start, end, value) in enumerate(parts):
+        def length(style):
+            """Biçimin buradan sonra kaç parça sürdüğü; uzun süren dışta açılır, kod hep en içtedir."""
+            following = [bool(part[2] & style) for part in parts[n:]] + [False]
+            return -1 if style == CODE else following.index(False)
+
+        new = [style for style in marks if value & style and style not in active]
+        while active and (any(not value & style for style in active) or (new and active[-1] == CODE)):
+            style = active.pop()
+            result += marks[style]
+            if value & style:
+                new.append(style)
+        for style in sorted(new, key=length, reverse=True):
+            active.append(style)
+            result += marks[style]
+        part = text[start:end]
+        result += part if value & CODE or not escape else re.sub(r"([\\*~`])", r"\\\1", part)
+    return result + "".join(marks[style] for style in reversed(active))
+
+
+def from_inline(line):
+    """Markdown satırını (yazı, biçim) çiftine çevirir."""
+    text, styles = read_inline(line, 0)
+    return text, clean(styles)
+
+
+def read_inline(line, outer):
+    text = styles = ""
+    place = 0
+    for match in INLINE.finditer(line):
+        before = line[place:match.start()]
+        kind, inside = match.lastgroup, match[match.lastgroup]
+        if kind in ("plain", "code"):
+            value = outer | CODE if kind == "code" else outer
+            inner, inner_styles = inside, DIGITS[value] * len(inside)
+        else:
+            inner, inner_styles = read_inline(inside, outer | {"bold": BOLD, "strike": STRIKE, "italic": ITALIC}[kind])
+        text += before + inner
+        styles += DIGITS[outer] * len(before) + inner_styles
+        place = match.end()
+    rest = line[place:]
+    return text + rest, styles + DIGITS[outer] * len(rest)
