@@ -4,8 +4,7 @@ from dataclasses import replace
 import wx
 
 from core.styles import BOLD, CODE, ITALIC, STRIKE, UNDERLINE, runs
-from ui.theme import (BODY_FONT, CODE_FONT, FONT_SIZE, HEADING_FONT, HEADING_SIZES, ICON_FONT,
-                      QUOTE_FONT, face)
+from ui.theme import BODY_FONT, CODE_FONT, FONT_SIZE, HEADING_SIZES, HEADING_WEIGHT, ICON_FONT, face
 
 HANDLE_WIDTH = 22
 STRIPE_WIDTH = 3
@@ -152,11 +151,9 @@ class BlockRow(wx.Panel):
         self.Refresh()
 
     def make_font(self, block, done):
-        names = {"code": CODE_FONT, "quote": QUOTE_FONT}.get(block.type, BODY_FONT)
-        if block.type in HEADING_SIZES:
-            names = HEADING_FONT
+        names = CODE_FONT if block.type == "code" else BODY_FONT
         return wx.Font(wx.FontInfo(HEADING_SIZES.get(block.type, FONT_SIZE)).FaceName(face(names))
-                       .Bold(block.type in HEADING_SIZES).Italic(block.type == "quote").Strikethrough(done))
+                       .Weight(HEADING_WEIGHT if block.type in HEADING_SIZES else 400).Strikethrough(done))
 
     def set_spacing(self, block):
         """Türe göre iç boşluklar; tutamak ve işaret yazının ilk satırına ortalanır."""

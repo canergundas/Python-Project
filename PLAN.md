@@ -69,46 +69,20 @@ tests/test_store.py                              B
 
 **Kurallar:** `core/` içinde `import wx` yok, `ui/` içinde SQL yok. Diğerinin dosyasında değişiklik gerekiyorsa sahibinden isteyin.
 
-### Görünüş: "Çini"
+### Görünüş: Notion'un koyu teması
 
-Lacivert kenar çubuğu, turkuaz işaretler, kırmızı alıntı çizgisi, tırnaklı başlıklar. Renk ve ölçüler yalnızca `ui/theme.py` içinde durur. B'nin pencereleri de bunları kullanır, renk kodunu kendisi yazmaz:
+Renk ve ölçüler yalnızca `ui/theme.py` içinde durur; kimse kendi dosyasına renk kodu yazmaz. Program koyu temayla açılır.
+
+- **Renkler** Notion'un herkese açık bir sayfasındaki renk değişkenlerinden okundu. Yazı tipi ve başlık boyutları da oradan ölçüldü. Kalan ölçüler gözle uyarlandı.
+- **Windows'un çizdiği yerler** (menü, başlık çubuğu, kaydırma çubuğu): `app.SetAppearance(app.Appearance.Dark)`, pencere kurulmadan önce.
 
 | Yer | Zemin | Yazı |
 |---|---|---|
-| Kenar çubuğu ve sayfa ağacı | `side` | `side_text` |
-| Favorilerde ve Ctrl+K listesinde seçili satır | `side_select` | `side_text_select` |
-| Arama kutusu | `search` | `search_text` |
-| Düğmeler | `button` | `button_text` |
-| Editörün üstü, sayfa yolu, pano zemini | `back` | `text`; yolun üst sayfaları `faint` |
-| Pano sütunu | `column` | `text` |
-| Kart | `card` | `card_text` |
-| Kart sürüklenirken üstüne gelinen sütun | `drop` | `text` |
-| İnce çizgiler | `line` | |
-
-Renk `theme["side"]` diye alınır; `theme`, `LIGHT` ya da `DARK` sözlüğüdür. Tema değişince `Sidebar`, `Board` ve pencere de `Editor.set_theme` gibi yeniden boyanır.
-
-**Yazı tipi:** `wx.FontInfo(10).FaceName(face(BODY_FONT))`. `face`, bilgisayarda bulunan ilk adı seçer: Segoe UI → Helvetica Neue, Sitka → Georgia, Consolas → Menlo. Hiçbiri yoksa sistemin kendi yazı tipi kullanılır.
-
-**Hazır bileşenlerin sınırları** (B'nin `b/asama-4` penceresinde denendi):
-
-| Bileşen | Ne yapmalı |
-|---|---|
-| `wx.TreeCtrl` | Seçili satırın rengini Windows verir, değiştirilemez. İki temada da `color_scrollbar(tree, DARK)` çağrılır; yoksa seçili yazı lacivert üstünde siyah kalır |
-| `wx.SearchCtrl` | Simgeleri hep koyu, bu yüzden kutu koyu temada da açık renk |
-| `wx.Button` | `style=wx.BORDER_NONE` verilir; yoksa koyu temada beyaz çerçeve kalır |
-| `wx.StaticLine` | Renk almaz; yerine `line` renginde 1 piksellik `wx.Panel` |
-| Kart | Yazıyı `_on_paint` çiziyor: sistem rengi yerine `card_text` |
-| Menü çubuğu, durum çubuğu, bölme çizgisi | Windows çizer, koyu temada da açık kalır |
-
-**Sürüm geçmişi:** `HistoryDialog` açılınca, `ShowModal`'dan önce `dialog.set_theme(theme)` çağrılır; yoksa pencere hep açık temada kalır. `wx.Choice` da `color_scrollbar(kutu, theme)` ile koyulaşır.
-
-**Yerleşim:**
-
-- **Kenar çubuğu** (`SIDEBAR_WIDTH`), yukarıdan aşağı: arama, düğmeler, favoriler, ağaç, çöp kutusu. Favori yoksa başlığı da görünmez.
-- **Editörün üstü** (`PATH_HEIGHT`): solda sayfa yolu ("Dersler / Python / Notlar"), sağda Pano düğmesi. Yol, bugünkü sayfa adının yerine gelir.
-- **Ctrl+K:** Pencerenin üst ortasında, `QUICK_WIDTH` genişliğinde; üstte yazı kutusu, altında sonuçlar.
-- **Sıralama ve sayfa çoğaltma** ağacın sağ tık menüsünde, **koyu tema ve Markdown** menü çubuğunda durur; ek yer gerekmez.
-- Bileşenlerin arası `GAP`.
+| Sayfa, üst çubuk, pano | `back` | `text`; ikincil yazı `faint` |
+| Kenar çubuğu | `side`; fare üstündeyken ve seçiliyken `side_select` | `side_text`, seçiliyken `side_text_select` |
+| Açılan menü ve pencereler | `popup`; seçili satır `hover` | `text`, bölüm başlığı `faint` |
+| Kart | `card`, kenarı `line` | `card_text` |
+| Mavi düğme, işaretli kutu | `accent` | beyaz |
 
 ## 5. Ortak sözleşme
 

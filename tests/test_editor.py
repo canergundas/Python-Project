@@ -123,7 +123,7 @@ class EditorCase(unittest.TestCase):
             self.assertEqual(
                 (font.GetWeight() >= 700, font.GetStyle() == wx.FONTSTYLE_ITALIC, font.GetStrikethrough(),
                  font.GetFaceName() == "Consolas" or block.text[i] == "😀", font.GetPointSize()),
-                (bool(value & BOLD) or base.GetWeight() >= 700, bool(value & ITALIC) or block.type == "quote",
+                (bool(value & BOLD) or base.GetWeight() >= 700, bool(value & ITALIC),
                  bool(value & STRIKE) or base.GetStrikethrough(), bool(value & CODE) or block.type == "code" or block.text[i] == "😀",
                  base.GetPointSize()), (block, i))
             if "http" not in block.text:

@@ -1,4 +1,4 @@
-"""Programın görünüşü: "Çini" renkleri, yazı tipleri ve ölçüler. Bütün pencereler buradan alır."""
+"""Programın görünüşü: Notion'un renkleri, yazı tipleri ve ölçüleri. Bütün pencereler buradan alır."""
 import ctypes
 import sys
 from functools import cache
@@ -7,44 +7,53 @@ import wx
 
 # (Windows'ta, Mac'te ya da ilki yoksa); face() bilgisayarda bulunanı seçer
 BODY_FONT = ("Segoe UI", "Helvetica Neue")
-HEADING_FONT = ("Sitka Heading", "Georgia")
-QUOTE_FONT = ("Sitka Text", "Georgia")
 CODE_FONT = ("Consolas", "Menlo")
 ICON_FONT = ("Segoe UI Symbol", "Apple Symbols")
-FONT_SIZE = 11
-HEADING_SIZES = {"h1": 24, "h2": 17, "h3": 13}
+LINE_ICONS = ("Segoe MDL2 Assets",)    # Windows 10 ve 11'in ince çizgili simgeleri
+# Notion ölçüleri piksel verir: 16 piksel 12 puntodur
+FONT_SIZE = 12
+TITLE_SIZE = 30        # sayfa adı
+HEADING_SIZES = {"h1": 22.5, "h2": 18, "h3": 15}
+HEADING_WEIGHT = 600
+UI_SIZE = 10.5         # kenar çubuğu, menüler, üst çubuk
 
-PAGE_WIDTH = 760       # geniş pencerede sayfa ortalanır, satırlar daha fazla uzamaz
+PAGE_WIDTH = 708       # geniş pencerede sayfa ortalanır, satırlar daha fazla uzamaz
 PAGE_TOP = 40
-# B'nin pencereleri
 SIDEBAR_WIDTH = 240
-PATH_HEIGHT = 36       # editörün üstündeki sayfa yolu ve düğmeler
-QUICK_WIDTH = 480      # Ctrl+K penceresi
+ROW_HEIGHT = 30        # kenar çubuğu ve menü satırları
+PATH_HEIGHT = 44       # üst çubuk
+QUICK_WIDTH = 600      # Ctrl+K penceresi
 GAP = 8                # bileşenler arası boşluk
 
+# Koyu renkler Notion'un kendi sayfasındaki renk değişkenlerinden okundu.
+DARK = {
+    "back": "#191919", "text": "#F0EFED", "soft": "#ADA9A3", "faint": "#7D7A75", "accent": "#2383E2", "select": "#213041",
+    "code": "#202020", "inline": "#EB5757", "inline_back": "#292928", "quote": "#F0EFED", "line": "#383836", "hover": "#2C2C2B",
+    "side": "#202020", "side_text": "#ADA9A3", "side_select": "#2C2C2B", "side_text_select": "#F0EFED",
+    "popup": "#252525", "search": "#2C2C2B", "search_text": "#F0EFED", "button": "#2C2C2B", "button_text": "#F0EFED",
+    "column": "#191919", "card": "#202020", "card_text": "#F0EFED", "drop": "#213041",
+    "gray": "#7D7A75", "brown": "#9F765A", "orange": "#D27B2D", "yellow": "#CB9434", "green": "#50946E",
+    "blue": "#387DC9", "purple": "#9A6BB4", "pink": "#C14C8A", "red": "#CF5148",
+    "gray_back": "#383836", "brown_back": "#45362D", "orange_back": "#53361F", "yellow_back": "#504425", "green_back": "#263D30",
+    "blue_back": "#233850", "purple_back": "#3C2D47", "pink_back": "#4E2B3C", "red_back": "#502C29",
+}
 LIGHT = {
-    "back": "#FBFDFD", "text": "#1C2B3A", "faint": "#667480", "accent": "#0E8C93", "select": "#CBE6EE",
-    "code": "#E9F3F4", "inline": "#C8402F", "quote": "#C8402F", "line": "#CFDDE0", "hover": "#DDEFF0",
-    "side": "#17375E", "side_text": "#C9D8E6", "side_select": "#2F6299", "side_text_select": "#FFFFFF",
-    "search": "#FBFDFD", "search_text": "#1C2B3A", "button": "#DDEFF0", "button_text": "#1C2B3A",
-    "column": "#E9F3F4", "card": "#FFFFFF", "card_text": "#1C2B3A", "drop": "#BFE3E5",
+    "back": "#FFFFFF", "text": "#37352F", "soft": "#5F5E5B", "faint": "#91918E", "accent": "#2383E2", "select": "#D3E7F9",
+    "code": "#F7F6F3", "inline": "#EB5757", "inline_back": "#EDECEA", "quote": "#37352F", "line": "#E3E2E0", "hover": "#EFEFED",
+    "side": "#F7F7F5", "side_text": "#5F5E5B", "side_select": "#EFEFED", "side_text_select": "#37352F",
+    "popup": "#FFFFFF", "search": "#EFEFED", "search_text": "#37352F", "button": "#EFEFED", "button_text": "#37352F",
+    "column": "#FFFFFF", "card": "#FFFFFF", "card_text": "#37352F", "drop": "#D3E7F9",
     "gray": "#787774", "brown": "#9F6B53", "orange": "#D9730D", "yellow": "#CB912F", "green": "#448361",
     "blue": "#337EA9", "purple": "#9065B0", "pink": "#C14C8A", "red": "#D44C47",
-    "gray_back": "#F1F1EF", "brown_back": "#F4EEEE", "orange_back": "#FBECDD", "yellow_back": "#FBF3DB",
-    "green_back": "#EDF3EC", "blue_back": "#E7F3F8", "purple_back": "#F6F3F9", "pink_back": "#FAF1F5",
-    "red_back": "#FDEBEC",
+    "gray_back": "#F1F1EF", "brown_back": "#F4EEEE", "orange_back": "#FBECDD", "yellow_back": "#FBF3DB", "green_back": "#EDF3EC",
+    "blue_back": "#E7F3F8", "purple_back": "#F6F3F9", "pink_back": "#FAF1F5", "red_back": "#FDEBEC",
 }
-DARK = {
-    "back": "#101A26", "text": "#DCE6EC", "faint": "#8193A1", "accent": "#3DB8BC", "select": "#1A3F50",
-    "code": "#182736", "inline": "#E8705F", "quote": "#E8705F", "line": "#2A3C4D", "hover": "#1D3A47",
-    "side": "#0B131D", "side_text": "#A9BBC9", "side_select": "#1B3350", "side_text_select": "#FFFFFF",
-    "search": "#C9D8E6", "search_text": "#101A26", "button": "#1D3A47", "button_text": "#DCE6EC",
-    "column": "#182736", "card": "#22354A", "card_text": "#DCE6EC", "drop": "#1A4A55",
-    "gray": "#9B9B9B", "brown": "#BA856F", "orange": "#C77D48", "yellow": "#CA9849", "green": "#529E72",
-    "blue": "#5E87C9", "purple": "#9D68D3", "pink": "#D15796", "red": "#DF5452",
-    "gray_back": "#2F2F2F", "brown_back": "#4A3228", "orange_back": "#5C3B23", "yellow_back": "#564328",
-    "green_back": "#243D30", "blue_back": "#143A4E", "purple_back": "#3C2D49", "pink_back": "#4E2C3C",
-    "red_back": "#522E2A",
+# (LINE_ICONS yazı tipindeki simge, o yazı tipi yoksa ICON_FONT ile çizilecek karakter)
+ICONS = {
+    "page": ("\uE8A5", "📄"), "database": ("\uE80A", "▦"), "search": ("\uE721", "⌕"), "home": ("\uE80F", "⌂"),
+    "add": ("\uE710", "+"), "more": ("\uE712", "⋯"), "trash": ("\uE74D", "🗑"), "star": ("\uE734", "☆"),
+    "star_on": ("\uE735", "★"), "history": ("\uE81C", "◷"), "right": ("\uE76C", "›"), "down": ("\uE70D", "⌄"),
+    "left": ("\uE76B", "‹"), "close": ("\uE711", "×"), "theme": ("\uE708", "☾"), "edit": ("\uE70F", "✎"),
 }
 COLOR_NAMES = [
     ("Gri", "gray"), ("Kahverengi", "brown"), ("Turuncu", "orange"), ("Sarı", "yellow"), ("Yeşil", "green"),
@@ -56,6 +65,14 @@ COLOR_NAMES = [
 def face(names):
     """Adlardan bu bilgisayarda bulunan ilki; hiçbiri yoksa boş metin, yani sistemin kendi yazı tipi."""
     return next((name for name in names if wx.FontEnumerator.IsValidFacename(name)), "")
+
+
+def icon(name):
+    return ICONS[name][0 if face(LINE_ICONS) else 1]
+
+
+def icon_font(size=UI_SIZE):
+    return wx.Font(wx.FontInfo(size).FaceName(face(LINE_ICONS) or face(ICON_FONT)))
 
 
 def color_scrollbar(window, theme):

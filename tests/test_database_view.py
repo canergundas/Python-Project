@@ -364,7 +364,7 @@ class TableTest(ViewCase):
             self.view.set_theme(theme)
             self.assertEqual(self.view.GetBackgroundColour(), wx.Colour(theme["back"]))
             self.assertEqual(self.view.grid.GetDefaultCellTextColour(), wx.Colour(theme["text"]))
-            self.assertEqual(self.view.lists[0][0].GetBackgroundColour(), wx.Colour(theme["code"]))
+            self.assertEqual(self.view.lists[0][0].GetBackgroundColour(), wx.Colour(theme["column"]))
 
     def test_real_menu(self):
         picked = []
