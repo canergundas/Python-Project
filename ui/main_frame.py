@@ -1,50 +1,10 @@
 import wx
 
-from core.document import Block, Document
+from core.document import Document
 from core.store import StoreError
 from ui.board import Board
+from ui.editor import Editor
 from ui.sidebar import Sidebar
-
-
-class SimpleEditor(wx.Panel):
-    """A'nın gerçek Editor'ı hazır olana kadar geçici metin editörü."""
-
-    def __init__(self, parent, on_change):
-        super().__init__(parent)
-        self.on_change = on_change
-        self.document = None
-
-        self.text = wx.TextCtrl(self, style=wx.TE_MULTILINE)
-        self.text.Bind(wx.EVT_TEXT, self._on_text)
-
-        sizer = wx.BoxSizer(wx.VERTICAL)
-        sizer.Add(self.text, 1, wx.EXPAND | wx.ALL, 8)
-        self.SetSizer(sizer)
-
-    def show(self, document):
-        self.document = document
-        self.text.ChangeValue("\n".join(b.text for b in document.blocks))
-
-    def _on_text(self, event):
-        if self.document is None:
-            return
-        lines = self.text.GetValue().split("\n")
-        self.document.blocks = [Block(text=line) for line in lines]
-        self.on_change()
-
-    def undo(self):
-        if self.text.CanUndo():
-            self.text.Undo()
-
-    def redo(self):
-        if self.text.CanRedo():
-            self.text.Redo()
-
-
-try:
-    from ui.editor import Editor
-except ImportError:
-    Editor = SimpleEditor
 
 
 class MainFrame(wx.Frame):
@@ -71,6 +31,7 @@ class MainFrame(wx.Frame):
         splitter = wx.SplitterWindow(self, style=wx.SP_LIVE_UPDATE)
         self.sidebar = Sidebar(splitter, self.store, self.open_page)
         self.sidebar.on_before_search = self.save_now
+        self.sidebar.on_title_change = self._on_title_change
 
         self.right_panel = wx.Panel(splitter)
         self.page_title = wx.StaticText(self.right_panel, label="")
@@ -145,9 +106,39 @@ class MainFrame(wx.Frame):
         )
         self.Bind(wx.EVT_MENU, lambda e: self.sidebar.open_trash(), m_trash)
         self.Bind(wx.EVT_MENU, lambda e: self.Close(), m_exit)
-        self.Bind(wx.EVT_MENU, lambda e: self.editor.undo(), m_undo)
-        self.Bind(wx.EVT_MENU, lambda e: self.editor.redo(), m_redo)
+        self.Bind(wx.EVT_MENU, self._on_undo, m_undo)
+        self.Bind(wx.EVT_MENU, self._on_redo, m_redo)
         self.Bind(wx.EVT_MENU, lambda e: self.sidebar.focus_search(), m_find)
+
+    def _focus_in_search(self):
+        focus = wx.Window.FindFocus()
+        if focus is None:
+            return False
+        return focus is self.sidebar.search_box or focus.GetParent() is self.sidebar.search_box
+
+    def _on_undo(self, event):
+        if self._focus_in_search():
+            focus = wx.Window.FindFocus()
+            if hasattr(focus, "CanUndo") and focus.CanUndo():
+                focus.Undo()
+            return
+        if self._board_mode or self.current_page_id is None:
+            return
+        self.editor.undo()
+
+    def _on_redo(self, event):
+        if self._focus_in_search():
+            focus = wx.Window.FindFocus()
+            if hasattr(focus, "CanRedo") and focus.CanRedo():
+                focus.Redo()
+            return
+        if self._board_mode or self.current_page_id is None:
+            return
+        self.editor.redo()
+
+    def _on_title_change(self, page_id, title):
+        if page_id == self.current_page_id:
+            self.page_title.SetLabel(title.strip() or "Adsız")
 
     def _set_view(self, board_mode):
         self._board_mode = board_mode
@@ -241,11 +232,11 @@ class MainFrame(wx.Frame):
     def open_page(self, page_id, keep_board_back=False):
         if not self.save_now():
             return
-        if not keep_board_back:
-            self._board_parent_id = None
-        self.current_page_id = page_id
-        self.page_title.SetLabel(self._title_for(page_id))
         if page_id is None:
+            if not keep_board_back:
+                self._board_parent_id = None
+            self.current_page_id = None
+            self.page_title.SetLabel("")
             self.document = None
             self.editor.show(Document())
             self.editor.Enable(False)
@@ -254,9 +245,14 @@ class MainFrame(wx.Frame):
             return
         try:
             blocks = self.store.load_blocks(page_id)
+            title = self._title_for(page_id)
         except StoreError as err:
             wx.MessageBox(f"Sayfa okunamadı: {err}", "Veritabanı Hatası", wx.OK | wx.ICON_ERROR, self)
             return
+        if not keep_board_back:
+            self._board_parent_id = None
+        self.current_page_id = page_id
+        self.page_title.SetLabel(title)
         self.document = Document(blocks)
         self.editor.Enable(True)
         self.btn_board.Enable(True)

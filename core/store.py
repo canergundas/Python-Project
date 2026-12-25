@@ -33,7 +33,8 @@ SCHEMA = (
         type    TEXT    NOT NULL,
         text    TEXT    NOT NULL DEFAULT '',
         checked INTEGER NOT NULL DEFAULT 0,
-        pos     INTEGER NOT NULL
+        pos     INTEGER NOT NULL,
+        extra   TEXT    NOT NULL DEFAULT '{}'
     )
     """,
 )
@@ -47,6 +48,14 @@ class Store:
         with self.db:
             for sql in SCHEMA:
                 self.db.execute(sql)
+            cols = {
+                row[1]
+                for row in self.db.execute("PRAGMA table_info(block)").fetchall()
+            }
+            if "extra" not in cols:
+                self.db.execute(
+                    "ALTER TABLE block ADD COLUMN extra TEXT NOT NULL DEFAULT '{}'"
+                )
 
     def _next_pos(self, parent_id):
         row = self.db.execute(
@@ -103,22 +112,29 @@ class Store:
 
     def load_blocks(self, page_id):
         rows = self.db.execute(
-            "SELECT type, text, checked "
+            "SELECT type, text, checked, extra "
             "FROM block "
             "WHERE page_id = ? "
             "ORDER BY pos",
             (page_id,),
         ).fetchall()
-        return [Block(type=t, text=txt, checked=bool(chk)) for t, txt, chk in rows]
+        return [Block.load(t, txt, chk, extra) for t, txt, chk, extra in rows]
 
     def save_blocks(self, page_id, blocks):
         with self.db:
             self.db.execute("DELETE FROM block WHERE page_id = ?", (page_id,))
             for pos, block in enumerate(blocks):
                 self.db.execute(
-                    "INSERT INTO block (page_id, type, text, checked, pos) "
-                    "VALUES (?, ?, ?, ?, ?)",
-                    (page_id, block.type, block.text, int(block.checked), pos),
+                    "INSERT INTO block (page_id, type, text, checked, pos, extra) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (
+                        page_id,
+                        block.type,
+                        block.text,
+                        int(block.checked),
+                        pos,
+                        block.extra(),
+                    ),
                 )
 
     def search(self, text):
@@ -143,27 +159,32 @@ class Store:
                 (status, page_id),
             )
 
-    def _subtree_ids(self, page_id):
-        ids = [page_id]
+    def _descendants(self, page_id, deleted_filter=None):
+        ids = []
         queue = [page_id]
         while queue:
             cur = queue.pop(0)
-            children = [
-                row[0]
-                for row in self.db.execute(
+            if deleted_filter is None:
+                rows = self.db.execute(
                     "SELECT id FROM page WHERE parent_id = ?",
                     (cur,),
                 ).fetchall()
-            ]
+            else:
+                rows = self.db.execute(
+                    "SELECT id FROM page WHERE parent_id = ? AND deleted = ?",
+                    (cur, deleted_filter),
+                ).fetchall()
+            children = [row[0] for row in rows]
             ids.extend(children)
             queue.extend(children)
         return ids
 
     def trash_page(self, page_id):
-        ids = self._subtree_ids(page_id)
+        children = self._descendants(page_id, deleted_filter=0)
         with self.db:
-            for pid in ids:
-                self.db.execute("UPDATE page SET deleted = 1 WHERE id = ?", (pid,))
+            self.db.execute("UPDATE page SET deleted = 1 WHERE id = ?", (page_id,))
+            for pid in children:
+                self.db.execute("UPDATE page SET deleted = 2 WHERE id = ?", (pid,))
 
     def restore_page(self, page_id):
         row = self.db.execute(
@@ -180,10 +201,10 @@ class Store:
                 "SELECT deleted FROM page WHERE id = ?",
                 (parent_id,),
             ).fetchone()
-            if not parent or parent[0] == 1:
+            if not parent or parent[0] != 0:
                 detach = True
 
-        ids = self._subtree_ids(page_id)
+        children = self._descendants(page_id, deleted_filter=2)
         pos = self._next_pos(None) if detach else None
         with self.db:
             if detach:
@@ -191,14 +212,15 @@ class Store:
                     "UPDATE page SET parent_id = NULL, pos = ? WHERE id = ?",
                     (pos, page_id),
                 )
-            for pid in ids:
+            self.db.execute("UPDATE page SET deleted = 0 WHERE id = ?", (page_id,))
+            for pid in children:
                 self.db.execute("UPDATE page SET deleted = 0 WHERE id = ?", (pid,))
 
     def trashed_pages(self):
         return self.db.execute(
             "SELECT id, parent_id, title "
             "FROM page "
-            "WHERE deleted = 1 "
+            "WHERE deleted != 0 "
             "ORDER BY id"
         ).fetchall()
 

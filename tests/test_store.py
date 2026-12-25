@@ -21,8 +21,9 @@ class TestStore(unittest.TestCase):
         page_id = self.store.add_page(None, "Türkçe Notlar")
         blocks = [
             Block(type="h1", text="Başlık ığüşöçİ"),
-            Block(type="todo", text="Görev 1", checked=True),
-            Block(type="todo", text="Görev 2", checked=False),
+            Block("todo", "iç", True, indent=1, color="red", styles="11"),
+            Block(type="toggle", text="Açılır", open=False, indent=2, color="blue_back"),
+            Block(type="page", text="Hedef Sayfa", page=7),
             Block(type="code", text="print('ığüşöçİ')"),
         ]
         self.store.save_blocks(page_id, blocks)
@@ -31,6 +32,42 @@ class TestStore(unittest.TestCase):
         self.store = Store(self.db_path)
         self.assertEqual(self.store.pages(), [(page_id, None, "Türkçe Notlar", None)])
         self.assertEqual(self.store.load_blocks(page_id), blocks)
+
+    def test_old_file(self):
+        old_path = os.path.join(self.tmpdir.name, "old.db")
+        conn = sqlite3.connect(old_path)
+        with conn:
+            conn.execute(
+                "CREATE TABLE page ("
+                "id INTEGER PRIMARY KEY, "
+                "parent_id INTEGER REFERENCES page(id) ON DELETE CASCADE, "
+                "title TEXT NOT NULL DEFAULT '', "
+                "pos INTEGER NOT NULL DEFAULT 0, "
+                "status TEXT, "
+                "deleted INTEGER NOT NULL DEFAULT 0)"
+            )
+            conn.execute(
+                "CREATE TABLE block ("
+                "id INTEGER PRIMARY KEY, "
+                "page_id INTEGER NOT NULL REFERENCES page(id) ON DELETE CASCADE, "
+                "type TEXT NOT NULL, "
+                "text TEXT NOT NULL DEFAULT '', "
+                "checked INTEGER NOT NULL DEFAULT 0, "
+                "pos INTEGER NOT NULL)"
+            )
+            conn.execute("INSERT INTO page (id, parent_id, title, pos) VALUES (1, NULL, 'Eski Sayfa', 0)")
+            conn.execute("INSERT INTO block (page_id, type, text, checked, pos) VALUES (1, 'todo', 'Eski not', 1, 0)")
+        conn.close()
+
+        migrated = Store(old_path)
+        try:
+            self.assertEqual(migrated.pages(), [(1, None, "Eski Sayfa", None)])
+            self.assertEqual(migrated.load_blocks(1), [Block("todo", "Eski not", True)])
+            rich = [Block("todo", "iç", True, indent=1, color="red", styles="11")]
+            migrated.save_blocks(1, rich)
+            self.assertEqual(migrated.load_blocks(1), rich)
+        finally:
+            migrated.close()
 
     def test_failed_save(self):
         page_id = self.store.add_page(None, "Sayfa")
@@ -151,6 +188,28 @@ class TestStore(unittest.TestCase):
         self.store.restore_page(root)
         self.assertEqual(self.store.load_blocks(root), [Block(text="Proje özeti")])
         self.assertEqual(self.store.search("Proje"), [(root, "Proje")])
+
+    def test_restore_keeps_separately_trashed_child(self):
+        root = self.store.add_page(None, "Kök")
+        old_child = self.store.add_page(root, "Önce Silinen")
+        old_grand = self.store.add_page(old_child, "Önce Silinen Torun")
+        kept_child = self.store.add_page(root, "Üstle Silinen")
+
+        self.store.trash_page(old_child)
+        self.store.trash_page(root)
+        self.store.restore_page(root)
+
+        active_ids = {pid for pid, _, _, _ in self.store.pages()}
+        self.assertIn(root, active_ids)
+        self.assertIn(kept_child, active_ids)
+        self.assertNotIn(old_child, active_ids)
+        self.assertNotIn(old_grand, active_ids)
+
+        # Ayrıca silinen alt sayfa sonradan geri yüklenince aktif olan üstünün altına döner
+        self.store.restore_page(old_child)
+        pages_by_id = {pid: parent for pid, parent, _, _ in self.store.pages()}
+        self.assertEqual(pages_by_id[old_child], root)
+        self.assertEqual(pages_by_id[old_grand], old_child)
 
 
 if __name__ == "__main__":

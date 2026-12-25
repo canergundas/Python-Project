@@ -86,10 +86,12 @@ class Sidebar(wx.Panel):
         self.store = store
         self.on_open = on_open
         self.on_before_search = None
+        self.on_title_change = None
         self._items = {}
         self._result_ids = []
         self._loading = False
         self._drag_page_id = None
+        self._open_page_id = None
 
         self.search_box = wx.SearchCtrl(self, style=wx.TE_PROCESS_ENTER)
         self.search_box.SetDescriptiveText("Ara...")
@@ -154,6 +156,10 @@ class Sidebar(wx.Panel):
             return None
         return self.tree.GetItemData(item)
 
+    def _open(self, page_id):
+        self._open_page_id = page_id
+        self.on_open(page_id)
+
     def _show_tree(self):
         if not self.tree.IsShown():
             self.results.Hide()
@@ -179,6 +185,8 @@ class Sidebar(wx.Panel):
 
             if select_id in self._items:
                 target_id = select_id
+            elif self._open_page_id in self._items:
+                target_id = self._open_page_id
             elif self._items:
                 target_id = next(iter(self._items))
             else:
@@ -189,10 +197,11 @@ class Sidebar(wx.Panel):
         finally:
             self._loading = False
 
-        if notify:
-            self.on_open(target_id)
+        if notify and target_id != self._open_page_id:
+            self._open(target_id)
 
     def select_page(self, page_id):
+        self._open_page_id = page_id
         if page_id in self._items:
             self._loading = True
             try:
@@ -251,7 +260,9 @@ class Sidebar(wx.Panel):
             wx.MessageBox(f"Sayfa adı değiştirilemedi: {err}", "Veritabanı Hatası", wx.OK | wx.ICON_ERROR, self)
             return
 
-        self.refresh(select_id=page_id)
+        self.refresh(select_id=self._open_page_id, notify=False)
+        if self.on_title_change:
+            self.on_title_change(page_id, title)
         if self.search_box.GetValue().strip():
             self._run_search()
 
@@ -269,7 +280,7 @@ class Sidebar(wx.Panel):
         if answer != wx.YES:
             return
 
-        self.on_open(None)
+        self._open(None)
         try:
             self.store.trash_page(page_id)
         except StoreError as err:
@@ -281,7 +292,6 @@ class Sidebar(wx.Panel):
         self.refresh()
 
     def open_trash(self):
-        current_id = self.selected_page_id()
         dlg = TrashDialog(self, self.store)
         try:
             dlg.ShowModal()
@@ -292,7 +302,7 @@ class Sidebar(wx.Panel):
         if changed:
             self.search_box.ChangeValue("")
             self._show_tree()
-            self.refresh(select_id=current_id)
+            self.refresh(select_id=self._open_page_id)
 
     def _on_search_cancel(self, event):
         self.search_box.ChangeValue("")
@@ -324,7 +334,9 @@ class Sidebar(wx.Panel):
     def _on_result_select(self, event):
         idx = self.results.GetSelection()
         if idx != wx.NOT_FOUND and idx < len(self._result_ids):
-            self.on_open(self._result_ids[idx])
+            page_id = self._result_ids[idx]
+            self.select_page(page_id)
+            self._open(page_id)
 
     def _on_begin_drag(self, event):
         item = event.GetItem()
@@ -345,6 +357,9 @@ class Sidebar(wx.Panel):
         else:
             target_id = None
 
+        if target_id == source_id:
+            return
+
         try:
             self.store.move_page(source_id, target_id)
         except ValueError as err:
@@ -354,7 +369,7 @@ class Sidebar(wx.Panel):
             wx.MessageBox(f"Sayfa taşınamadı: {err}", "Veritabanı Hatası", wx.OK | wx.ICON_ERROR, self)
             return
 
-        self.refresh(select_id=source_id)
+        self.refresh(select_id=self._open_page_id, notify=False)
 
     def _on_select(self, event):
         if self._loading:
@@ -362,7 +377,10 @@ class Sidebar(wx.Panel):
         item = event.GetItem()
         if not item.IsOk() or item == self.root:
             return
-        self.on_open(self.tree.GetItemData(item))
+        page_id = self.tree.GetItemData(item)
+        if page_id == self._open_page_id:
+            return
+        self._open(page_id)
 
     def _on_context_menu(self, event):
         item = event.GetItem()
