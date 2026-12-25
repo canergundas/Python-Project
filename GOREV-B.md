@@ -14,17 +14,6 @@ Bu bölüm A'nın her gönderiminde yenilenir. Eski kayıtlar `gunluk/` klasör�
 - **Biçim çubuğu:** yazı seçilince üstünde çıkar (`ui/format_bar.py`). Harflere renk verilebiliyor
 - **Tarihler:** "5 Ocak 2027" biçiminde
 
-**Gece senin dosyalarına eklenenler** (Yağız'ın isteğiyle; anlatacağın için oku)
-
-- `ui/board.py` silindi, hiçbir yerden çağrılmıyordu
-- `demo_data.py` var olan dosyanın üstüne yazmıyor. Önceden verilen dosyayı sormadan siliyordu; `notlar.db` verilse bütün notlar giderdi
-- `Store.duplicate_page`: kopyadaki bağlantılar artık kopyalanan alt sayfaya gidiyor, önceden asıl sayfaya gidiyordu. `_copy_subtree` eski ve yeni id'leri `copies` sözlüğüne yazar, `_relink` bağlantıları buna göre düzeltir
-- `Store.icons`, `set_icon`: sayfa simgeleri. `recent`, `mark_opened`: son açılan sayfalar
-- `Store.find`: ayrıntılı arama. Bulunan satırı içteki `SELECT` getirir, `snippet` kelimenin çevresini keser
-- `page` tablosuna `icon`, `edited`, `opened` sütunları geldi; eski dosyaya `_ensure_column` ekler
-- `core/backup.py` (yeni): günün ilk açılışında not dosyasının kopyasını alır, son 7 yedeği tutar. Önce `.yarim` adıyla yazar, bitince adını değiştirir; yarıda kesilen kopya yedek sanılmaz
-- Yeni testler: kaydın ortasında kapanan program ve kilitli dosya. İkisinde de eski yazı duruyor
-
 **Bakman gerekenler**
 
 | Dosya | Neye bak |

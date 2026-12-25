@@ -1,5 +1,6 @@
 """Sayfalardaki görseller. Not dosyasının içinde dururlar; dosya taşınınca ya da yedeklenince kaybolmazlar."""
 import hashlib
+import json
 import re
 
 LIMIT = 10 * 1024 * 1024    # bir görselin en büyük boyu, bayt
@@ -34,9 +35,9 @@ class Images:
     def covers(self, page_id):
         """Galeri kartlarının kapağı, alt sayfaların ilk görseli: {sayfa id: görselin adı}."""
         rows = self.db.execute(
-            "SELECT page.id, json_extract(block.extra, '$.image') FROM page JOIN block ON block.page_id = page.id "
+            "SELECT page.id, block.extra FROM page JOIN block ON block.page_id = page.id "
             "WHERE page.parent_id = ? AND page.deleted = 0 AND block.type = 'image' ORDER BY block.pos DESC", (page_id,))
-        return dict(rows.fetchall())    # sondan başa okunur, en son yazılan ilk görseldir
+        return {id: json.loads(extra)["image"] for id, extra in rows}    # sondan başa okunur, en son yazılan ilk görseldir
 
     def clean(self):
         """Hiçbir sayfada ve eski sürümde geçmeyen görselleri siler.
