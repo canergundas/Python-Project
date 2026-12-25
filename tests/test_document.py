@@ -2,7 +2,7 @@ import random
 import unittest
 
 from core.styles import BOLD, ITALIC
-from core.document import MAX_INDENT, SHORTCUTS, Block, Document
+from core.document import ATOMIC, MAX_INDENT, SHORTCUTS, Block, Document
 
 TYPES = ("text", "h1", "h2", "h3", "bullet", "number", "todo", "toggle", "quote", "callout", "code", "divider")
 
@@ -95,10 +95,10 @@ class WritingTest(unittest.TestCase):
 
     def test_insert_divider(self):
         d = doc(("text", "önemli"), ("text", ""))
-        self.assertEqual(d.insert_divider(0), (2, 0))
+        self.assertEqual(d.insert_atomic(0, Block("divider")), (2, 0))
         self.assertEqual(content(d), [("text", "önemli"), ("divider", ""), ("text", ""), ("text", "")])
         d.undo()
-        self.assertEqual(d.insert_divider(1), (2, 0))
+        self.assertEqual(d.insert_atomic(1, Block("divider")), (2, 0))
         self.assertEqual(content(d), [("text", "önemli"), ("divider", ""), ("text", "")])
 
     def test_paste_keeps_children(self):
@@ -304,6 +304,24 @@ class TextStyleTest(unittest.TestCase):
         self.assertIsNone(doc(("code", "**a**")).inline_mark(0, 5))
 
 
+class PageLinkTest(unittest.TestCase):
+    def test_titles_and_headings(self):
+        d = Document([Block("page", "Eski", page=5), Block("page", "Silinmiş", page=6), Block("h2", "B"), Block("h1", "")])
+        d.set_titles({5: "Yeni"})
+        self.assertEqual([b.text for b in d.blocks], ["Yeni", "Silinmiş", "B", ""])
+        self.assertEqual(d.headings(), [(2, d.blocks[2])])
+        self.assertFalse(d.undo())
+
+    def test_not_editable(self):
+        link = Block("page", "Sayfa", page=5)
+        d = Document([link, Block(text="a")])
+        d.split(0, 2)
+        d.insert_blocks(0, 2, [Block(text="x")])
+        self.assertEqual(content(d), [("page", "Sayfa"), ("text", "x"), ("text", ""), ("text", "a")])
+        d.set_type(0, "text")
+        self.assertEqual(d.blocks[0], Block(text="Sayfa"))
+
+
 class UndoTest(unittest.TestCase):
     def test_undo(self):
         d = doc(("text", ""))
@@ -359,9 +377,9 @@ class RandomTest(unittest.TestCase):
             lambda: d.shortcut(i, cursor),
             lambda: d.insert_blocks(i, cursor, [Block(r.choice(TYPES[:-1]), "y", indent=n % 2) for n in range(r.randint(1, 3))]),
             lambda: d.delete(i, last) if r.random() < 0.3 else None,
-            lambda: d.set_text(i, d.blocks[i].text + r.choice(("a", "# ", "\n"))) if d.blocks[i].type != "divider" else None,
+            lambda: d.set_text(i, d.blocks[i].text + r.choice(("a", "# ", "\n"))) if d.blocks[i].type not in ATOMIC else None,
             lambda: d.set_type(i, r.choice(TYPES[:-1]), last),
-            lambda: d.insert_divider(i),
+            lambda: d.insert_atomic(i, r.choice((Block("divider"), Block("page", "S", page=3)))),
             lambda: d.toggle(i),
         ))()
         if place is None:
@@ -391,6 +409,8 @@ class RandomTest(unittest.TestCase):
                         self.assertFalse(block.type == "divider" and block.text)
                         self.assertIn(len(block.styles), (0, len(block.text)))
                         self.assertFalse(block.type == "code" and block.styles)
+                        self.assertEqual((block.text, block.page) if block.type == "page" else block.page,
+                                         ("S", 3) if block.type == "page" else 0)
                     if place:
                         self.assertLess(place[0], len(d.blocks))
                         self.assertLessEqual(place[1], len(d.blocks[place[0]].text))

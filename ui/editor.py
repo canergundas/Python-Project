@@ -5,12 +5,13 @@ from dataclasses import replace
 import wx
 from wx.lib.scrolledpanel import ScrolledPanel
 
-from core.document import Block, Document
+from core.document import ATOMIC, Block, Document
+from core.links import fold
 from core.markdown import blocks_to_markdown, from_markdown
 from core.styles import BOLD, CODE, DIGITS, ITALIC, STRIKE, UNDERLINE, fill
 from ui.block_menu import BlockMenu
 from ui.block_row import BlockRow
-from ui.slash_menu import SlashMenu
+from ui.slash_menu import ITEMS, PAGE_ITEMS, SlashMenu, find_items
 from ui.theme import LIGHT, PAGE_TOP, PAGE_WIDTH, color_scrollbar
 
 ENTER = (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
@@ -21,9 +22,11 @@ STYLE_KEYS = {"B": BOLD, "I": ITALIC, "U": UNDERLINE, "E": CODE}    # Ctrl ile; 
 
 
 class Editor(ScrolledPanel):
-    def __init__(self, parent, on_change):
+    def __init__(self, parent, on_change, pages=None):
+        """pages: page_titles(), open_page(id) ve create_page(title) -> id; verilmezse sayfa bağlantısı yoktur."""
         super().__init__(parent, style=wx.WANTS_CHARS)
         self.on_change = on_change
+        self.pages = pages
         self.document = Document()
         self.theme = LIGHT
         self.rows = []             # her blok için bir satır, aynı sırada
@@ -32,6 +35,7 @@ class Editor(ScrolledPanel):
         self.copied = ("", [])     # panoya son koyduğumuz yazı ve asıl blokları
         self.menu = SlashMenu(self, self.pick_from_menu)
         self.menu_place = None     # "/baş" yazısının (blok, başlangıç, bitiş) yeri
+        self.menu_prefix = "/"     # menüyü açan işaret: "/" ya da "[["
         self.next_style = None     # sıradaki harfin (blok, imleç, biçim) bilgisi
         self.dragged = None        # sürüklenen (ilk, son) sıra
         self.drag_y = 0
@@ -83,6 +87,8 @@ class Editor(ScrolledPanel):
 
     def sync(self):
         """Yalnızca değişen satırları yeniler ve ilk değişen satırın sırasını döndürür."""
+        if self.pages:
+            self.document.set_titles(self.pages.page_titles())
         new = self.document.blocks
         old = [row.shown for row in self.rows]
         shorter = min(len(old), len(new))
@@ -163,10 +169,10 @@ class Editor(ScrolledPanel):
     # --- Odak ve seçim ---
 
     def focus(self, i, cursor):
-        """İmleci bloğa koyar. Yazı alanı olmayan ayraç bunun yerine seçilir."""
+        """İmleci bloğa koyar. Yazılamayan bloklar bunun yerine seçilir."""
         if not self.rows[i].IsShown():
             i = self.document.neighbor(i, -1)
-        if self.document.blocks[i].type == "divider":
+        if self.document.blocks[i].type in ATOMIC:
             self.select(i, i)
         else:
             self.clear_selection()
@@ -216,7 +222,9 @@ class Editor(ScrolledPanel):
         i = self.rows.index(event.GetEventObject().GetParent())
         if event.ShiftDown() and self.extend_selection(i):
             return
-        if self.document.blocks[i].type == "divider":
+        if self.document.blocks[i].type == "page":
+            self.open_link(i)
+        elif self.document.blocks[i].type == "divider":
             self.select(i, i)
         else:
             self.clear_selection()
@@ -288,13 +296,15 @@ class Editor(ScrolledPanel):
             if mark:
                 self.next_style = (*mark, 0)    # işaretten sonra düz yazı sürer
         elif typed and text[cursor - 1:cursor] == "/" and text[:cursor - 1][-1:] in ("", " ") and block.type != "code":
-            self.menu_place = (i, cursor - 1, cursor)
-            self.menu.open_below(row.box)
+            self.open_menu(i, "/", cursor, self.find_commands)
+        elif typed and self.pages and text[:cursor].endswith("[[") and block.type != "code":
+            self.open_menu(i, "[[", cursor, self.find_pages)
         elif self.menu.IsShown():
-            slash = self.menu_place[1]
-            if text[slash:slash + 1] == "/" and cursor > slash and text[slash + 1:slash + 2] != " ":
-                self.menu_place = (i, slash, cursor)
-                self.menu.filter(text[slash + 1:cursor])
+            start = self.menu_place[1]
+            query = start + len(self.menu_prefix)    # aranan yazının başladığı yer
+            if text[start:query] == self.menu_prefix and cursor >= query and text[query:query + 1] != " ":
+                self.menu_place = (i, start, cursor)
+                self.menu.filter(text[query:cursor])
             else:
                 self.menu.Hide()
         self.on_change()
@@ -364,6 +374,8 @@ class Editor(ScrolledPanel):
             target = self.document.neighbor(head, STEPS[key])
             if target is not None:
                 self.select(self.anchor if event.ShiftDown() else target, target)
+        elif key in ENTER and self.document.blocks[head].type == "page":
+            self.open_link(head)
         elif key in ENTER or key == wx.WXK_ESCAPE:
             self.focus(head, len(self.document.blocks[head].text))
         elif key in (wx.WXK_BACK, wx.WXK_DELETE):
@@ -452,7 +464,7 @@ class Editor(ScrolledPanel):
         if event.ShiftDown():
             self.select(i, i if target is None else target)
             return
-        while target is not None and self.document.blocks[target].type == "divider":
+        while target is not None and self.document.blocks[target].type in ATOMIC:
             target = self.document.neighbor(target, step)
         if target is None:
             event.Skip()
@@ -489,7 +501,28 @@ class Editor(ScrolledPanel):
         start, end = box.get_selected_range()
         self.apply(self.document.insert_blocks(i, start, self.to_blocks(text), end))
 
-    # --- "/" menüsü ---
+    # --- "/" ve "[[" menüsü ---
+
+    def open_menu(self, i, prefix, cursor, find):
+        self.menu_prefix = prefix
+        self.menu_place = (i, cursor - len(prefix), cursor)
+        self.menu.open_below(self.rows[i].box, find)
+
+    def find_commands(self, query):
+        return find_items(query, ITEMS + PAGE_ITEMS if self.pages else ITEMS)
+
+    def find_pages(self, query):
+        found = [(title or "Adsız", "page", str(id)) for id, title in self.pages.page_titles().items()
+                 if fold(query) in fold(title or "Adsız")]
+        return found + [("Yeni sayfa: " + (query or "Adsız"), "new_page", query)]
+
+    def find_headings(self, query):
+        return [("    " * (int(block.type[1]) - 1) + block.text, "goto", str(i))
+                for i, block in self.document.headings() if fold(query) in fold(block.text)]
+
+    def open_link(self, i):
+        if self.pages:    # sayfa değişince bu satır silinir; önce fare olayı bitsin
+            wx.CallAfter(self.pages.open_page, self.document.blocks[i].page)
 
     def menu_key(self, key):
         """Tuş menüye aitse işler ve True döndürür."""
@@ -507,8 +540,23 @@ class Editor(ScrolledPanel):
         i, slash, end = self.menu_place
         text = self.document.blocks[i].text
         self.document.set_text(i, text[:slash] + text[end:], slash)    # "/başlık" yazısı silinir
-        if value == "divider":
-            self.apply(self.document.insert_divider(i))
+        if kind == "new_page":
+            kind, value = "page", str(self.pages.create_page(value))
+        if kind == "page" or value == "divider":
+            new = Block("divider") if value == "divider" else Block("page", "Adsız", page=int(value))
+            self.apply(self.document.insert_atomic(i, new))
+            return
+        if kind == "goto":
+            self.document.reveal(int(value))
+            self.apply((int(value), 0))
+            return
+        if kind in ("link", "outline"):    # bu komutlar ikinci bir menü açar
+            self.apply((i, slash))
+            if kind == "outline":
+                self.open_menu(i, "", slash, self.find_headings)
+            else:
+                self.rows[i].box.WriteText("[")
+                self.rows[i].box.WriteText("[")
             return
         if kind == "color":
             self.document.set_color(i, i, value)

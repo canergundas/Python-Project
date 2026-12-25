@@ -15,22 +15,25 @@ SHORTCUTS = {
     "- ": "bullet", "* ": "bullet", "+ ": "bullet", "1. ": "number",
     "[] ": "todo", "> ": "toggle", '" ': "quote", "---": "divider",
 }
+ATOMIC = ("divider", "page")    # içine yazılamayan, yalnızca bütün olarak seçilen bloklar
 MAX_INDENT = 8
 
 
 @dataclass
 class Block:
-    type: str = "text"      # text h1 h2 h3 bullet number todo toggle quote callout code divider
+    type: str = "text"      # text h1 h2 h3 bullet number todo toggle quote callout code divider page
     text: str = ""
     checked: bool = False   # yalnızca todo
     indent: int = 0         # kaç kademe içeride
     color: str = ""         # "red" yazı rengi, "red_back" arka plan
     open: bool = True       # yalnızca toggle
     styles: str = ""        # her harfin biçimi (core/styles.py)
+    page: int = 0           # yalnızca page: bağlantının açtığı sayfa; yazısı o sayfanın adıdır
 
     def extra(self):
         """Veritabanındaki extra sütunu: type, text ve checked dışındaki alanlar."""
-        return json.dumps({"indent": self.indent, "color": self.color, "open": self.open, "styles": self.styles})
+        return json.dumps({"indent": self.indent, "color": self.color, "open": self.open, "styles": self.styles,
+                           "page": self.page})
 
     @classmethod
     def load(cls, type, text, checked, extra="{}"):
@@ -133,6 +136,8 @@ class Document:
 
     def split(self, i, cursor, end=None):
         """Enter. cursor-end arası seçiliyse önce silinir."""
+        if self.blocks[i].type in ATOMIC:
+            return self.insert_after(i)
         self.remember()
         if end is not None:
             self.cut(i, cursor, end)
@@ -176,14 +181,13 @@ class Document:
         self.reveal(place)
         return place + len(new) - 1, len(new[-1].text)
 
-    def insert_divider(self, i):
-        """Ayraç ekler: boş bloğun yerine, yazı varsa altına. Yazmaya devam için altında boş blok açılır."""
+    def insert_atomic(self, i, new):
+        """Ayraç ya da sayfa bağlantısı ekler: boş bloğun yerine, yazı varsa altına. Altında boş blok açılır."""
         if self.blocks[i].text:
             i = self.insert_after(i)[0]
         else:
             self.remember()
-        self.blocks[i].type = "divider"
-        self.blocks[i].checked = False
+        self.blocks[i] = replace(new, indent=self.blocks[i].indent)
         self.blocks.insert(i + 1, Block(indent=self.blocks[i].indent))
         return i + 1, 0
 
@@ -194,6 +198,7 @@ class Document:
             self.remember()
             block.type = "text"
             block.checked = False
+            block.page = 0
             return i, 0
         if block.indent:
             self.remember()
@@ -210,8 +215,8 @@ class Document:
     def join(self, above, i):
         self.remember()
         first, second = self.blocks[above], self.blocks[i]
-        if "divider" in (first.type, second.type):    # ayraçla birleşilmez, ayraç silinir
-            gone = i if second.type == "divider" else above
+        if first.type in ATOMIC or second.type in ATOMIC:    # bunlarla birleşilmez, kendileri silinir
+            gone = i if second.type in ATOMIC else above
             del self.blocks[gone]
             self.fix_indents()
             return (above, len(first.text)) if gone == i else (i - 1, 0)
@@ -240,11 +245,13 @@ class Document:
 
     def insert_blocks(self, i, cursor, new, end=None):
         """Yapıştırma. Boş metin bloğunun yerine, değilse imlecin olduğu yere girer; cursor-end arası silinir."""
+        if self.blocks[i].type in ATOMIC:
+            return self.insert_after(i, new)
         self.remember()
         if end is not None:
             self.cut(i, cursor, end)
         block = self.blocks[i]
-        if len(new) == 1 and new[0].type == "text" and block.type != "divider":
+        if len(new) == 1 and new[0].type == "text":
             self.blocks[i] = block.part(0, cursor)
             self.blocks[i].add(new[0])
             self.blocks[i].add(block.part(cursor))
@@ -276,13 +283,14 @@ class Document:
         for block in self.blocks[first:(first if last is None else last) + 1]:
             block.type = type
             block.checked = False
+            block.page = 0
             if type == "code":
                 block.styles = ""
 
     def set_style(self, first, last, style, start=0, end=None):
         """Bloklarda yazının start-end arasına biçimi verir; hepsinde zaten varsa kaldırır."""
         self.remember()
-        blocks = [block for block in self.blocks[first:last + 1] if block.type != "code"]
+        blocks = [block for block in self.blocks[first:last + 1] if block.type != "code" and block.type not in ATOMIC]
         on = not all(has_style(block.text, block.styles, start, end, style) for block in blocks)
         for block in blocks:
             stop = len(block.text) if end is None else end
@@ -390,6 +398,15 @@ class Document:
         return end, end + len(copies) - 1
 
     # --- Bilgi ---
+
+    def set_titles(self, titles):
+        """Sayfa bağlantılarının yazısını sayfaların bugünkü adına çevirir; geri alma adımı değildir."""
+        for block in self.blocks:
+            if block.type == "page":
+                block.text = titles.get(block.page, block.text)
+
+    def headings(self):
+        return [(i, block) for i, block in enumerate(self.blocks) if block.type in ("h1", "h2", "h3") and block.text]
 
     def number(self, i):
         """Numaralı maddenin kendi listesindeki sırası."""

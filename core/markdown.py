@@ -51,6 +51,8 @@ def to_line(block, number):
         return f"{fence}\n{block.text}\n{fence}"
     if block.type == "divider":
         return "---"
+    if block.type == "page":
+        return f"[[{block.text}]]"
     text = to_inline(block.text, block.styles)
     if block.type in ("quote", "callout"):
         text = CALLOUT + text if block.type == "callout" else text

@@ -1,6 +1,7 @@
 """ "/" yazınca açılan menü: blok türleri ve renkler."""
 import wx
 
+from core.links import fold
 from ui.theme import BODY_FONT, COLOR_NAMES, ICON_FONT, LIGHT, color_scrollbar, face
 
 TYPES = [
@@ -19,12 +20,22 @@ TYPES = [
 ]
 # (görünen ad, ne değişecek, yeni değer)
 ITEMS = [(name, "type", type) for name, type in TYPES]
+ITEMS += [("İçindekiler", "outline", "")]
 ITEMS += [("Varsayılan renk", "color", "")]
 ITEMS += [(name + " yazı", "color", color) for name, color in COLOR_NAMES]
 ITEMS += [(name + " arka plan", "color", color + "_back") for name, color in COLOR_NAMES]
+PAGE_ITEMS = [("Yeni alt sayfa", "new_page", ""), ("Sayfa bağlantısı", "link", "")]
 ICONS = {"text": "¶", "h1": "H1", "h2": "H2", "h3": "H3", "bullet": "•", "number": "1.", "todo": "☑", "toggle": "▸",
-         "quote": "❝", "callout": "💡", "code": "<>", "divider": "—"}
+         "quote": "❝", "callout": "💡", "code": "<>", "divider": "—",
+         "page": "📄", "new_page": "+", "link": "📄", "outline": "≡", "goto": "≡"}
 ROW_HEIGHT = 32
+
+
+
+def find_items(query, items=ITEMS):
+    """Türkçe adında ya da kısa adında (h1, todo) query geçenler."""
+    query = fold(query)
+    return [item for item in items if query in fold(item[0]) or (query and item[2].startswith(query))]
 
 
 class MenuList(wx.VListBox):
@@ -53,7 +64,7 @@ class MenuList(wx.VListBox):
     def OnDrawItem(self, dc, rect, n):
         name, kind, value = self.items[n]
         icon = wx.Rect(rect.x + 8, rect.y + 5, 26, ROW_HEIGHT - 10)
-        color = self.theme["accent"] if kind == "type" else self.theme["text"]
+        color = self.theme["accent"] if kind != "color" else self.theme["text"]
         if value.endswith("_back"):
             dc.SetBrush(wx.Brush(self.theme[value]))
             dc.DrawRectangle(icon)
@@ -61,7 +72,7 @@ class MenuList(wx.VListBox):
             color = self.theme[value]
         dc.SetFont(self.icon_font)
         dc.SetTextForeground(color)
-        dc.DrawLabel(ICONS.get(value, "A"), icon, wx.ALIGN_CENTRE)
+        dc.DrawLabel(ICONS.get(value) or ICONS.get(kind, "A"), icon, wx.ALIGN_CENTRE)
         dc.SetFont(self.name_font)
         dc.SetTextForeground(self.theme["text"])
         dc.DrawLabel(name, wx.Rect(rect.x + 46, rect.y, rect.width - 46, rect.height), wx.ALIGN_CENTRE_VERTICAL)
@@ -87,15 +98,16 @@ class SlashMenu(wx.PopupWindow):
         color_scrollbar(self.list, theme)
         self.Refresh()
 
-    def open_below(self, box):
-        self.filter("")
+    def open_below(self, box, find):
+        """find(query), gösterilecek (ad, tür, değer) listesini verir."""
+        self.find = find
         self.Position(box.ClientToScreen((0, 0)), (0, box.GetSize().height))    # ekrana sığmazsa üste açılır
         self.Show()
+        self.filter("")
 
     def filter(self, query):
-        """Türkçe adında ya da kısa adında (h1, todo) query geçenleri gösterir; yoksa menüyü kapatır."""
-        query = query.lower()
-        self.found = [item for item in ITEMS if query in item[0].lower() or (query and item[2].startswith(query))]
+        """Bulunanları gösterir; yoksa menüyü kapatır."""
+        self.found = self.find(query)
         self.list.set_items(self.found)
         if self.found:
             self.list.SetSelection(0)

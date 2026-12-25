@@ -126,6 +126,8 @@ class BlockRow(wx.Panel):
     def set_look(self, block, theme, selected):
         done = block.type == "todo" and block.checked
         divider = block.type == "divider"
+        self.box.SetEditable(block.type != "page")
+        self.box.SetCursor(wx.Cursor(wx.CURSOR_HAND if block.type == "page" else wx.CURSOR_IBEAM))
         self.box.Show(not divider)
         self.line.Show(divider)
         self.box.SetFont(self.make_font(block, done))
@@ -173,6 +175,7 @@ class BlockRow(wx.Panel):
             "todo": "☑" if block.checked else "☐",
             "toggle": "▾" if block.open else "▸",
             "callout": "💡",
+            "page": "📄",
         }.get(block.type, "")
         if label != self.marker.GetLabel():
             self.marker.SetLabel(label)
