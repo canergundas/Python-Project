@@ -10,9 +10,9 @@ from core.links import fold
 from core.markdown import blocks_to_markdown, from_markdown
 from core.styles import BOLD, CODE, DIGITS, ITALIC, STRIKE, UNDERLINE, fill
 from ui.block_menu import BlockMenu
-from ui.block_row import BlockRow
+from ui.block_row import EDGE, BlockRow, TextBox
 from ui.slash_menu import ITEMS, PAGE_ITEMS, SlashMenu, find_items
-from ui.theme import LIGHT, PAGE_TOP, PAGE_WIDTH, color_scrollbar
+from ui.theme import BODY_FONT, DARK, HANDLES_WIDTH, PAGE_TOP, PAGE_WIDTH, TITLE_SIZE, color_scrollbar, face
 
 ENTER = (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
 STEPS = {wx.WXK_UP: -1, wx.WXK_DOWN: 1}
@@ -23,12 +23,12 @@ STYLE_KEYS = {"B": BOLD, "I": ITALIC, "U": UNDERLINE, "E": CODE}    # Ctrl ile; 
 
 class Editor(ScrolledPanel):
     def __init__(self, parent, on_change, pages=None):
-        """pages: page_titles(), open_page(id) ve create_page(title) -> id; verilmezse sayfa bağlantısı yoktur."""
+        """pages: page_titles(), open_page(id), create_page(title) -> id ve set_title(title); yoksa sayfa bağlantısı olmaz."""
         super().__init__(parent, style=wx.WANTS_CHARS)
         self.on_change = on_change
         self.pages = pages
         self.document = Document()
-        self.theme = LIGHT
+        self.theme = DARK
         self.rows = []             # her blok için bir satır, aynı sırada
         self.selected = None       # seçili blokların (ilk, son) sırası
         self.anchor = 0            # seçimin başladığı blok
@@ -41,10 +41,24 @@ class Editor(ScrolledPanel):
         self.drag_y = 0
         self.drop_line = wx.Panel(self, size=(-1, 3))
         self.drop_line.Hide()
+        self.title = TextBox(self)    # sayfanın adı
+        self.title.SetFont(wx.Font(wx.FontInfo(TITLE_SIZE).FaceName(face(BODY_FONT)).Bold()))
+        self.title.Bind(wx.EVT_TEXT, self.on_title)
+        self.shown_title = ""
+        self.title.Bind(wx.EVT_KEY_DOWN, self.on_title_key)
+        self.title.Bind(wx.EVT_SET_FOCUS, self.on_title_focus)
         self.page = wx.BoxSizer(wx.VERTICAL)    # satırlar burada dizilir
+        column = wx.BoxSizer(wx.VERTICAL)
+        column.Add(self.title, 0, wx.EXPAND | wx.LEFT, HANDLES_WIDTH + EDGE)
+        column.AddSpacer(12)
+        column.Add(self.page, 0, wx.EXPAND)
+        center = wx.BoxSizer(wx.HORIZONTAL)    # yanlardaki boşluklar sayfayı ortalar
+        self.left_space = center.Add((0, 0))
+        center.Add(column, 1)
+        self.right_space = center.Add((0, 0))
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.AddSpacer(PAGE_TOP)
-        self.page_item = sizer.Add(self.page, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 20)
+        sizer.Add(center, 0, wx.EXPAND)
         sizer.AddSpacer(PAGE_TOP)
         self.SetSizer(sizer)
         self.SetupScrolling(scroll_x=False)
@@ -56,15 +70,22 @@ class Editor(ScrolledPanel):
         self.Bind(wx.EVT_MOTION, self.on_drag)
         self.Bind(wx.EVT_LEFT_UP, self.on_drop)
         self.Bind(wx.EVT_MOUSE_CAPTURE_LOST, lambda event: self.end_drag())
-        self.set_theme(LIGHT)
+        self.set_theme(DARK)
 
     # --- Dışarıdan çağrılanlar ---
 
-    def show(self, document):
+    def show(self, document, title=None):
+        """title verilmezse sayfa adı kutusu görünmez."""
         self.menu.Hide()
         self.end_drag()
         self.selected = None
         self.document = document
+        self.title.Show(title is not None)
+        self.shown_title = title or ""
+        self.title.ChangeValue(self.shown_title)
+        self.title.paint("", self.theme)
+        self.title.show_hint(False)
+        self.title.fit_height()
         self.sync()
         self.Scroll(0, 0)
 
@@ -85,6 +106,10 @@ class Editor(ScrolledPanel):
         self.theme = theme
         self.SetBackgroundColour(theme["back"])
         self.drop_line.SetBackgroundColour(theme["accent"])
+        self.title.SetBackgroundColour(theme["back"])
+        self.title.SetForegroundColour(theme["text"])
+        self.title.paint("", theme)
+        self.title.set_hint("Adsız", True, theme["faint"])
         self.menu.set_theme(theme)
         color_scrollbar(self, theme)
         self.show_blocks(range(len(self.rows)))
@@ -146,6 +171,7 @@ class Editor(ScrolledPanel):
         row.box.Bind(wx.EVT_KILL_FOCUS, self.on_focus_lost)
         row.line.Bind(wx.EVT_LEFT_DOWN, self.on_box_click)
         row.handle.Bind(wx.EVT_LEFT_DOWN, self.on_drag_start)
+        row.plus.Bind(wx.EVT_LEFT_DOWN, self.on_plus)
         row.marker.Bind(wx.EVT_LEFT_DOWN, self.on_marker_click)
         self.rows.insert(i, row)
         self.page.Insert(i, row, 0, wx.EXPAND)
@@ -162,13 +188,16 @@ class Editor(ScrolledPanel):
 
     def on_size(self, event):
         event.Skip()
-        self.page_item.SetBorder(max(20, (self.GetClientSize().width - PAGE_WIDTH) // 2))    # sayfayı ortalar
+        side = max(HANDLES_WIDTH, (self.GetClientSize().width - PAGE_WIDTH) // 2)
+        self.left_space.AssignSpacer(side - HANDLES_WIDTH, 0)    # tutamaklar yazının solundaki boşlukta durur
+        self.right_space.AssignSpacer(side, 0)
         wx.CallAfter(self.fit_all)
 
     def fit_all(self):
         if not self:                 # pencere bu arada kapanmış olabilir
             return
         self.Layout()
+        self.title.fit_height()
         for row in self.rows:
             row.box.fit_height()
         self.place_rows()
@@ -214,6 +243,7 @@ class Editor(ScrolledPanel):
 
     def on_focus(self, event):
         event.Skip()
+        event.GetEventObject().show_hint(True)
         if self.selected:    # pencereye geri dönünce Windows odağı kutuya verir; seçim sürsün
             wx.CallAfter(self.keep_selection)
 
@@ -223,6 +253,7 @@ class Editor(ScrolledPanel):
 
     def on_focus_lost(self, event):
         event.Skip()
+        event.GetEventObject().show_hint(False)
         self.menu.Hide()
 
     def on_box_click(self, event):
@@ -273,6 +304,33 @@ class Editor(ScrolledPanel):
             i = self.sync()
             self.focus(i, len(self.document.blocks[i].text))
             self.on_change()
+
+    # --- Sayfa adı ---
+
+    def on_title(self, event):
+        text = self.title.GetValue()
+        if text == self.shown_title:    # Windows renk ve yazı tipi değişince de bu olayı gönderir
+            return
+        if "\n" in text:    # yapıştırılan yazı birkaç satır olabilir
+            text = " ".join(text.split())
+            self.title.ChangeValue(text)
+            self.title.SetInsertionPointEnd()
+        self.title.show_hint(True)
+        if self.title.fit_height():
+            self.place_rows()
+        self.shown_title = text
+        if self.pages:
+            self.pages.set_title(text)
+
+    def on_title_key(self, event):
+        if event.GetKeyCode() in ENTER + (wx.WXK_DOWN, wx.WXK_TAB):
+            self.focus(0, 0)
+        else:
+            event.Skip()
+
+    def on_title_focus(self, event):
+        event.Skip()
+        self.clear_selection()
 
     # --- Klavye ---
 
@@ -474,7 +532,10 @@ class Editor(ScrolledPanel):
         while target is not None and self.document.blocks[target].type in ATOMIC:
             target = self.document.neighbor(target, step)
         if target is None:
-            event.Skip()
+            if step == -1 and self.title.IsShown():
+                self.title.SetFocus()
+            else:
+                event.Skip()
             return
         box, target_box = self.rows[i].box, self.rows[target].box
         edge = target_box.GetLastPosition() if step == -1 else 0
@@ -573,6 +634,14 @@ class Editor(ScrolledPanel):
 
     # --- Fare ---
 
+    def on_plus(self, event):
+        """Alta boş blok açıp "/" menüsünü gösterir; blok zaten boşsa onu kullanır."""
+        i = self.rows.index(event.GetEventObject().GetParent())
+        block = self.document.blocks[i]
+        place = (i, 0) if block.type == "text" and not block.text else self.document.insert_after(i)
+        self.apply(place)
+        self.rows[place[0]].box.WriteText("/")
+
     def on_marker_click(self, event):
         i = self.rows.index(event.GetEventObject().GetParent())
         if self.document.blocks[i].type in ("todo", "toggle"):
@@ -616,7 +685,8 @@ class Editor(ScrolledPanel):
             line_y = self.rows[gap].GetPosition().y - 2
         else:
             line_y = self.page_bottom()
-        self.drop_line.SetSize(self.rows[0].GetPosition().x, line_y, self.rows[0].GetSize().width, 3)
+        self.drop_line.SetSize(self.rows[0].GetPosition().x + HANDLES_WIDTH, line_y,
+                               self.rows[0].GetSize().width - HANDLES_WIDTH, 3)
         self.drop_line.Show()
         self.drop_line.Raise()
 

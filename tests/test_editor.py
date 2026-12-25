@@ -9,7 +9,7 @@ from core.document import SHORTCUTS, Block, Document
 from core.styles import BOLD, CODE, DIGITS, ITALIC, STRIKE, UNDERLINE, fill
 from ui.editor import TYPE_KEYS, Editor
 from ui.slash_menu import ITEMS, TYPES
-from ui.theme import COLOR_NAMES, DARK, LIGHT, PAGE_WIDTH, face
+from ui.theme import COLOR_NAMES, DARK, HANDLES_WIDTH, LIGHT, PAGE_WIDTH, face
 
 app = wx.GetApp() or wx.App()
 ENTER, BACK, DELETE, ESC, TAB, UP, DOWN = (
@@ -489,7 +489,7 @@ class SelectionTest(EditorCase):
         for name, color in COLOR_NAMES:
             self.choose(self.editor.block_menu(0, 1), "Renk", name + " arka plan")
             self.assertEqual({b.color for b in self.editor.document.blocks}, {color + "_back"})
-            self.assertEqual(self.editor.rows[1].box.GetBackgroundColour(), wx.Colour(LIGHT["select"]))
+            self.assertEqual(self.editor.rows[1].box.GetBackgroundColour(), wx.Colour(DARK["select"]))
         self.choose(self.editor.block_menu(0, 0), "Çoğalt")
         self.assertEqual(len(self.editor.rows), 3)
         self.choose(self.editor.block_menu(0, 1), "Sil")
@@ -534,7 +534,7 @@ class MoveTest(EditorCase):
         self.check(("text", "a"), ("text", "c"), ("text", "b"))
         self.drag(2, -5000)
         self.check(("text", "b"), ("text", "a"), ("text", "c"))
-        self.drag(1, self.editor.rows[1].GetRect().y + 10)
+        self.drag(1, self.editor.rows[1].GetRect().y + 1)
         self.check(("text", "b"), ("text", "a"), ("text", "c"))
         self.assertFalse(self.editor.HasCapture())
         self.assertFalse(self.editor.drop_line.IsShown())
@@ -644,13 +644,17 @@ class SlashMenuTest(EditorCase):
         self.type(0, "/")
         self.editor.menu.list.ScrollToRow(5)    # kaydırılmış listede de görünen satır seçilir
         self.mouse(wx.wxEVT_LEFT_DOWN, self.editor.menu.list, 20, third + 2)
-        self.check((TYPES[7][1], ""))
+        self.check((TYPES[8][1], ""))
 
 
 class FakePages:
     def __init__(self):
         self.titles = {1: "İstanbul gezisi", 2: "Dersler", 3: ""}
         self.opened = []
+        self.names = []
+
+    def set_title(self, title):
+        self.names.append(title)
 
     def page_titles(self):
         return dict(self.titles)
@@ -885,8 +889,45 @@ class ScreenTest(EditorCase):
             self.frame.SetSize((width, 600))
             self.editor.fit_all()
             left, row_width = self.editor.rows[0].GetPosition().x, self.editor.rows[0].GetSize().width
-            self.assertLessEqual(row_width, PAGE_WIDTH + 1)
-            self.assertAlmostEqual(left, self.editor.GetClientSize().width - left - row_width, delta=1)
+            text_left = left + HANDLES_WIDTH
+            self.assertLessEqual(row_width - HANDLES_WIDTH, PAGE_WIDTH + 1)
+            self.assertAlmostEqual(text_left, self.editor.GetClientSize().width - left - row_width, delta=1)
+
+    def test_title(self):
+        self.pages = FakePages()
+        self.open(("text", "a"))
+        self.assertFalse(self.editor.title.IsShown())
+        self.editor.show(self.editor.document, "Ders")
+        self.assertEqual(self.editor.title.GetValue(), "Ders")
+        self.assertEqual(self.pages.names, [])                # açılış, ad değişikliği sayılmaz
+        self.editor.title.SetValue("Yeni\n ad")               # yapıştırılan satır sonu boşluk olur
+        self.assertEqual((self.editor.title.GetValue(), self.pages.names[-1]), ("Yeni ad", "Yeni ad"))
+        self.press(UP, 0, cursor=0)
+        self.assertTrue(self.editor.title.HasFocus())
+        self.mouse(wx.wxEVT_LEFT_DOWN, self.editor, y=2)      # başlığın üstündeki boşluk bir şey yapmaz
+        self.check(("text", "a"))
+        self.assertEqual(self.changes, 0)
+
+    def test_hints(self):
+        self.open(("text", ""), ("h1", ""), ("text", "dolu"))
+        rows = self.editor.rows
+        self.editor.focus(2, 0)
+        wx.Yield()
+        self.assertEqual([row.box.hint.IsShown() for row in rows], [False, True, False])
+        self.editor.focus(0, 0)
+        wx.Yield()
+        self.assertTrue(rows[0].box.hint.IsShown())
+        self.type(0, "x")
+        self.assertFalse(rows[0].box.hint.IsShown())
+
+    def test_plus_opens_menu(self):
+        self.open(("text", "a"), ("text", ""))
+        self.mouse(wx.wxEVT_LEFT_DOWN, self.editor.rows[1].plus)      # boş blok yeniden kullanılır
+        self.check(("text", "a"), ("text", "/"))
+        self.assertTrue(self.editor.menu.IsShown())
+        self.press(wx.WXK_ESCAPE, 1)
+        self.mouse(wx.wxEVT_LEFT_DOWN, self.editor.rows[0].plus)
+        self.check(("text", "a"), ("text", "/"), ("text", "/"))
 
     def test_click_on_empty_space(self):
         self.open(("text", "a"), ("text", "b"))

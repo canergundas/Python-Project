@@ -7,8 +7,10 @@ import wx
 
 # (Windows'ta, Mac'te ya da ilki yoksa); face() bilgisayarda bulunanı seçer
 BODY_FONT = ("Segoe UI", "Helvetica Neue")
+HEADING_FONT = ("Segoe UI Semibold", "Helvetica Neue")    # metin kutusu 600 kalınlığını ancak ayrı yazı tipiyle gösterir
 CODE_FONT = ("Consolas", "Menlo")
 ICON_FONT = ("Segoe UI Symbol", "Apple Symbols")
+EMOJI_FONT = ("Segoe UI Emoji", "Apple Color Emoji")
 LINE_ICONS = ("Segoe MDL2 Assets",)    # Windows 10 ve 11'in ince çizgili simgeleri
 # Notion ölçüleri piksel verir: 16 piksel 12 puntodur
 FONT_SIZE = 12
@@ -18,7 +20,8 @@ HEADING_WEIGHT = 600
 UI_SIZE = 10.5         # kenar çubuğu, menüler, üst çubuk
 
 PAGE_WIDTH = 708       # geniş pencerede sayfa ortalanır, satırlar daha fazla uzamaz
-PAGE_TOP = 40
+PAGE_TOP = 60
+HANDLES_WIDTH = 48     # sayfanın solundaki "+" ve tutamak
 SIDEBAR_WIDTH = 240
 ROW_HEIGHT = 30        # kenar çubuğu ve menü satırları
 PATH_HEIGHT = 44       # üst çubuk
