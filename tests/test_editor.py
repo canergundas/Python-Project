@@ -890,6 +890,15 @@ class SimpleTableTest(EditorCase):
         self.press(ENTER)
         self.assertEqual(self.focused(), [(0, 0)])
 
+    def test_repeated_text_event_is_not_a_change(self):
+        """Windows, hücre boyanınca da yazı olayı gönderir."""
+        self.open(("text", ""), ("table", "a\tb\nc"))
+        box = self.editor.rows[1].content.cells[1][1]
+        event = wx.CommandEvent(wx.wxEVT_TEXT, box.GetId())
+        event.SetEventObject(box)
+        box.GetEventHandler().ProcessEvent(event)
+        self.assertEqual((self.text(), self.editor.document.undo_steps), ("a\tb\nc", []))
+
     def test_menu(self):
         self.open_table()
         table = self.editor.rows[1].content
@@ -973,6 +982,23 @@ class ImageTest(EditorCase):
         with patch("ui.editor.read_clipboard_picture", lambda: self.data):
             self.press("V", 0, cursor=4, ctrl=True)
         self.check(("text", "yazı"), ("image", ""), ("text", ""))
+
+    def test_paste_picture_below_image(self):
+        self.open(Block("image", image="eski"))
+        self.editor.select(0, 0)
+        with patch("ui.editor.read_clipboard_picture", lambda: self.data):
+            self.press("V", ctrl=True)
+        self.assertEqual([block.image for block in self.editor.document.blocks], ["eski", "var", ""])
+
+    def test_too_big_picture(self):
+        self.open(("text", ""))
+        errors = []
+        with patch("ui.editor.read_clipboard_picture", lambda: self.data), \
+                patch("ui.editor.show_error", lambda parent, message: errors.append(message)), \
+                patch.object(self, "add", side_effect=ValueError("büyük")):
+            self.press("V", 0, ctrl=True)
+        self.assertEqual(len(errors), 1)
+        self.check(("text", ""))
 
     def test_missing_image(self):
         self.open(Block("image", image="yok"))

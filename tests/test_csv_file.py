@@ -26,6 +26,14 @@ class CsvTest(unittest.TestCase):
         self.assertEqual([(p.id, p.name, p.type) for p in database.properties], [(1, "Fiyat", "number"), (2, "Sütun 2", "text")])
         self.assertEqual(rows, [("Elma", {1: "3.5", 2: "x"}), ("Armut", {1: "", 2: ""})])
 
+    def test_turkish_thousands(self):
+        self.assertEqual([row[1][1] for row in from_csv("Ad;Tutar\na;1.500\nb;12.000,50\nc;7")[1]], ["1500", "12000.50", "7"])
+        self.assertEqual(from_csv("Ad,Oran\na,1.500")[1][0][1], {1: "1.500"})
+
+    def test_broken_file(self):
+        with self.assertRaises(ValueError):
+            from_csv('Ad,Not\na,"' + "x" * 200000)
+
     def test_mixed_and_empty_columns_are_text(self):
         database, rows = from_csv("Ad,Karışık,Boş\na,5,\nb,beş,\n")
         self.assertEqual([p.type for p in database.properties], ["text", "text"])

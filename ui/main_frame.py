@@ -301,6 +301,8 @@ class MainFrame(wx.Frame):
             self.editor.show(self.document, self.title)
         elif self.document:
             self.editor.sync()    # adı değişen sayfalara giden bağlantılar yenilensin
+        else:
+            self.database_view.changed()    # satırlar kenar çubuğundan ya da çöpten değişmiş olabilir
         self._show_path()
 
     def next_place(self, step):

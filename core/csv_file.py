@@ -1,10 +1,12 @@
 """Veritabanını CSV metnine, CSV metnini veritabanına çevirir. Arayüzü bilmez."""
 import csv
 import io
+import re
 
 from core.database import Database, Property, parse_value, show_value
 
 CHECKED, UNCHECKED = "Evet", "Hayır"
+THOUSANDS = r"[+-]?\d{1,3}(\.\d{3})*(,\d+)?"    # Türkçe sayı yazımı
 
 
 def to_csv(database, rows):
@@ -28,14 +30,20 @@ def from_csv(text):
     text = text.removeprefix("\ufeff")    # Excel'in dosya başına koyduğu işaret
     header = text.split("\n")[0]
     delimiter = ";" if header.count(";") > header.count(",") else ","    # Türkçe Excel ; kullanır
-    lines = [line for line in csv.reader(io.StringIO(text), delimiter=delimiter) if any(line)]
+    try:
+        lines = [line for line in csv.reader(io.StringIO(text), delimiter=delimiter) if any(line)]
+    except csv.Error as error:    # örneğin kapanmayan tırnak
+        raise ValueError(f"Dosya bozuk: {error}")
     if not lines:
         raise ValueError("Dosyada satır yok.")
     width = max(len(line) for line in lines)
     names, *lines = [line + [""] * (width - len(line)) for line in lines]    # kısa satırlar boş hücreyle uzar
     properties, columns = [], []
     for i in range(1, width):
-        property, values = read_column(i, names[i].strip() or f"Sütun {i}", [line[i] for line in lines])
+        cells = [line[i].strip() for line in lines]
+        if delimiter == ";" and all(re.fullmatch(THOUSANDS, cell) for cell in cells if cell):
+            cells = [cell.replace(".", "") for cell in cells]    # "1.500" bin beş yüzdür
+        property, values = read_column(i, names[i].strip() or f"Sütun {i}", cells)
         properties.append(property)
         columns.append(values)
     rows = [(line[0].strip(), {p.id: values[n] for p, values in zip(properties, columns)}) for n, line in enumerate(lines)]

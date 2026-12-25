@@ -3,7 +3,7 @@ import wx
 
 from core.table import cells, insert_column, insert_row, remove_column, remove_row, set_cell
 from ui.menu import show_menu
-from ui.text_box import TextBox
+from ui.text_box import TextBox, is_altgr
 
 PAD_X, PAD_Y = 9, 7
 
@@ -16,6 +16,7 @@ class SimpleTable(wx.Panel):
         self.cells = []         # satır satır TextBox'lar
         self.xs, self.ys = [0], [0]    # çizgilerin yeri
         self.block = None
+        self.shown = None       # hücrelerde görünenler; değişmediyse yeniden boyanmaz
         self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
         self.Bind(wx.EVT_PAINT, self.on_paint)
 
@@ -29,6 +30,10 @@ class SimpleTable(wx.Panel):
                 wx.CallAfter(box.Destroy)    # kutu şu an kendi tuş olayının içinde olabilir
             self.cells = [[self.make_box() for text in row] for row in texts]
         self.block, self.theme = block, theme
+        shown = (block.text, block.header, theme["back"], back, font)
+        if shown == self.shown:
+            return
+        self.shown = shown
         self.SetBackgroundColour(back)
         for r, row in enumerate(texts):
             for c, text in enumerate(row):
@@ -93,9 +98,9 @@ class SimpleTable(wx.Panel):
 
     def on_text(self, event):
         box = event.GetEventObject()
-        text = set_cell(self.block.text, *self.place_of(box), box.GetValue())
-        if text != self.block.text:    # Windows renk değişince de bu olayı gönderir
-            self.editor.type_in_table(self.row, text)
+        r, c = self.place_of(box)
+        if box.GetValue() != cells(self.block.text)[r][c]:    # Windows renk değişince de bu olayı gönderir
+            self.editor.type_in_table(self.row, set_cell(self.block.text, r, c, box.GetValue()))
             if self.fit_height():
                 self.editor.place_rows()
 
@@ -109,7 +114,9 @@ class SimpleTable(wx.Panel):
         key, box = event.GetKeyCode(), event.GetEventObject()
         r, c = self.place_of(box)
         control, last_row, last_column = event.ControlDown(), len(self.cells) - 1, len(self.cells[0]) - 1
-        if key == wx.WXK_TAB and not control:
+        if is_altgr(event):
+            event.Skip()
+        elif key == wx.WXK_TAB and not control:
             n = r * (last_column + 1) + c + (-1 if event.ShiftDown() else 1)
             if n == len(self.boxes()):    # son hücrede Tab yeni satır açar
                 self.change(insert_row(self.block.text, last_row + 1), last_row + 1, 0)
@@ -133,7 +140,7 @@ class SimpleTable(wx.Panel):
             self.editor.redo() if key == ord("Y") or event.ShiftDown() else self.editor.undo()
         elif control and key == ord("V") or event.ShiftDown() and key == wx.WXK_INSERT:
             self.editor.paste_plain(box)
-        elif control and not event.AltDown() and ord("A") <= key <= ord("Z") and key not in (ord("A"), ord("C"), ord("X")):
+        elif control and ord("A") <= key <= ord("Z") and key not in (ord("A"), ord("C"), ord("X")):
             pass    # kutunun kendi biçim kısayolları (Ctrl+B gibi) tabloda saklanmaz
         else:
             event.Skip()

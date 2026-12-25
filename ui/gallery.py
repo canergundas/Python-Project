@@ -19,8 +19,9 @@ class Gallery(wx.VScrolledWindow):
         self.on_open, self.on_new, self.on_menu = on_open, on_new, on_menu
         self.theme = THEME
         self.rows, self.cards = [], []    # veritabanı satırları ve (ad, değerler, simge) kartları
-        self.previews, self.pictures = {}, {}
-        self.bitmaps = {}                 # kart genişliğine göre kesilmiş kapaklar
+        self.previews, self.covers = {}, {}
+        self.load = None                  # load(görselin adı): dosyanın içeriği
+        self.bitmaps = {}                 # kart genişliğine göre kesilmiş kapaklar, {görselin adı: wx.Bitmap ya da None}
         self.hovered = -1
         self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
         self.Bind(wx.EVT_PAINT, self.on_paint)
@@ -31,12 +32,19 @@ class Gallery(wx.VScrolledWindow):
         self.Bind(wx.EVT_RIGHT_UP, self.on_right_click)
         self.Bind(wx.EVT_KEY_DOWN, self.on_key)
 
-    def fill(self, rows, cards, previews, load_picture):
-        """previews: {satır id: yazının başı}; load_picture(satır id): kapak dosyasının içeriği ya da None."""
-        self.rows, self.cards, self.previews = rows, cards, previews
-        self.pictures = {row.id: read_image(load_picture(row.id)) for row in rows}
-        self.bitmaps = {}
+    def fill(self, rows, cards, previews, covers, load):
+        """previews: {satır id: yazının başı}; covers: {satır id: görselin adı}; load(ad): görselin içeriği."""
+        self.rows, self.cards, self.previews, self.covers, self.load = rows, cards, previews, covers, load
+        self.hovered = -1
         self.arrange()
+
+    def cover(self, id, width):
+        """Kartın kapağı ya da None. Büyük fotoğraflar yavaş açıldığı için yalnızca görünen kartlarınki okunur."""
+        name = self.covers.get(id)
+        if name and name not in self.bitmaps:
+            image = read_image(self.load(name))
+            self.bitmaps[name] = image and wx.Bitmap(fill_area(image, width, COVER - 1))
+        return self.bitmaps.get(name)
 
     def set_theme(self, theme):
         self.theme = theme
@@ -134,10 +142,9 @@ class Gallery(wx.VScrolledWindow):
         theme, id = self.theme, self.rows[n].id
         title, values, icon = self.cards[n]
         draw_round(dc, rect, 8, theme["hover" if n == self.hovered else "card"], theme["line"])
-        if self.pictures[id]:
-            if id not in self.bitmaps:
-                self.bitmaps[id] = wx.Bitmap(fill_area(self.pictures[id], rect.width - 3, COVER - 1))
-            dc.DrawBitmap(self.bitmaps[id], rect.x + 1, rect.y + 1)
+        cover = self.cover(id, rect.width - 3)
+        if cover:
+            dc.DrawBitmap(cover, rect.x + 1, rect.y + 1)
         else:
             dc.SetFont(ui_font(8.5))
             dc.SetTextForeground(theme["faint"])

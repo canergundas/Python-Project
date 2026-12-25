@@ -357,6 +357,21 @@ class PropertyTest(FrameCase):
         self.assertEqual(self.values(), {})
 
 
+class DatabaseChangesTest(FrameCase):
+    def test_row_renamed_or_deleted_in_sidebar(self):
+        base = self.add("Ödevler")
+        self.frame.database_view.data.save(base, Database.new())
+        first, second = self.add("a", parent=base), self.add("b", parent=base)
+        self.frame.pages_changed()
+        self.frame.open_page(base)
+        self.frame.sidebar.rename_page(first, "yeni")
+        wx.Yield()
+        self.assertEqual([row.title for row in self.frame.database_view.rows], ["yeni", "b"])
+        self.frame.sidebar.change(self.store.trash_page, second)
+        wx.Yield()
+        self.assertEqual([row.title for row in self.frame.database_view.rows], ["yeni"])
+
+
 class CsvTest(FrameCase):
     def test_round_trip(self):
         with tempfile.TemporaryDirectory() as folder:

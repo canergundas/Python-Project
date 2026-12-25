@@ -69,6 +69,14 @@ class FromMarkdownTest(unittest.TestCase):
             ("divider", "", 0), ("quote", "e", 0), ("text", "#etiket", 0), ("text", "-f", 0)])
         self.assertTrue(blocks[2].checked)
 
+    def test_image(self):
+        blocks = [Block("image", "köpek [1]", image="a" * 64 + ".png"), Block("text", "![x](images/" + "b" * 64 + ".jpg)")]
+        self.assertEqual(from_markdown(blocks_to_markdown(blocks)), blocks)
+
+    def test_dash_row_stays_in_table(self):
+        blocks = [Block("table", header=True, text="a\tb\n-\t-\nc\td"), Block("table", header=True, text="x\ty")]
+        self.assertEqual(from_markdown(blocks_to_markdown(blocks)), blocks)
+
     def test_callout_icon(self):
         blocks = [Block("callout", "yangın", icon="🔥"), Block("quote", "alıntı")]
         self.assertEqual(from_markdown(blocks_to_markdown(blocks)), blocks)
@@ -110,7 +118,7 @@ class FromMarkdownTest(unittest.TestCase):
 
 class TableAndImageTest(unittest.TestCase):
     def test_table_roundtrip(self):
-        blocks = [Block(text="üst"), Block("table", "Ad\tNot\na|b\t**5**\n\t"), Block(text="alt"), Block("table", "tek")]
+        blocks = [Block(text="üst"), Block("table", header=True, text="Ad\tNot\na|b\t**5**\n\t"), Block(text="alt"), Block("table", header=True, text="tek")]
         text = blocks_to_markdown(blocks)
         self.assertIn("| Ad | Not |\n| --- | --- |\n| a\\|b | **5** |\n|  |  |\n", text)
         self.assertEqual(from_markdown(text), blocks)
@@ -119,12 +127,12 @@ class TableAndImageTest(unittest.TestCase):
         r = random.Random(3)
         for _ in range(500):
             rows = [["".join(r.choices("ab|\\*- `", k=r.randint(0, 4))).strip() for _ in range(2)] for _ in range(r.randint(1, 3))]
-            table = [Block("table", to_text(rows))]
+            table = [Block("table", header=True, text=to_text(rows))]
             self.assertEqual(from_markdown(blocks_to_markdown(table)), table, rows)
 
     def test_table_from_other_programs(self):
         text = "Yazı\n| a | b |\n|:--|--:|\n| c |\nson"
-        self.assertEqual(from_markdown(text), [Block(text="Yazı"), Block("table", "a\tb\nc"), Block(text="son")])
+        self.assertEqual(from_markdown(text), [Block(text="Yazı"), Block("table", header=True, text="a\tb\nc"), Block(text="son")])
 
     def test_pipes_without_line_are_text(self):
         self.assertEqual(from_markdown("| a |\n\n|"), [Block(text="| a |"), Block(text="|")])

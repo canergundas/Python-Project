@@ -160,7 +160,7 @@ class DatabaseView(wx.Panel):
         elif view == "gallery":
             covers = self.images.covers(self.page_id) if self.images else {}
             self.gallery.fill(self.rows, [self.card(row) for row in self.rows], self.data.previews(self.page_id),
-                              lambda id: self.images.load(covers[id]) if id in covers else None)
+                              covers, self.images and self.images.load)
         self.apply_theme()
         self.Layout()
         self.board.FitInside()

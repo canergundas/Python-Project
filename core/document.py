@@ -186,8 +186,8 @@ class Document:
         return place + len(new) - 1, len(new[-1].text)
 
     def insert_atomic(self, i, new):
-        """Ayraç, sayfa bağlantısı, görsel ya da tablo ekler: boş bloğun yerine, yazı varsa altına. Altında boş blok açılır."""
-        if self.blocks[i].text:
+        """Ayraç, sayfa bağlantısı, görsel ya da tablo ekler: boş metin bloğunun yerine, doluysa altına. Altında boş blok açılır."""
+        if self.blocks[i].text or self.blocks[i].type in ATOMIC:
             i = self.insert_after(i)[0]
         else:
             self.remember()

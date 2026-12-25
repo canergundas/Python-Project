@@ -74,3 +74,8 @@ class TextBox(wx.TextCtrl):
                 letter = theme[chosen]
             if value:
                 self.SetStyle(self.to_position(start), self.to_position(end), wx.TextAttr(letter, behind, part))
+
+
+def is_altgr(event):
+    """Türkçe klavyede @ # { € AltGr ile yazılır; Windows bunu Ctrl+Alt sayar, wx bazen yalnızca Ctrl bildirir."""
+    return event.ControlDown() and (event.AltDown() or wx.GetKeyState(wx.WXK_ALT))

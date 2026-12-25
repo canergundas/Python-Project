@@ -9,6 +9,7 @@ from core.table import cells, to_text
 CALLOUT = "💡"    # bilgi kutusunun simgesi; değiştirilmemişse
 # Sıra önemli: "- [ ] " kalıbı "- " kalıbından önce denenmeli.
 LINE_TYPES = [
+    (r"(!\[)(.*)\]\(images/([0-9a-f]{64}\.\w+)\)", "image"),
     (r"(-{3,}|\*{3,})\s*()$", "divider"),
     (r"(### )(.*)", "h3"),
     (r"(## )(.*)", "h2"),
@@ -102,12 +103,13 @@ def from_markdown(text):
         while parents and parents[-1] >= space:
             parents.pop()
         if is_table_row(content):
-            if re.fullmatch(TABLE_LINE, below.strip()):
-                blocks.append(Block("table", to_text([read_cells(content)]), indent=len(parents)))
+            in_table = blocks and blocks[-1].type == "table" and not after_blank
+            if not in_table and re.fullmatch(TABLE_LINE, below.strip()):
+                blocks.append(Block("table", to_text([read_cells(content)]), indent=len(parents), header=True))
                 after_blank = False
                 skip = True    # bir sonraki satır başlığın altındaki çizgi
                 continue
-            if blocks and blocks[-1].type == "table" and not after_blank:
+            if in_table:
                 if not skip:
                     blocks[-1].text = to_text(cells(blocks[-1].text) + [read_cells(content)])
                 skip = False
@@ -131,7 +133,7 @@ def from_markdown(text):
         after_blank = False
     for block in blocks:
         block.text = block.text or ""
-        if block.type not in ("code", "table"):
+        if block.type not in ("code", "table", "image"):
             block.text, block.styles = from_inline(block.text)
     document = Document(blocks)
     document.fix_indents()
@@ -157,5 +159,6 @@ def read_line(line):
     for pattern, type in LINE_TYPES:
         match = re.fullmatch(pattern, line, re.DOTALL)
         if match:
-            return Block(type, match[2], checked=type == "todo" and "x" in match[1].lower())
+            return Block(type, match[2], checked=type == "todo" and "x" in match[1].lower(),
+                         image=match[3] if type == "image" else "")
     return Block("text", line[1:] if line.startswith("\\") and looks_special(line) else line)

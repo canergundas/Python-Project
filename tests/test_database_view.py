@@ -2,6 +2,7 @@
 import random
 import unittest
 from datetime import date
+from unittest.mock import patch
 
 import wx
 import wx.grid
@@ -662,6 +663,22 @@ class CalendarGalleryTest(ViewCase):
             self.send(gallery, event)
         self.assertEqual(self.opened, [second, first])
         self.check_screen()
+        gallery.set_hovered(3)
+        self.store.trash_page(first)
+        self.view.refresh()
+        self.send(gallery, event)    # seçili kart artık yok
+        self.assertEqual(len(self.opened), 2)
+
+    def test_covers_are_read_once(self):
+        first, second = self.open("a", "b", view="gallery")
+        gallery, loads = self.view.gallery, []
+        image = wx.Image(40, 40)
+        with patch("ui.gallery.read_image", lambda data: image):
+            gallery.fill(gallery.rows, gallery.cards, {}, {first: "x", second: "x"}, loads.append)
+            for id in (first, second, first):
+                self.assertEqual(gallery.cover(id, 100).GetWidth(), 100)
+            self.assertIsNone(gallery.cover(99, 100))
+        self.assertEqual(loads, ["x"])
 
 
 class RandomTest(ViewCase):

@@ -14,6 +14,7 @@ from core.styles import BOLD, CODE, DIGITS, ITALIC, STRIKE, UNDERLINE, fill, let
 from core.table import NEW
 from ui.block_menu import block_items, color_items, type_items
 from ui.block_row import EDGE, BlockRow
+from ui.dialogs import show_error
 from ui.emoji_picker import pick_emoji
 from ui.format_bar import FormatBar
 from ui.menu import show_menu
@@ -21,7 +22,7 @@ from ui.page_head import PageHead
 from ui.pictures import pick_image
 from ui.properties import PropertyPanel
 from ui.slash_menu import ITEMS, PAGE_ITEMS, SlashMenu, find_items
-from ui.text_box import TextBox
+from ui.text_box import TextBox, is_altgr
 from ui.theme import BODY_FONT, HANDLES_WIDTH, PAGE_FONTS, PAGE_TOP, PAGE_WIDTH, SMALL, THEME, TITLE_SIZE, color_scrollbar, face
 from ui.widgets import FlatButton
 
@@ -104,7 +105,7 @@ class Editor(ScrolledPanel):
         """title verilmezse sayfa adı kutusu görünmez."""
         self.menu.Hide()
         self.end_drag()
-        self.selected = None
+        self.selected = self.next_style = None
         self.document = document
         self.title.Show(title is not None)
         self.shown_title = title or ""
@@ -371,6 +372,7 @@ class Editor(ScrolledPanel):
 
     def go_back(self, action):
         self.menu.Hide()
+        self.next_style = None
         self.end_drag()
         if action():
             self.selected = None
@@ -652,8 +654,14 @@ class Editor(ScrolledPanel):
     def paste_picture(self, i):
         """Panoda ekran görüntüsü gibi bir görsel varsa blok olarak ekler."""
         data = read_clipboard_picture() if self.pages else None
-        if data:
-            self.apply(self.document.insert_atomic(i, Block("image", image=self.pages.images.add(data))))
+        if not data:
+            return
+        try:
+            name = self.pages.images.add(data)
+        except ValueError as error:    # çok büyük
+            show_error(self, f"Görsel eklenemedi: {error}")
+            return
+        self.apply(self.document.insert_atomic(i, Block("image", image=name)))
 
     # --- Görsel ve tablo bloğu ---
 
@@ -918,11 +926,6 @@ class Editor(ScrolledPanel):
         return block_items(block.type, block.color, self.document.count(first, last), set_type, set_color,
                            lambda: self.apply_to(*self.document.duplicate(first, last), None),
                            lambda: self.apply(self.document.delete(first, last)))
-
-
-def is_altgr(event):
-    """Türkçe klavyede @ # { € AltGr ile yazılır; Windows bunu Ctrl+Alt sayar, wx bazen yalnızca Ctrl bildirir."""
-    return event.ControlDown() and (event.AltDown() or wx.GetKeyState(wx.WXK_ALT))
 
 
 def read_clipboard():
