@@ -7,8 +7,9 @@ from core.database import Database
 from core.links import backlinks
 from core.markdown import from_markdown, to_markdown
 from core.store import StoreError
-from ui.dialogs import ask, show_error, show_menu
+from ui.dialogs import ask, show_error
 from ui.history_dialog import HistoryDialog
+from ui.menu import show_menu
 
 MARKDOWN = "Markdown (*.md)|*.md"
 
@@ -25,13 +26,13 @@ class PageMenu:
         """show_menu'nün beklediği (ad, işlev) listesi."""
         frame, page_id = self.frame, self.frame.current_page_id
         if frame.database_view.IsShown():
-            items = [("Normal sayfaya çevir", self.to_page)]
+            items = [("Normal sayfaya çevir", self.to_page, "page")]
         else:
-            items = [("Sürüm geçmişi", self.open_history), ("Veritabanına çevir", self.to_database)]
-        items += [None, ("Markdown içe aktar…", self.import_markdown)]
+            items = [("Sürüm geçmişi", self.open_history, "history"), ("Veritabanına çevir", self.to_database, "database")]
+        items += [None, ("Markdown içe aktar…", self.import_markdown, "import")]
         if frame.editor.IsShown():
-            items.append(("Markdown dışa aktar…", self.export_markdown))
-        items += [None, ("Çöp kutusuna taşı", lambda: frame.sidebar.delete_page(page_id))]
+            items.append(("Markdown dışa aktar…", self.export_markdown, "export"))
+        items += [None, ("Çöp kutusuna taşı", lambda: frame.sidebar.delete_page(page_id), "trash")]
         links = backlinks(self.store.db, page_id)
         if links:
             items += [None, ("Bu sayfaya bağlantı verenler:", None)]

@@ -4,6 +4,8 @@ import wx.grid
 
 from core.database import TITLE, DatabaseStore, parse_value, show_value
 from ui.card_list import CardList, ColumnHeading
+from ui.dialogs import ask, ask_text, show_error
+from ui.menu import show_menu
 from ui.table import Table, tag_color
 from ui.theme import DARK, GAP, color_scrollbar
 from ui.widgets import FlatButton, ui_font
@@ -80,32 +82,16 @@ class DatabaseView(wx.Panel):
     # --- Testlerin yerine geçtiği pencereler ---
 
     def ask_text(self, title, value=""):
-        with wx.TextEntryDialog(self, title, "Veritabanı", value) as dialog:
-            return dialog.GetValue() if dialog.ShowModal() == wx.ID_OK else None
+        return ask_text(self, title, value)
 
     def confirm(self, message):
-        return wx.MessageBox(message, "Veritabanı", wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING, self) == wx.YES
+        return ask(self, message, "Sil")
 
     def show_error(self, message):
-        wx.MessageBox(message, "Veritabanı", wx.OK | wx.ICON_ERROR, self)
+        show_error(self, message)
 
     def popup(self, items):
-        """items: (ad, işlev) ya da alt menü için (ad, items)."""
-        menu = wx.Menu()
-        self.fill_menu(menu, menu, items)
-        self.PopupMenu(menu)
-        menu.Destroy()
-
-    def fill_menu(self, root, menu, items):
-        for label, action in items:
-            label = label.replace("&", "&&")
-            if callable(action):
-                item = menu.Append(wx.ID_ANY, label)
-                root.Bind(wx.EVT_MENU, lambda e, action=action: action(), item)
-            else:
-                submenu = wx.Menu()
-                self.fill_menu(root, submenu, action)
-                menu.AppendSubMenu(submenu, label)
+        show_menu(self, items)
 
     # --- Gösterme ---
 
@@ -251,18 +237,19 @@ class DatabaseView(wx.Panel):
 
     def settings_menu(self):
         self.commit()
-        items = [("Özellik ekle", self.type_items())]
+        items = [("Özellik ekle", self.type_items(), "add")]
         selects = [p for p in self.database.properties if p.type == "select"]
         if selects:
-            items.append(("Panoyu grupla", [(p.name, lambda p=p: self.set_group(p)) for p in selects]))
+            items.append(("Panoyu grupla", [(p.name, lambda p=p: self.set_group(p)) for p in selects], "board"))
         self.popup(items)
 
     def filter_menu(self):
         self.commit()
         items = []
         for property in [self.database.property(TITLE)] + self.database.properties:
-            items.append((property.name, self.operator_items(property)))
-        items.append(("Filtreyi kaldır", lambda: self.set_filter(None)))
+            items.append((property.name, self.operator_items(property), property_icon(property)))
+        if self.database.filter:
+            items += [None, ("Filtreyi kaldır", lambda: self.set_filter(None), "trash")]
         self.popup(items)
 
     def operator_items(self, property):
@@ -301,9 +288,10 @@ class DatabaseView(wx.Panel):
     def sort_menu(self):
         self.commit()
         items = [(p.name, [("Artan", lambda i=p.id: self.set_sort((i, False))),
-                           ("Azalan", lambda i=p.id: self.set_sort((i, True)))])
+                           ("Azalan", lambda i=p.id: self.set_sort((i, True)))], property_icon(p))
                  for p in [self.database.property(TITLE)] + self.database.properties]
-        items.append(("Sıralamayı kaldır", lambda: self.set_sort(None)))
+        if self.database.sort:
+            items += [None, ("Sıralamayı kaldır", lambda: self.set_sort(None), "trash")]
         self.popup(items)
 
     def set_sort(self, value):
@@ -315,7 +303,7 @@ class DatabaseView(wx.Panel):
         self.popup(self.type_items())
 
     def type_items(self):
-        return [(name, lambda t=type: self.add_property(t)) for name, type in TYPE_NAMES]
+        return [(name, lambda t=type: self.add_property(t), type) for name, type in TYPE_NAMES]
 
     def add_property(self, type):
         name = (self.ask_text("Özellik adı") or "").strip()
@@ -333,13 +321,13 @@ class DatabaseView(wx.Panel):
     # --- Özellik ve satır menüleri ---
 
     def header_menu(self, property):
-        items = [("Adını değiştir", lambda: self.rename_property(property))]
+        items = [("Adını değiştir", lambda: self.rename_property(property), "edit")]
         if property.type == "select":
-            items.append(("Seçenekleri düzenle", lambda: self.edit_options(property)))
+            items.append(("Seçenekleri düzenle", lambda: self.edit_options(property), "list"))
             items.append(("Seçeneği yeniden adlandır",
-                          [(option, lambda o=option: self.rename_option(property, o)) for option in property.options]))
-            items.append(("Panoyu buna göre grupla", lambda: self.set_group(property)))
-        items.append(("Özelliği sil", lambda: self.delete_property(property)))
+                          [(option, lambda o=option: self.rename_option(property, o)) for option in property.options], "edit"))
+            items.append(("Panoyu buna göre grupla", lambda: self.set_group(property), "board"))
+        items += [None, ("Özelliği sil", lambda: self.delete_property(property), "trash")]
         self.popup(items)
 
     def rename_property(self, property):
@@ -373,12 +361,12 @@ class DatabaseView(wx.Panel):
 
     def row_menu(self, row):
         self.commit()
-        items = [("Aç", lambda: self.open_row(row.id))]
+        items = [("Aç", lambda: self.open_row(row.id), "page")]
         group = self.database.group_property()
         if self.database.view == "board" and group:
             items.append(("Taşı", [(option or f"{group.name} yok", lambda o=option: self.move(row.id, o))
-                                   for option in group.options + [""]]))
-        items.append(("Sil", lambda: self.delete_row(row)))
+                                   for option in group.options + [""]], "right"))
+        items += [None, ("Sil", lambda: self.delete_row(row), "trash")]
         self.popup(items)
 
     def open_row(self, row_id):
@@ -507,6 +495,10 @@ class DatabaseView(wx.Panel):
             self.move(row.id, self.list_of(target)[1])
         elif target and source.row_at(event.GetPosition()) == i:
             self.open_row(row.id)
+
+
+def property_icon(property):
+    return "title" if property.id == TITLE else property.type
 
 
 def split_options(text):

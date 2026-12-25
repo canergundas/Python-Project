@@ -9,6 +9,7 @@ import wx
 from core.database import Database
 from core.document import Block
 from core.store import Store, StoreError
+from tests import test_menu
 from ui.main_frame import MainFrame
 from ui.quick_find import QuickFind
 from ui.trash_dialog import TrashDialog
@@ -227,14 +228,13 @@ class DatabaseTest(FrameCase):
 
 class MenuTest(FrameCase):
     def test_items(self):
-        labels = [item[0] for item in self.frame.page_menu.items() if item]
+        labels = test_menu.labels(self.frame.page_menu.items())
         self.assertIn("Sürüm geçmişi", labels)
         self.assertIn("2 kelime, 11 karakter", labels)
 
     def test_backlinks(self):
         self.store.save_blocks(self.beta, [Block("page", "Alfa", page=self.alfa)])
-        items = dict(item for item in self.frame.page_menu.items() if item)
-        items["    Beta"]()
+        test_menu.choose(self.frame.page_menu.items(), "    Beta")
         self.assertEqual(self.frame.current_page_id, self.beta)
 
     def test_history(self):

@@ -1,0 +1,103 @@
+"""Yazı seçilince üstünde çıkan çubuk: blok türü, kalın, italik, altı ve üstü çizili, kod, renk."""
+import wx
+
+from core.styles import BOLD, CODE, ITALIC, STRIKE, UNDERLINE, has_style, letter_color
+from ui.slash_menu import TYPES
+from ui.theme import DARK, round_corners
+from ui.widgets import draw_icon, draw_round, draw_text, ui_font
+
+HEIGHT = 36
+TYPE_WIDTH, COLOR_WIDTH, WIDTH = 124, 44, 30
+STYLES = [("B", BOLD, "Kalın (Ctrl+B)"), ("I", ITALIC, "İtalik (Ctrl+I)"), ("U", UNDERLINE, "Altı çizili (Ctrl+U)"),
+          ("S", STRIKE, "Üstü çizili (Ctrl+Shift+S)"), ("</>", CODE, "Kod (Ctrl+E)")]
+
+
+class FormatBar(wx.PopupWindow):
+    """Klavye odağını almaz; seçim metin kutusunda durur."""
+
+    def __init__(self, parent, on_type, on_style, on_color):
+        super().__init__(parent)
+        self.on_type, self.on_style, self.on_color = on_type, on_style, on_color
+        self.theme = DARK
+        self.row = self.block = None    # seçimin olduğu satır ve bloğu
+        self.start = self.end = 0
+        self.hovered = -1
+        self.SetSize((TYPE_WIDTH + WIDTH * len(STYLES) + COLOR_WIDTH + 8, HEIGHT))
+        self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
+        round_corners(self)
+        self.Bind(wx.EVT_PAINT, self.on_paint)
+        self.Bind(wx.EVT_MOTION, self.on_motion)
+        self.Bind(wx.EVT_LEAVE_WINDOW, lambda event: self.set_hovered(-1))
+        self.Bind(wx.EVT_LEFT_DOWN, self.on_click)
+
+    def show_above(self, row, block, start, end):
+        self.row, self.block, self.start, self.end = row, block, start, end
+        box = row.box
+        first = box.ClientToScreen(box.PositionToCoords(box.to_position(start)))
+        self.Position((first.x - 8, first.y - 6), (0, box.GetCharHeight() + 12))    # üste sığmazsa alta geçer
+        if self.GetPosition().y > first.y and first.y - HEIGHT - 6 > 0:
+            self.SetPosition((self.GetPosition().x, first.y - HEIGHT - 6))
+        self.Refresh()
+        self.Show()
+
+    def cell(self, n):
+        """n. parçanın yeri: önce tür, sonra biçimler, en sonda renk."""
+        if n == 0:
+            return wx.Rect(4, 4, TYPE_WIDTH, HEIGHT - 8)
+        width = WIDTH if n <= len(STYLES) else COLOR_WIDTH
+        return wx.Rect(4 + TYPE_WIDTH + WIDTH * (n - 1), 4, width, HEIGHT - 8)
+
+    def cell_at(self, point):
+        return next((n for n in range(len(STYLES) + 2) if self.cell(n).Contains(point)), -1)
+
+    def set_hovered(self, n):
+        if n != self.hovered:
+            self.hovered = n
+            self.SetToolTip("Türe çevir" if n == 0 else STYLES[n - 1][2] if 0 < n <= len(STYLES) else "Yazı rengi")
+            self.Refresh()
+
+    def on_motion(self, event):
+        self.set_hovered(self.cell_at(event.GetPosition()))
+
+    def on_click(self, event):
+        n = self.cell_at(event.GetPosition())
+        if n == 0:
+            self.on_type(self.ClientToScreen((0, HEIGHT + 4)))
+        elif 0 < n <= len(STYLES):
+            self.on_style(STYLES[n - 1][1])
+        elif n > 0:
+            self.on_color(self.ClientToScreen((self.cell(n).x, HEIGHT + 4)))
+
+    def on_paint(self, event):
+        theme, block = self.theme, self.block
+        dc = wx.AutoBufferedPaintDC(self)
+        dc.SetBackground(wx.Brush(theme["popup"]))
+        dc.SetPen(wx.Pen(theme["line"]))
+        dc.SetBrush(wx.Brush(theme["popup"]))
+        dc.DrawRectangle(self.GetClientRect())
+        if block is None:
+            return
+        if self.hovered >= 0:
+            draw_round(dc, self.cell(self.hovered), 6, theme["hover"])
+        place = self.cell(0)
+        dc.SetFont(ui_font())
+        dc.SetTextForeground(theme["text"])
+        name = next((name for name, type in TYPES if type == block.type), "")
+        draw_text(dc, name, wx.Rect(place.x + 8, place.y, place.width - 28, place.height))
+        draw_icon(dc, "down", wx.Rect(place.x + place.width - 20, place.y, 16, place.height), theme["faint"], 7)
+        for n, (label, style, tip) in enumerate(STYLES, 1):
+            on = has_style(block.text, block.styles, self.start, self.end, style)
+            font = wx.Font(ui_font(11 if style != CODE else 9, 600 if style == BOLD else 400))
+            font.SetStyle(wx.FONTSTYLE_ITALIC if style == ITALIC else wx.FONTSTYLE_NORMAL)
+            font.SetUnderlined(style == UNDERLINE)
+            font.SetStrikethrough(style == STRIKE)
+            dc.SetFont(font)
+            dc.SetTextForeground(theme["accent" if on else "text"])
+            dc.DrawLabel(label, self.cell(n), wx.ALIGN_CENTRE)
+        color, place = letter_color(block.styles, self.start), self.cell(len(STYLES) + 1)
+        box = wx.Rect(place.x + 6, place.y + 5, 18, 18)
+        draw_round(dc, box, 4, theme[color if color.endswith("_back") else "popup"], theme["line"])
+        dc.SetFont(ui_font(9.5, 600))
+        dc.SetTextForeground(theme[color if color and not color.endswith("_back") else "text"])
+        dc.DrawLabel("A", box, wx.ALIGN_CENTRE)
+        draw_icon(dc, "down", wx.Rect(place.x + 25, place.y, 16, place.height), theme["faint"], 7)

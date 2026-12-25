@@ -1,14 +1,18 @@
 """Yazı biçimleri: kalın, italik, altı çizili, üstü çizili, kod.
 
 Bir bloğun biçimi, yazısıyla aynı uzunlukta bir metindir: her harfin biçimi bir rakamdır.
-Rakam, biçimlerin toplamıdır (kalın 1 + italik 2 = "3"). Yazı bölünüp birleşince biçim de
-aynı yerden bölünür. Hiç biçim yoksa boş metin tutulur.
+Rakam, biçimlerin toplamıdır (kalın 1 + italik 2 = "3"). Harfin rengi de aynı rakamdadır: renk
+sırasının 32 katı eklenir. Yazı bölünüp birleşince biçim de aynı yerden bölünür. Hiç biçim yoksa boş metin tutulur.
 """
 import re
 from itertools import groupby
 
 BOLD, ITALIC, UNDERLINE, STRIKE, CODE = 1, 2, 4, 8, 16
-DIGITS = "0123456789abcdefghijklmnopqrstuv"    # toplam en çok 31
+ALL = 32    # biçimlerin toplamı bundan küçüktür
+COLORS = ["", "gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"]
+COLORS += [color + "_back" for color in COLORS[1:]]
+DIGITS = "0123456789abcdefghijklmnopqrstuv"    # renksiz 32 toplam; renkliler için devamı
+DIGITS += "".join(chr(0x100 + n) for n in range(ALL * (len(COLORS) - 1)))
 MARKS = [("**", BOLD), ("~~", STRIKE), ("~", STRIKE), ("*", ITALIC), ("`", CODE)]    # uzun olan önce
 INLINE = re.compile(
     r"\\(?P<plain>[\\*~`])"
@@ -38,6 +42,17 @@ def change_style(text, styles, start, end, style, on):
     values = [DIGITS.index(digit) for digit in styles[start:end]]
     values = [value | style if on else value & ~style for value in values]
     return clean(styles[:start] + "".join(DIGITS[value] for value in values) + styles[end:])
+
+
+def change_color(text, styles, start, end, color):
+    """start-end arasındaki harflerin rengini değiştirir; biçimleri kalır."""
+    styles = fill(text, styles)
+    values = [DIGITS.index(digit) % ALL + COLORS.index(color) * ALL for digit in styles[start:end]]
+    return clean(styles[:start] + "".join(DIGITS[value] for value in values) + styles[end:])
+
+
+def letter_color(styles, i):
+    return COLORS[DIGITS.index(styles[i]) // ALL] if styles else ""
 
 
 def follow_text(old, styles, new, cursor):
@@ -80,7 +95,8 @@ def find_mark(text, cursor):
 
 
 def to_inline(text, styles):
-    """Biçimli yazıyı Markdown'a çevirir. Altı çizili Markdown'da yoktur, atlanır."""
+    """Biçimli yazıyı Markdown'a çevirir. Altı çizili ve renk Markdown'da yoktur, atlanır."""
+    styles = change_color(text, styles, 0, len(text), "")
     for style in (BOLD, ITALIC, STRIKE):
         styles = trim_spaces(text, styles, style)
     # Yan yana gelen bazı biçimler Markdown'da yazılamaz; o zaman önce italik, sonra üstü çizili bırakılır.

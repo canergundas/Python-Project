@@ -2,7 +2,7 @@
 import wx
 
 from ui.theme import DARK as theme
-from ui.theme import FONT_SIZE, GAP, color_scrollbar
+from ui.theme import FONT_SIZE, GAP, color_scrollbar, round_corners
 from ui.widgets import draw_icon, draw_round, draw_text, ui_font
 
 LINE = 36
@@ -112,6 +112,7 @@ class SearchPopup(wx.Dialog):
         outer.Add(body, 1, wx.EXPAND | wx.ALL, 1)
         self.SetSizer(outer)
         self.Layout()
+        round_corners(self)
         self.box.Bind(wx.EVT_TEXT, lambda event: self.search())
         self.Bind(wx.EVT_CHAR_HOOK, self.on_key)
         self.Bind(wx.EVT_ACTIVATE, self.on_activate)

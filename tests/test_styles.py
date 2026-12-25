@@ -1,8 +1,8 @@
 import random
 import unittest
 
-from core.styles import (BOLD, CODE, DIGITS, ITALIC, STRIKE, UNDERLINE, clean, find_mark, follow_text, from_inline,
-                         runs, to_inline, change_style, has_style)
+from core.styles import (ALL, BOLD, CODE, DIGITS, ITALIC, STRIKE, UNDERLINE, clean, find_mark, follow_text, from_inline,
+                         runs, to_inline, change_style, change_color, has_style, letter_color)
 
 
 class StylesTest(unittest.TestCase):
@@ -17,6 +17,16 @@ class StylesTest(unittest.TestCase):
         self.assertEqual(styles, "0222200")
         self.assertEqual(change_style("merhaba", styles, 1, 5, ITALIC, False), "")
         self.assertEqual(list(runs("0222200")), [(0, 1, 0), (1, 5, ITALIC), (5, 7, 0)])
+
+    def test_color(self):
+        styles = change_color("merhaba", "1110000", 1, 5, "red_back")
+        self.assertEqual([letter_color(styles, i) for i in range(7)], [""] + ["red_back"] * 4 + ["", ""])
+        self.assertEqual([DIGITS.index(digit) % ALL for digit in styles], [1, 1, 1, 0, 0, 0, 0])    # kalın yerinde
+        styles = change_style("merhaba", styles, 0, 7, BOLD, False)
+        self.assertEqual(letter_color(styles, 1), "red_back")
+        self.assertEqual(to_inline("merhaba", styles), "merhaba")    # Markdown'da renk yok
+        self.assertEqual(change_color("merhaba", styles, 0, 7, ""), "")
+        self.assertEqual(len(set(DIGITS)), len(DIGITS))
 
     def test_follow_text(self):
         for old, styles, new, expected in (

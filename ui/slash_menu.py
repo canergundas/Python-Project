@@ -2,8 +2,9 @@
 import wx
 
 from core.links import fold
-from ui.theme import (BODY_FONT, COLOR_NAMES, DARK, ICON_FONT, ROW_HEIGHT, UI_SIZE, color_scrollbar, face, icon,
-                      icon_font)
+from ui.menu import GLYPHS, draw_block_icon
+from ui.theme import BODY_FONT, COLOR_NAMES, DARK, ROW_HEIGHT, UI_SIZE, color_scrollbar, face, round_corners
+from ui.widgets import draw_icon
 
 TYPES = [
     ("Metin", "text"),
@@ -26,8 +27,6 @@ ITEMS += [("Varsayılan renk", "color", "")]
 ITEMS += [(name + " yazı", "color", color) for name, color in COLOR_NAMES]
 ITEMS += [(name + " arka plan", "color", color + "_back") for name, color in COLOR_NAMES]
 PAGE_ITEMS = [("Yeni alt sayfa", "new_page", ""), ("Sayfa bağlantısı", "link", "")]
-ICONS = {"text": "T", "h1": "H1", "h2": "H2", "h3": "H3", "bullet": "•", "number": "1.", "todo": "☑", "toggle": "▸",
-         "quote": "❝", "callout": "💡", "code": "</>", "divider": "—", "outline": "≡", "goto": "≡"}
 LINE_ICONS = {"page": "page", "link": "page", "new_page": "add"}    # ui/theme.py içindeki simgeler
 KEYS = {"h1": "#", "h2": "##", "h3": "###", "bullet": "-", "number": "1.", "todo": "[]", "toggle": ">", "quote": '"',
         "code": "```", "divider": "---", "link": "[["}    # sağda görünen, menüsüz yazılışı
@@ -51,7 +50,6 @@ class MenuList(wx.VListBox):
         self.theme = DARK
         self.name_font = wx.Font(wx.FontInfo(UI_SIZE).FaceName(face(BODY_FONT)))
         self.small_font = wx.Font(wx.FontInfo(9).FaceName(face(BODY_FONT)).Weight(500))
-        self.symbol_font = wx.Font(wx.FontInfo(UI_SIZE).FaceName(face(ICON_FONT)))
 
     def set_items(self, items):
         self.items = items
@@ -84,20 +82,10 @@ class MenuList(wx.VListBox):
         dc.DrawLabel(KEYS.get(value or kind, ""), wx.Rect(row.x, row.y, row.width - 14, row.height), wx.ALIGN_CENTRE_VERTICAL | wx.ALIGN_RIGHT)
 
         place = wx.Rect(row.x + 12, row.y + 4, 22, 22)
-        color = self.theme["text"]
-        if value.endswith("_back"):
-            dc.SetBrush(wx.Brush(self.theme[value]))
-            dc.SetPen(wx.Pen(self.theme["line"]))
-            dc.DrawRoundedRectangle(place, 4)
-        elif kind == "color" and value:
-            color = self.theme[value]
-        dc.SetTextForeground(color)
         if kind in LINE_ICONS:
-            dc.SetFont(icon_font())
-            dc.DrawLabel(icon(LINE_ICONS[kind]), place, wx.ALIGN_CENTRE)
+            draw_icon(dc, LINE_ICONS[kind], place, self.theme["text"])
         else:
-            dc.SetFont(self.symbol_font)
-            dc.DrawLabel(ICONS.get(value) or ICONS.get(kind, "A"), place, wx.ALIGN_CENTRE)
+            draw_block_icon(dc, kind if kind in GLYPHS else value, place, self.theme)
         dc.SetFont(self.name_font)
         dc.SetTextForeground(self.theme["text"])
         dc.DrawLabel(name, wx.Rect(row.x + 44, row.y, row.width - 100, row.height), wx.ALIGN_CENTRE_VERTICAL)
@@ -125,6 +113,7 @@ class SlashMenu(wx.PopupWindow):
         sizer.Add(self.list, 0, wx.LEFT | wx.TOP | wx.RIGHT, 1)
         sizer.Add(self.inside, 0, wx.EXPAND | wx.ALL, 1)
         self.SetSizerAndFit(sizer)
+        round_corners(self)
 
     def set_theme(self, theme):
         self.list.theme = theme

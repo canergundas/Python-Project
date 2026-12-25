@@ -1,28 +1,32 @@
-"""⋮⋮ tutamağına tıklayınca açılan menü."""
-import wx
-
+"""⋮⋮ tutamağının ve biçim çubuğunun açtığı menülerin satırları."""
 from ui.slash_menu import TYPES
 from ui.theme import COLOR_NAMES
 
 
-class BlockMenu(wx.Menu):
-    def __init__(self, count, on_type, on_color, on_duplicate, on_delete):
-        super().__init__()
-        types, colors = wx.Menu(), wx.Menu()
-        for name, type in TYPES[:-1]:    # ayracın yazısı olmaz, yazılı blok ona çevrilmez
-            self.add(types, name, on_type, type)
-        self.add(colors, "Varsayılan", on_color, "")
-        for name, color in COLOR_NAMES:
-            self.add(colors, name + " yazı", on_color, color)
-        for name, color in COLOR_NAMES:
-            self.add(colors, name + " arka plan", on_color, color + "_back")
-        self.AppendSubMenu(types, "Türe çevir")
-        self.AppendSubMenu(colors, "Renk")
-        self.add(self, "Çoğalt\tCtrl+D", on_duplicate)
-        self.add(self, "Sil\tDel", on_delete)
-        self.AppendSeparator()
-        self.Append(wx.ID_ANY, "{} kelime, {} karakter".format(*count)).Enable(False)
+def row(name, value, now, action):
+    """Şimdiki değerin yanında işaret durur."""
+    return name + ("\t✓" if value == now else ""), lambda: action(value), ("block", value)
 
-    def add(self, menu, label, action, *values):
-        item = menu.Append(wx.ID_ANY, label)
-        self.Bind(wx.EVT_MENU, lambda event: action(*values), item)
+
+def type_items(now, on_type):
+    return [row(name, value, now, on_type) for name, value in TYPES[:-1]]    # yazılı blok ayraca çevrilmez
+
+
+def color_items(now, on_color):
+    items = [("Yazı rengi", None), row("Varsayılan yazı", "", now, on_color)]
+    items += [row(name + " yazı", value, now, on_color) for name, value in COLOR_NAMES]
+    items += [("Arka plan rengi", None)]
+    return items + [row(name + " arka plan", value + "_back", now, on_color) for name, value in COLOR_NAMES]
+
+
+def block_items(type, color, count, on_type, on_color, on_duplicate, on_delete):
+    """type ve color: bloğun şimdiki türü ve rengi. count: (kelime, karakter)."""
+    return [
+        ("Türe çevir", type_items(type, on_type), "turn"),
+        ("Renk", color_items(color, on_color), "color"),
+        None,
+        ("Çoğalt\tCtrl+D", on_duplicate, "copy"),
+        ("Sil\tDel", on_delete, "trash"),
+        None,
+        ("{} kelime, {} karakter".format(*count), None),
+    ]

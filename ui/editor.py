@@ -8,9 +8,11 @@ from wx.lib.scrolledpanel import ScrolledPanel
 from core.document import ATOMIC, Block, Document
 from core.links import fold
 from core.markdown import blocks_to_markdown, from_markdown
-from core.styles import BOLD, CODE, DIGITS, ITALIC, STRIKE, UNDERLINE, fill
-from ui.block_menu import BlockMenu
+from core.styles import BOLD, CODE, DIGITS, ITALIC, STRIKE, UNDERLINE, fill, letter_color
+from ui.block_menu import block_items, color_items, type_items
 from ui.block_row import EDGE, BlockRow, TextBox
+from ui.format_bar import FormatBar
+from ui.menu import show_menu
 from ui.slash_menu import ITEMS, PAGE_ITEMS, SlashMenu, find_items
 from ui.theme import BODY_FONT, DARK, HANDLES_WIDTH, PAGE_TOP, PAGE_WIDTH, TITLE_SIZE, color_scrollbar, face
 
@@ -34,6 +36,7 @@ class Editor(ScrolledPanel):
         self.anchor = 0            # seçimin başladığı blok
         self.copied = ("", [])     # panoya son koyduğumuz yazı ve asıl blokları
         self.menu = SlashMenu(self, self.pick_from_menu)
+        self.bar = FormatBar(self, self.bar_types, self.bar_style, self.bar_colors)
         self.menu_place = None     # "/baş" yazısının (blok, başlangıç, bitiş) yeri
         self.menu_prefix = "/"     # menüyü açan işaret: "/" ya da "[["
         self.next_style = None     # sıradaki harfin (blok, imleç, biçim) bilgisi
@@ -65,6 +68,7 @@ class Editor(ScrolledPanel):
         # Kaydırma çubuğu hep durur: sonradan belirse genişlik değişir, bütün satırları yeniden ölçmek gerekirdi.
         self.ShowScrollbars(wx.SHOW_SB_NEVER, wx.SHOW_SB_ALWAYS)
         self.Bind(wx.EVT_SIZE, self.on_size)
+        self.Bind(wx.EVT_SCROLLWIN, lambda event: (event.Skip(), self.bar.Hide()))
         self.Bind(wx.EVT_KEY_DOWN, self.on_select_key)
         self.Bind(wx.EVT_LEFT_DOWN, self.on_empty_click)
         self.Bind(wx.EVT_MOTION, self.on_drag)
@@ -111,6 +115,7 @@ class Editor(ScrolledPanel):
         self.title.paint("", theme)
         self.title.set_hint("Adsız", True, theme["faint"])
         self.menu.set_theme(theme)
+        self.bar.theme = theme
         color_scrollbar(self, theme)
         self.show_blocks(range(len(self.rows)))
         self.Refresh()
@@ -169,6 +174,8 @@ class Editor(ScrolledPanel):
         row.box.Bind(wx.EVT_LEFT_DOWN, self.on_box_click)
         row.box.Bind(wx.EVT_SET_FOCUS, self.on_focus)
         row.box.Bind(wx.EVT_KILL_FOCUS, self.on_focus_lost)
+        for kind in (wx.EVT_LEFT_UP, wx.EVT_KEY_UP):    # seçim bunlardan sonra bellidir
+            row.box.Bind(kind, lambda event: (event.Skip(), wx.CallAfter(self.update_bar, row)))
         row.line.Bind(wx.EVT_LEFT_DOWN, self.on_box_click)
         row.handle.Bind(wx.EVT_LEFT_DOWN, self.on_drag_start)
         row.plus.Bind(wx.EVT_LEFT_DOWN, self.on_plus)
@@ -244,6 +251,7 @@ class Editor(ScrolledPanel):
     def on_focus(self, event):
         event.Skip()
         event.GetEventObject().show_hint(True)
+        wx.CallAfter(self.update_bar, event.GetEventObject().GetParent())    # çubuğun menüsünden dönünce yine görünsün
         if self.selected:    # pencereye geri dönünce Windows odağı kutuya verir; seçim sürsün
             wx.CallAfter(self.keep_selection)
 
@@ -255,6 +263,7 @@ class Editor(ScrolledPanel):
         event.Skip()
         event.GetEventObject().show_hint(False)
         self.menu.Hide()
+        self.bar.Hide()
 
     def on_box_click(self, event):
         i = self.rows.index(event.GetEventObject().GetParent())
@@ -632,6 +641,47 @@ class Editor(ScrolledPanel):
             self.document.set_type(i, value)
         self.apply((i, slash))
 
+    # --- Biçim çubuğu ---
+
+    def update_bar(self, row):
+        """Kutuda seçili yazı varsa çubuğu üstünde gösterir."""
+        if not self or row not in self.rows:    # satır bu arada silinmiş olabilir
+            return
+        block = self.document.blocks[self.rows.index(row)]
+        start, end = row.box.get_selected_range()
+        if start == end or not row.box.HasFocus() or block.type in ("code", *ATOMIC):
+            self.bar.Hide()
+        else:
+            self.bar.show_above(row, block, start, end)
+
+    def bar_place(self):
+        """Çubuğun gösterdiği seçimin (blok sırası, başlangıç, bitiş) yeri."""
+        return self.rows.index(self.bar.row), self.bar.start, self.bar.end
+
+    def bar_style(self, style):
+        i, start, end = self.bar_place()
+        self.change_style(i, start, end, style)
+        self.update_bar(self.rows[i])
+
+    def bar_types(self, point):
+        i, start, end = self.bar_place()
+
+        def set_type(type):
+            self.document.set_type(i, type)
+            self.apply((i, end))
+
+        show_menu(self, type_items(self.document.blocks[i].type, set_type), point)
+
+    def bar_colors(self, point):
+        i, start, end = self.bar_place()
+
+        def set_color(color):
+            self.document.set_text_color(i, start, end, color)
+            self.sync()
+            self.on_change()
+
+        show_menu(self, color_items(letter_color(self.document.blocks[i].styles, start), set_color), point)
+
     # --- Fare ---
 
     def on_plus(self, event):
@@ -708,7 +758,7 @@ class Editor(ScrolledPanel):
         clicked = not self.drop_line.IsShown()
         self.end_drag()
         if clicked:
-            self.PopupMenu(self.block_menu(first, last))
+            show_menu(self, self.block_menu(first, last), search=True)
             return
         new = self.document.move_to(first, last, gap)
         if new != first:
@@ -729,9 +779,10 @@ class Editor(ScrolledPanel):
             self.document.set_color(first, self.document.range_end(first, last) - 1, color)
             self.apply_to(first, last, None)
 
-        return BlockMenu(self.document.count(first, last), set_type, set_color,
-                         lambda: self.apply_to(*self.document.duplicate(first, last), None),
-                         lambda: self.apply(self.document.delete(first, last)))
+        block = self.document.blocks[first]
+        return block_items(block.type, block.color, self.document.count(first, last), set_type, set_color,
+                           lambda: self.apply_to(*self.document.duplicate(first, last), None),
+                           lambda: self.apply(self.document.delete(first, last)))
 
 
 def is_altgr(event):

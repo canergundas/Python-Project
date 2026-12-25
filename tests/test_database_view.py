@@ -9,6 +9,7 @@ import wx.grid
 
 from core.database import TITLE, Database, show_value
 from tests.test_database import PAGE
+from tests import test_menu
 from ui.database_view import TYPE_NAMES, UNTITLED, VIEW_NAMES, DatabaseView, split_options
 from ui.table import open_button, tag_color
 from ui.theme import DARK, LIGHT
@@ -79,10 +80,7 @@ class ViewCase(unittest.TestCase):
 
     def choose(self, *labels):
         """Son açılan menüden alt menüleri izleyerek seçer."""
-        items = self.menu
-        for label in labels:
-            items = dict(items)[label]
-        items()
+        test_menu.choose(self.menu, *labels)
         self.run_later()
 
     def choose_view(self, view):
@@ -255,6 +253,7 @@ class TableTest(ViewCase):
         self.assertEqual([row[0] for row in self.cells()], ["a", "b"])
         self.choose("Ad", "Azalan")
         self.assertEqual([row[0] for row in self.cells()], ["b", "a"])
+        self.click(self.view.sort_button)
         self.choose("Sıralamayı kaldır")
         self.assertIsNone(self.database().sort)
         self.check_screen()
@@ -269,6 +268,7 @@ class TableTest(ViewCase):
         self.assertEqual(self.view.filter_chip.GetLabel(), "Ad içerir ırm")
         for path, titles in ((("Durum", "eşittir", "Bitti"), ["Irmak"]), (("Durum", "boş"), ["elma"]),
                              (("Durum", "boş değil"), ["Irmak"]), (("Filtreyi kaldır",), ["Irmak", "elma"])):
+            self.click(self.view.filter_button)
             self.choose(*path)
             self.assertEqual([row[0] for row in self.cells()], titles)
             self.check_screen()
@@ -370,18 +370,6 @@ class TableTest(ViewCase):
             self.assertEqual(self.view.grid.GetDefaultCellTextColour(), wx.Colour(theme["text"]))
             self.assertEqual(self.view.lists[0][0].GetBackgroundColour(), wx.Colour(theme["back"]))
 
-    def test_real_menu(self):
-        picked = []
-
-        def fake(menu):
-            sub = menu.GetMenuItems()[1].GetSubMenu()
-            menu.ProcessEvent(wx.CommandEvent(wx.wxEVT_MENU, sub.GetMenuItems()[0].GetId()))
-            self.view.ProcessEvent(wx.CommandEvent(wx.wxEVT_MENU, sub.GetMenuItems()[0].GetId()))
-
-        with patch.object(self.view, "PopupMenu", fake):
-            DatabaseView.popup(self.view, [("a", lambda: picked.append(1)), ("b & c", [("d", lambda: picked.append(2))])])
-        self.assertEqual(set(picked), {2})
-
     def test_split_options(self):
         self.assertEqual(split_options(" , a,b , a"), ["a", "b"])
 
@@ -401,7 +389,7 @@ class ListBoardTest(ViewCase):
         self.send(box, key)
         self.assertEqual(self.opened, [second, first])
         self.context(box, 0)
-        self.assertNotIn("Taşı", dict(self.menu))
+        self.assertNotIn("Taşı", test_menu.labels(self.menu))
         self.choose("Sil")
         self.assertEqual(self.cards(), [[UNTITLED]])
         self.check_screen()
@@ -548,12 +536,13 @@ class RandomTest(ViewCase):
             self.choose_view(random.choice(VIEW_NAMES)[1])
         elif operation == "sort":
             self.click(self.view.sort_button)
-            path = random.choice([(random.choice(columns).name, "Artan"), ("Ad", "Azalan"), ("Sıralamayı kaldır",)])
+            path = random.choice([(random.choice(columns).name, "Artan"), ("Ad", "Azalan")]
+                                 + [("Sıralamayı kaldır",)] * bool(database.sort))
             self.choose(*path)
         elif operation == "filter":
             self.click(self.view.filter_button)
             self.answers = [random.choice(["a", "I", "1"])]
-            self.choose(*random.choice([("Ad", "içerir"), ("Filtreyi kaldır",), ("Filtreyi kaldır",)]))
+            self.choose(*random.choice([("Ad", "içerir")] + [("Filtreyi kaldır",)] * 2 * bool(database.filter)))
         elif operation == "property":
             self.click(self.view.property_button)
             self.answers = [f"p{random.randrange(999)}", "Açık, Kapalı"]

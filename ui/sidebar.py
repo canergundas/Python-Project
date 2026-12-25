@@ -1,7 +1,8 @@
 import wx
 
 from core.store import StoreError
-from ui.dialogs import ask, show_error, show_menu
+from ui.dialogs import ask, show_error
+from ui.menu import show_menu
 from ui.page_list import PageList
 from ui.theme import DARK as theme
 from ui.theme import GAP, ROW_HEIGHT, SIDEBAR_WIDTH
@@ -129,13 +130,14 @@ class Sidebar(wx.Panel):
     def page_menu(self, page_id):
         favorite = page_id in self.list.favorites
         show_menu(self, [
-            ("Favorilerden çıkar" if favorite else "Favorilere ekle", lambda: self.toggle_favorite(page_id)),
+            ("Favorilerden çıkar" if favorite else "Favorilere ekle", lambda: self.toggle_favorite(page_id),
+             "star_on" if favorite else "star"),
             None,
-            ("İç sayfa ekle", lambda: self.add_page(page_id)),
-            ("Çoğalt", lambda: self.duplicate_page(page_id)),
-            ("Yeniden adlandır\tF2", lambda: self.list.edit_title(page_id)),
+            ("İç sayfa ekle", lambda: self.add_page(page_id), "add"),
+            ("Çoğalt", lambda: self.duplicate_page(page_id), "copy"),
+            ("Yeniden adlandır\tF2", lambda: self.list.edit_title(page_id), "edit"),
             None,
-            ("Çöp kutusuna taşı\tDel", lambda: self.delete_page(page_id)),
+            ("Çöp kutusuna taşı\tDel", lambda: self.delete_page(page_id), "trash"),
         ])
 
     def open_trash(self):

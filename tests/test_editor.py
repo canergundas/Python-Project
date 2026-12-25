@@ -6,7 +6,8 @@ from unittest.mock import patch
 import wx
 
 from core.document import SHORTCUTS, Block, Document
-from core.styles import BOLD, CODE, DIGITS, ITALIC, STRIKE, UNDERLINE, fill
+from core.styles import ALL, BOLD, CODE, DIGITS, ITALIC, STRIKE, UNDERLINE, fill
+from tests.test_menu import choose, labels
 from ui.editor import TYPE_KEYS, Editor
 from ui.slash_menu import ITEMS, TYPES
 from ui.theme import COLOR_NAMES, DARK, HANDLES_WIDTH, LIGHT, PAGE_WIDTH, face
@@ -19,7 +20,8 @@ ENTER, BACK, DELETE, ESC, TAB, UP, DOWN = (
 class EditorCase(unittest.TestCase):
     def setUp(self):
         self.clipboard = ""    # testler kullanıcının gerçek panosuna dokunmaz
-        for name, fake in (("read_clipboard", lambda: self.clipboard), ("write_clipboard", self.set_clipboard)):
+        for name, fake in (("read_clipboard", lambda: self.clipboard), ("write_clipboard", self.set_clipboard),
+                           ("show_menu", lambda *values, **named: None)):
             patcher = patch("ui.editor." + name, fake)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -119,7 +121,7 @@ class EditorCase(unittest.TestCase):
                 continue
             attr = wx.TextAttr()
             row.box.GetStyle(row.box.to_position(i), attr)
-            font, value = attr.GetFont(), DIGITS.index(digit)
+            font, value = attr.GetFont(), DIGITS.index(digit) % ALL
             self.assertEqual(
                 (font.GetWeight() >= 700, font.GetStyle() == wx.FONTSTYLE_ITALIC, font.GetStrikethrough(),
                  font.GetFaceName() == "Consolas" or block.text[i] == "😀", font.GetPointSize()),
@@ -217,7 +219,7 @@ class TextStyleTest(EditorCase):
         self.open(("bullet", "ana"), ("bullet", "alt", False, 1), ("text", "son"))
         self.editor.select(0, 0)
         self.press("B", ctrl=True)
-        SelectionTest.choose(self, self.editor.block_menu(0, 0), "Renk", "Mavi yazı")
+        choose(self.editor.block_menu(0, 0), "Renk", "Mavi yazı")
         self.assertEqual([(b.styles, b.color) for b in self.editor.document.blocks], [("111", "blue"), ("111", "blue"), ("", "")])
 
     def test_links(self):
@@ -478,36 +480,28 @@ class SelectionTest(EditorCase):
     def test_block_menu(self):
         self.open(("text", "iki kelime"), ("text", "b"))
         menu = self.editor.block_menu(0, 0)
-        labels = [item.GetItemLabelText() for item in menu.GetMenuItems()]
-        self.assertEqual(labels[:4], ["Türe çevir", "Renk", "Çoğalt", "Sil"])
-        self.assertEqual(labels[-1], "2 kelime, 10 karakter")
-        self.assertNotIn("Ayraç", [item.GetItemLabelText() for item in menu.GetMenuItems()[0].GetSubMenu().GetMenuItems()])
+        self.assertEqual(labels(menu), ["Türe çevir", "Renk", "Çoğalt", "Sil", "2 kelime, 10 karakter"])
+        self.assertNotIn("Ayraç", labels(menu[0][1]))
+        self.assertIn("✓", menu[0][1][0][0])    # şimdiki tür işaretli
         for name, type in TYPES[:-1]:
-            self.choose(self.editor.block_menu(0, 0), "Türe çevir", name)
+            choose(self.editor.block_menu(0, 0), "Türe çevir", name)
             self.assertEqual(self.editor.document.blocks[0].type, type)
             self.check_screen()
         for name, color in COLOR_NAMES:
-            self.choose(self.editor.block_menu(0, 1), "Renk", name + " arka plan")
+            choose(self.editor.block_menu(0, 1), "Renk", name + " arka plan")
             self.assertEqual({b.color for b in self.editor.document.blocks}, {color + "_back"})
             self.assertEqual(self.editor.rows[1].box.GetBackgroundColour(), wx.Colour(DARK["select"]))
-        self.choose(self.editor.block_menu(0, 0), "Çoğalt")
+        choose(self.editor.block_menu(0, 0), "Çoğalt")
         self.assertEqual(len(self.editor.rows), 3)
-        self.choose(self.editor.block_menu(0, 1), "Sil")
+        choose(self.editor.block_menu(0, 1), "Sil")
         self.check(("text", "b"))
-
-    def choose(self, menu, *path):
-        owner = menu
-        for name in path:
-            item = next(item for item in menu.GetMenuItems() if item.GetItemLabelText() == name)
-            menu = item.GetSubMenu() or menu
-        owner.ProcessEvent(wx.CommandEvent(wx.wxEVT_MENU, item.GetId()))
 
     def test_handle_click_opens_menu(self):
         self.open(("text", "a"), ("text", "b"))
         opened = []
-        self.editor.PopupMenu = opened.append
-        self.mouse(wx.wxEVT_LEFT_DOWN, self.editor.rows[1].handle)
-        self.mouse(wx.wxEVT_LEFT_UP, self.editor, y=self.editor.rows[1].GetPosition().y)
+        with patch("ui.editor.show_menu", lambda window, items, **named: opened.append(items)):
+            self.mouse(wx.wxEVT_LEFT_DOWN, self.editor.rows[1].handle)
+            self.mouse(wx.wxEVT_LEFT_UP, self.editor, y=self.editor.rows[1].GetPosition().y)
         self.assertEqual(len(opened), 1)
         self.assertEqual(self.editor.selected, (1, 1))
         self.assertFalse(self.editor.HasCapture())
@@ -757,6 +751,54 @@ class PageLinkTest(EditorCase):
         self.check(("text", ""))
 
 
+class FormatBarTest(EditorCase):
+    def select(self, i, start, end):
+        row = self.editor.rows[i]
+        row.box.SetFocus()
+        row.box.SetSelection(start, end)
+        with patch.object(row.box, "HasFocus", lambda: True):    # ekran dışındaki pencere odak alamayabilir
+            self.editor.update_bar(row)
+
+    def click(self, n):
+        place = self.editor.bar.cell(n)
+        self.mouse(wx.wxEVT_LEFT_DOWN, self.editor.bar, place.x + 5, place.y + 5)
+
+    def test_styles_and_visibility(self):
+        self.open(("text", "aynı yazı"), ("text", "aynı yazı"), ("code", "x = 1"))
+        self.select(1, 0, 4)
+        self.assertTrue(self.editor.bar.IsShown())
+        self.click(1)
+        self.assertEqual([b.styles for b in self.editor.document.blocks], ["", "111100000", ""])    # aynı yazılı ilk blok değişmez
+        self.check_screen()
+        self.select(1, 2, 2)
+        self.assertFalse(self.editor.bar.IsShown())
+        self.select(2, 0, 3)
+        self.assertFalse(self.editor.bar.IsShown())
+
+    def test_letter_color(self):
+        self.open(("text", "renkli yazı"))
+        self.select(0, 0, 6)
+        opened = []
+        with patch("ui.editor.show_menu", lambda window, items, point: opened.append(items)):
+            self.click(6)
+            self.click(0)
+        choose(opened[0], "Kırmızı yazı")
+        box, attr = self.editor.rows[0].box, wx.TextAttr()
+        box.SetInsertionPoint(0)
+        box.GetStyle(2, attr)
+        self.assertEqual(attr.GetTextColour(), wx.Colour(DARK["red"]))
+        self.editor.document.set_style(0, 0, BOLD, 0, 6)    # renk, biçimle birlikte durur
+        self.editor.sync()
+        self.check_screen()
+        choose(opened[1], "Başlık 2")
+        self.check(("h2", "renkli yazı"))
+        self.editor.undo()
+        self.editor.undo()
+        self.editor.undo()
+        self.check(("text", "renkli yazı"))
+        self.assertEqual(self.editor.document.blocks[0].styles, "")
+
+
 class RestoreTest(EditorCase):
     def test_restore(self):
         self.open(("text", "yeni"), ("text", "b"))
@@ -969,7 +1011,6 @@ class RandomTest(EditorCase):
             r = random.Random(seed)
             self.open(("text", "abc"), ("toggle", "d"), ("bullet", "e", False, 1), ("text", "f"))
             start = [Block(**vars(b)) for b in self.editor.document.blocks]
-            self.editor.PopupMenu = lambda menu: None
             for step in range(60):
                 with self.subTest(seed=seed, step=step):
                     self.random_action(r)

@@ -3,7 +3,7 @@ from dataclasses import replace
 
 import wx
 
-from core.styles import BOLD, CODE, ITALIC, STRIKE, UNDERLINE, runs
+from core.styles import ALL, BOLD, CODE, COLORS, ITALIC, STRIKE, UNDERLINE, runs
 from ui.theme import (BODY_FONT, CODE_FONT, DARK, EMOJI_FONT, FONT_SIZE, HANDLES_WIDTH, HEADING_FONT, HEADING_SIZES,
                       HEADING_WEIGHT, LINE_ICONS, face, icon, icon_font)
 
@@ -120,10 +120,14 @@ class TextBox(wx.TextCtrl):
                 part.MakeStrikethrough()
             if value & CODE:
                 part.SetFaceName(face(CODE_FONT))
+            letter, behind = (theme["inline"], theme["inline_back"]) if value & CODE else (color, back)
+            chosen = COLORS[value // ALL]
+            if chosen.endswith("_back"):
+                behind = theme[chosen]
+            elif chosen:
+                letter = theme[chosen]
             if value:
-                self.SetStyle(self.to_position(start), self.to_position(end),
-                              wx.TextAttr(theme["inline"], theme["inline_back"], part) if value & CODE
-                              else wx.TextAttr(color, back, part))
+                self.SetStyle(self.to_position(start), self.to_position(end), wx.TextAttr(letter, behind, part))
 
 
 class BlockRow(wx.Panel):

@@ -57,6 +57,12 @@ def draw_check(dc, x, y, checked, theme):
         draw_icon(dc, "check", box, wx.WHITE, 8)
 
 
+def draw_switch(dc, x, y, on, theme):
+    """Menüdeki açma düğmesi."""
+    draw_round(dc, wx.Rect(x, y, 26, 14), 6.5, theme["accent" if on else "faint"])
+    draw_round(dc, wx.Rect(x + (14 if on else 2), y + 2, 11, 11), 5, wx.WHITE)
+
+
 class FlatButton(wx.Control):
     """Çerçevesiz düğme; fare üstündeyken zemini açılır. kind: "" düz, "primary" mavi, "chip" yuvarlak etiket."""
 

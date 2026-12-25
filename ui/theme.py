@@ -57,6 +57,7 @@ ICONS = {
     "add": ("\uE710", "+"), "more": ("\uE712", "⋯"), "trash": ("\uE74D", "🗑"), "star": ("\uE734", "☆"),
     "star_on": ("\uE735", "★"), "history": ("\uE81C", "◷"), "right": ("\uE76C", "›"), "down": ("\uE70D", "⌄"),
     "left": ("\uE76B", "‹"), "close": ("\uE711", "×"), "theme": ("\uE708", "☾"), "edit": ("\uE70F", "✎"),
+    "turn": ("\uE8AB", "⇄"), "color": ("\uE790", "A"), "copy": ("\uE8C8", "⧉"), "import": ("\uE896", "↓"), "export": ("\uE898", "↑"),
 }
 COLOR_NAMES = [
     ("Gri", "gray"), ("Kahverengi", "brown"), ("Turuncu", "orange"), ("Sarı", "yellow"), ("Yeşil", "green"),
@@ -76,6 +77,13 @@ def icon(name):
 
 def icon_font(size=UI_SIZE):
     return wx.Font(wx.FontInfo(size).FaceName(face(LINE_ICONS) or face(ICON_FONT)))
+
+
+def round_corners(window):
+    """Windows 11 çerçevesiz pencerenin köşelerini yuvarlatır ve gölge verir; Windows 10 bu isteği yok sayar."""
+    if sys.platform == "win32":
+        corner = ctypes.c_int(2)    # DWMWCP_ROUND
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(window.GetHandle()), 33, ctypes.byref(corner), 4)
 
 
 def color_scrollbar(window, theme):

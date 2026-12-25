@@ -1,28 +1,11 @@
-"""Pencerenin ortak küçük parçaları: açılan menü, soru ve hata kutusu."""
+"""Soru, hata ve yazı isteme kutuları."""
 import wx
 
 from ui.theme import DARK as theme
+from ui.theme import round_corners
 from ui.widgets import FlatButton, ui_font
 
 WIDTH = 280    # soru yazısının en geniş hâli
-
-
-def show_menu(window, items, position=wx.DefaultPosition):
-    """items: (ad, işlev) listesi; None ayırıcıdır, işlevi None olan satır yalnızca yazıdır."""
-    menu = wx.Menu()
-    for item in items:
-        if item is None:
-            menu.AppendSeparator()
-            continue
-        label, action = item
-        entry = menu.Append(wx.ID_ANY, label.replace("&", "&&"))
-        if action:
-            # CallAfter: işlev, menüyü açan düğmeyi silebilir; önce menü kapansın
-            menu.Bind(wx.EVT_MENU, lambda event, action=action: wx.CallAfter(action), entry)
-        else:
-            entry.Enable(False)
-    window.PopupMenu(menu, position)
-    menu.Destroy()
 
 
 class MessageBox(wx.Dialog):
@@ -33,7 +16,7 @@ class MessageBox(wx.Dialog):
         super().__init__(parent, title="Notion Klon", style=wx.BORDER_NONE)
         self.SetBackgroundColour(theme["line"])    # 1 piksellik kenarlık: kenarlarda bu renk görünür
         self.cancel = buttons[-1][1]
-        body = wx.Panel(self)
+        self.body = body = wx.Panel(self)
         body.SetBackgroundColour(theme["popup"])
         text = wx.StaticText(body, label=message, style=wx.ALIGN_CENTRE_HORIZONTAL)
         text.SetFont(ui_font())
@@ -52,6 +35,7 @@ class MessageBox(wx.Dialog):
         outer = wx.BoxSizer()
         outer.Add(body, 1, wx.EXPAND | wx.ALL, 1)
         self.SetSizerAndFit(outer)
+        round_corners(self)
         self.CentreOnParent()
         self.Bind(wx.EVT_CHAR_HOOK, self.on_key)
         button.SetFocus()
@@ -63,6 +47,25 @@ class MessageBox(wx.Dialog):
             event.Skip()
 
 
+class TextQuestion(MessageBox):
+    """Yazı isteyen kutu; Enter onaylar."""
+
+    def __init__(self, parent, title, value):
+        super().__init__(parent, title, [("Tamam", wx.ID_OK), ("Vazgeç", wx.ID_CANCEL)])
+        frame = wx.Panel(self.body, size=(WIDTH, 34))
+        frame.SetBackgroundColour(theme["search"])
+        self.box = wx.TextCtrl(frame, value=value, pos=(8, 7), size=(WIDTH - 16, 22), style=wx.BORDER_NONE | wx.TE_PROCESS_ENTER)
+        self.box.SetFont(ui_font())
+        self.box.SetBackgroundColour(theme["search"])
+        self.box.SetForegroundColour(theme["search_text"])
+        self.box.Bind(wx.EVT_TEXT_ENTER, lambda event: self.EndModal(wx.ID_OK))
+        self.body.GetSizer().Insert(1, frame, 0, wx.ALIGN_CENTRE | wx.BOTTOM, 14)
+        self.Fit()
+        self.CentreOnParent()
+        self.box.SelectAll()
+        self.box.SetFocus()
+
+
 def ask(parent, message, yes):
     """yes: onay düğmesinin yazısı."""
     with MessageBox(parent, message, [(yes, wx.ID_YES), ("Vazgeç", wx.ID_NO)]) as dialog:
@@ -72,3 +75,9 @@ def ask(parent, message, yes):
 def show_error(parent, message):
     with MessageBox(parent, message, [("Tamam", wx.ID_OK)]) as dialog:
         dialog.ShowModal()
+
+
+def ask_text(parent, title, value=""):
+    """Yazılanı, vazgeçilirse None döndürür."""
+    with TextQuestion(parent, title, value) as dialog:
+        return dialog.box.GetValue() if dialog.ShowModal() == wx.ID_OK else None

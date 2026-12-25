@@ -6,7 +6,7 @@ indent değeri daha büyük olan bloklardır.
 import json
 from dataclasses import dataclass, replace
 
-from core.styles import DIGITS, change_style, clean, fill, find_mark, follow_text, has_style
+from core.styles import DIGITS, change_color, change_style, clean, fill, find_mark, follow_text, has_style
 
 # Enter'a basınca aynı türle devam eden bloklar
 LIST_TYPES = ("bullet", "number", "todo", "toggle")
@@ -295,6 +295,11 @@ class Document:
         for block in blocks:
             stop = len(block.text) if end is None else end
             block.styles = change_style(block.text, block.styles, start, stop, style, on)
+
+    def set_text_color(self, i, start, end, color):
+        self.remember()
+        block = self.blocks[i]
+        block.styles = change_color(block.text, block.styles, start, end, color)
 
     def set_letter_style(self, i, place, value):
         """Yeni yazılan harfin biçimi; yazma adımının parçasıdır, ayrı geri alınmaz."""
