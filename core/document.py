@@ -164,9 +164,8 @@ class Document:
         new = [replace(b, indent=b.indent + self.blocks[i].indent) for b in new or [Block()]]
         self.blocks[place:place] = new
         self.fix_indents()
-        last = place + len(new) - 1
-        self.reveal(last)
-        return last, len(new[-1].text)
+        self.reveal(place)
+        return place + len(new) - 1, len(new[-1].text)
 
     def insert_divider(self, i):
         """Ayraç ekler: boş bloğun yerine, yazı varsa altına. Yazmaya devam için altında boş blok açılır."""
@@ -256,9 +255,8 @@ class Document:
             new.append(Block(text=rest.text, styles=rest.styles, indent=indent))
         self.blocks[start:max(start, i + 1)] = new
         self.fix_indents()
-        last = start + len(new) - 1 - bool(rest.text)
-        self.reveal(last)
-        return last, cursor_end
+        self.reveal(start)
+        return start + len(new) - 1 - bool(rest.text), cursor_end
 
     # --- Seçili bloklar ---
 

@@ -289,10 +289,13 @@ class WritingTest(EditorCase):
 
     def test_altgr_letters_are_not_commands(self):
         self.open(("text", "a"), ("text", "b"))
-        for key in ("Q", "D", "Z", "Y", "3", ENTER):    # AltGr, Ctrl+Alt olarak gelir
-            if key != ENTER:
-                self.press(key, 0, ctrl=True, alt=True)
+        self.editor.rows[0].box.SetSelection(0, 1)
+        for key in "QDZYE3":    # AltGr, Ctrl+Alt olarak gelir
+            self.press(key, 0, ctrl=True, alt=True)
+            with patch("wx.GetKeyState", lambda state: state == wx.WXK_ALT):    # wx yalnızca Ctrl bildirirse
+                self.press(key, 0, ctrl=True)
         self.check(("text", "a"), ("text", "b"))
+        self.assertEqual(self.editor.document.undo_steps, [])
 
     def test_arrows_between_blocks(self):
         self.open(("text", "abc"), ("divider", ""), ("text", "def"))
@@ -619,7 +622,8 @@ class ClipboardTest(EditorCase):
         self.assertEqual(self.clipboard, "- b\n    - c\n")
         self.editor.focus(3, 0)
         self.press("V", 3, ctrl=True)
-        self.assertEqual(self.editor.document.blocks[3:5], [Block("toggle", "b", color="red"), Block("bullet", "c", indent=1)])
+        self.assertEqual(self.editor.document.blocks[3:5], [Block("toggle", "b", color="red", open=False), Block("bullet", "c", indent=1)])
+        self.assertTrue(self.editor.rows[3].box.HasFocus())
         self.check_screen()
 
     def test_cut_and_paste_after_selection(self):

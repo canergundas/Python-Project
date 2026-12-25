@@ -296,6 +296,9 @@ class Editor(ScrolledPanel):
         box = event.GetEventObject()
         i = self.rows.index(box.GetParent())
         key = event.GetKeyCode()
+        if is_altgr(event):
+            event.Skip()
+            return
         if self.menu.IsShown() and self.menu_key(key):
             return
         start, end = box.get_selected_range()
@@ -336,7 +339,7 @@ class Editor(ScrolledPanel):
 
     def on_select_key(self, event):
         """Bloklar seçiliyken basılan tuşlar."""
-        if not self.selected:
+        if not self.selected or is_altgr(event):
             event.Skip()
             return
         if self.dragged:    # sürüklerken bloklar değişirse taşınacak sıra yanlış olur
@@ -377,8 +380,6 @@ class Editor(ScrolledPanel):
         """Yazarken de seçiliyken de çalışan blok komutları. Tuş bir komutsa True döndürür."""
         key = event.GetKeyCode()
         control, shift, alt = event.ControlDown(), event.ShiftDown(), event.AltDown()
-        if control and alt:    # Türkçe klavyede AltGr: @ # { gibi harfler
-            return False
         if control and key == ord("Z"):
             self.redo() if shift else self.undo()
         elif control and key == ord("Y"):
@@ -598,6 +599,11 @@ class Editor(ScrolledPanel):
         return BlockMenu(self.document.count(first, last), set_type, set_color,
                          lambda: self.apply_to(*self.document.duplicate(first, last), None),
                          lambda: self.apply(self.document.delete(first, last)))
+
+
+def is_altgr(event):
+    """Türkçe klavyede @ # { € AltGr ile yazılır; Windows bunu Ctrl+Alt sayar, wx bazen yalnızca Ctrl bildirir."""
+    return event.ControlDown() and (event.AltDown() or wx.GetKeyState(wx.WXK_ALT))
 
 
 def read_clipboard():
