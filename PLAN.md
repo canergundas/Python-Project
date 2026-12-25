@@ -55,6 +55,7 @@ ui/slash_menu.py     A    "/" menüsü
 ui/block_menu.py     A    ⋮⋮ menüsü
 ui/database_view.py  A    tablo, liste ve pano görünümleri
 ui/history_dialog.py A    sürüm geçmişi penceresi
+ui/card_list.py      A    kart çizen liste; veritabanı ve geçmiş kullanır
 ui/theme.py          A    açık ve koyu renkler; bütün pencereler buradan alır
 ui/main_frame.py     B    ana pencere, otomatik kayıt
 ui/sidebar.py        B    sayfa ağacı, arama kutusu
@@ -98,6 +99,8 @@ Renk `theme["side"]` diye alınır; `theme`, `LIGHT` ya da `DARK` sözlüğüdü
 | `wx.StaticLine` | Renk almaz; yerine `line` renginde 1 piksellik `wx.Panel` |
 | Kart | Yazıyı `_on_paint` çiziyor: sistem rengi yerine `card_text` |
 | Menü çubuğu, durum çubuğu, bölme çizgisi | Windows çizer, koyu temada da açık kalır |
+
+**Sürüm geçmişi:** `HistoryDialog` açılınca, `ShowModal`'dan önce `dialog.set_theme(theme)` çağrılır; yoksa pencere hep açık temada kalır. `wx.Choice` da `color_scrollbar(kutu, theme)` ile koyulaşır.
 
 **Yerleşim:**
 

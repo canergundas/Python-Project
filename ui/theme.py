@@ -59,7 +59,8 @@ def face(names):
 
 
 def color_scrollbar(window, theme):
-    """Kaydırma çubuğunu Windows çizer; rengi yalnızca Windows'un kendi temasıyla değişir."""
+    """Kaydırma çubuğunu ve açılır kutuyu (wx.Choice) Windows çizer; renkleri yalnızca Windows'un kendi temasıyla değişir."""
     if sys.platform == "win32":
-        name = "DarkMode_Explorer" if theme is DARK else "Explorer"
+        dark = "DarkMode_CFD" if isinstance(window, wx.Choice) else "DarkMode_Explorer"
+        name = dark if theme is DARK else "Explorer"
         ctypes.windll.uxtheme.SetWindowTheme(ctypes.c_void_p(window.GetHandle()), name, None)
