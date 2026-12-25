@@ -61,9 +61,13 @@ Deneme veya demo için farklı bir `.db` dosyası verebilirsiniz:
 - **İç içe sayfalar:** Sayfa ekleme, alt sayfa ekleme, adlandırma, sürükle-bırak ile taşıma ve onaylı silme.
 - **Otomatik kayıt:** Son tuştan 0,8 saniye sonra otomatik kaydeder; sayfa değiştirirken ve pencere kapanırken beklemeden kaydeder. Kilitli/hatalı kayıtta yazıyı ekranda korur ve yeniden dener.
 - **Türkçe uyumlu arama:** `İ`, `I`, `ı` harflerini doğru eşleştirir (`ISI` ↔ `ısı`, `İstanbul` ↔ `istanbul`), özel karakterleri (`%50`) düz yazı gibi arar ve aramadan önce bekleyen değişiklikleri kaydeder.
-- **Pano (Kanban):** Açık sayfanın alt sayfalarını `Yapılacak`, `Sürüyor`, `Bitti` sütunlarında kart olarak gösterir; sürükle-bırak ile durum değiştirir, karttan editöre geçip geri dönmeyi destekler.
+- **Blok editörü:** `/` menüsü, iç içe bloklar, yazı biçimleri ve renkler, blok seçme ve sürükleme, geri alma.
+- **Veritabanı:** Bir sayfa tablo, liste ya da pano olur; alt sayfaları satırlarıdır. Özellikler, filtre ve sıralama.
+- **Sürüm geçmişi:** Sayfanın eski hâllerini saklar ve geri getirir.
+- **Sayfa bağlantıları:** `[[` ile başka sayfaya bağlantı; ad değişince bozulmaz.
+- **Markdown:** Sayfayı `.md` olarak dışa ve içe aktarma.
 - **Çöp Kutusu:** Silinen sayfalar alt sayfalarıyla birlikte çöp kutusuna taşınır; geri yüklenebilir (üst sayfası çöpteyse en üste gelir) veya onayla kalıcı olarak silinebilir.
-- **Menü ve kısayollar:** Yeni Sayfa (`Ctrl/⌘+N`), Yeni Alt Sayfa (`Ctrl/⌘+Shift+N`), Çöp Kutusu, Geri Al (`Ctrl/⌘+Z`), Yinele (`Ctrl/⌘+Shift+Z`), Ara (`Ctrl/⌘+F`), Çıkış (`Ctrl/⌘+Q`).
+- **Kısayollar:** Yeni sayfa (`Ctrl/⌘+N`), alt sayfa (`Ctrl/⌘+Shift+N`), ara (`Ctrl/⌘+K`), geri al (`Ctrl/⌘+Z`), yinele (`Ctrl/⌘+Shift+Z`), geri ve ileri (`Alt+←`, `Alt+→`), kenar çubuğu (`Ctrl/⌘+\`).
 
 ## Paketleme (PyInstaller)
 
@@ -91,4 +95,4 @@ PyInstaller yalnızca paketlerken kurulur:
 
 ## Bilinen Sınırlar
 
-- Birden çok blok birlikte seçilemez, çünkü her blok ayrı bir metin kutusudur.
+- Bloklar bütün olarak seçilir; seçim bir bloğun ortasından başlayıp diğerinin ortasında bitemez, çünkü her blok ayrı bir metin kutusudur.

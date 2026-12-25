@@ -14,6 +14,16 @@ Bu bölüm A'nın her gönderiminde yenilenir. Eski kayıtlar `gunluk/` klasör�
 - **Biçim çubuğu:** yazı seçilince üstünde çıkar (`ui/format_bar.py`). Harflere renk verilebiliyor
 - **Tarihler:** "5 Ocak 2027" biçiminde
 
+**Gece senin dosyalarına eklenenler** (Yağız'ın isteğiyle; anlatacağın için oku)
+
+- `ui/board.py` silindi, hiçbir yerden çağrılmıyordu
+- `demo_data.py` var olan dosyanın üstüne yazmıyor. Önceden verilen dosyayı sormadan siliyordu; `notlar.db` verilse bütün notlar giderdi
+- `Store.duplicate_page`: kopyadaki bağlantılar artık kopyalanan alt sayfaya gidiyor, önceden asıl sayfaya gidiyordu. `_copy_subtree` eski ve yeni id'leri `copies` sözlüğüne yazar, `_relink` bağlantıları buna göre düzeltir
+- `Store.icons`, `set_icon`: sayfa simgeleri. `recent`, `mark_opened`: son açılan sayfalar
+- `Store.find`: ayrıntılı arama. Bulunan satırı içteki `SELECT` getirir, `snippet` kelimenin çevresini keser
+- `page` tablosuna `icon`, `edited`, `opened` sütunları geldi; eski dosyaya `_ensure_column` ekler
+- Yeni testler: kaydın ortasında kapanan program ve kilitli dosya. İkisinde de eski yazı duruyor
+
 **Bakman gerekenler**
 
 | Dosya | Neye bak |
@@ -26,8 +36,6 @@ Bu bölüm A'nın her gönderiminde yenilenir. Eski kayıtlar `gunluk/` klasör�
 **Sana düşen**
 
 - Yeni işe `a/notion-kapsam` dalından başla. `main_frame.py` ve `sidebar.py` içinde büyük değişiklik yapma; görünüşü A sürdürüyor, yoksa yine çakışır
-- `ui/board.py` hiçbir yerden çağrılmıyor, panonun yerini veritabanı görünümü aldı. Silinebilir; dosya senin olduğu için dokunulmadı
-- `README.md` eski panoyu ve menü çubuğunu anlatıyor
 - `Store.is_favorite` ve `Store.page_path` pencerede kullanılmıyor (`PageList.favorites` ve `PageList.path` aynı işi bellekten yapıyor). Kalabilir ya da silinebilir
 
 **Denenmeyen:** Mac. Gerçek fare ve klavyeyle uzun kullanım.
@@ -50,7 +58,7 @@ Bu bölüm A'nın her gönderiminde yenilenir. Eski kayıtlar `gunluk/` klasör�
 - **Yazı biçimi ve renk A'nın verisi.** `Store` bunları okumadan `extra` sütununda saklar.
 - **Veritabanı, sürüm geçmişi ve bağlantılar A'da.** Kendi tablolarını kendileri kurar, `Store` değişmez.
 
-**Dosyaların:** `main.py`, `core/store.py`, `ui/main_frame.py`, `ui/sidebar.py`, `ui/board.py`, `demo_data.py`, `tests/test_store.py`
+**Dosyaların:** `main.py`, `core/store.py`, `ui/main_frame.py`, `ui/sidebar.py`, `demo_data.py`, `tests/test_store.py`
 
 ## Sunumda size gelebilecek sorular
 

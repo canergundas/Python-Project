@@ -1,18 +1,12 @@
 import sqlite3
+from datetime import datetime
 
 from core.document import Block
+from core.links import fold
 
 
 StoreError = sqlite3.Error
-
-
-def fold(text):
-    return (
-        text.replace("İ", "i")
-        .replace("I", "i")
-        .replace("ı", "i")
-        .lower()
-    )
+SNIPPET = 40    # arama sonucunda bulunan kelimenin iki yanında gösterilen harf sayısı
 
 
 SCHEMA = (
@@ -24,7 +18,10 @@ SCHEMA = (
         pos       INTEGER NOT NULL DEFAULT 0,
         status    TEXT,
         deleted   INTEGER NOT NULL DEFAULT 0,
-        favorite  INTEGER NOT NULL DEFAULT 0
+        favorite  INTEGER NOT NULL DEFAULT 0,
+        icon      TEXT    NOT NULL DEFAULT '',
+        edited    TEXT    NOT NULL DEFAULT '',
+        opened    TEXT    NOT NULL DEFAULT ''
     )
     """,
     """
@@ -38,7 +35,22 @@ SCHEMA = (
         extra   TEXT    NOT NULL DEFAULT '{}'
     )
     """,
+    # Sayfanın bloklarını ve alt sayfalarını bulmak için bütün tablo taranmasın
+    "CREATE INDEX IF NOT EXISTS block_page ON block (page_id)",
+    "CREATE INDEX IF NOT EXISTS page_parent ON page (parent_id)",
 )
+
+
+def now():
+    return datetime.now().isoformat()
+
+
+def snippet(text, query):
+    """Yazının, aranan kelimenin çevresindeki parçası. query fold'dan geçmiş olmalı."""
+    text = " ".join(text.split())
+    place = max(fold(text).find(query), 0)
+    start, end = max(place - SNIPPET, 0), place + len(query) + SNIPPET
+    return "…" * (start > 0) + text[start:end] + "…" * (end < len(text))
 
 
 class Store:
@@ -52,6 +64,8 @@ class Store:
                 self.db.execute(sql)
             self._ensure_column("block", "extra", "TEXT NOT NULL DEFAULT '{}'")
             self._ensure_column("page", "favorite", "INTEGER NOT NULL DEFAULT 0")
+            for column in ("icon", "edited", "opened"):
+                self._ensure_column("page", column, "TEXT NOT NULL DEFAULT ''")
 
     def _ensure_column(self, table, column, definition):
         cols = {
@@ -80,16 +94,16 @@ class Store:
         pos = self._next_pos(parent_id)
         with self.db:
             cur = self.db.execute(
-                "INSERT INTO page (parent_id, title, pos) VALUES (?, ?, ?)",
-                (parent_id, title, pos),
+                "INSERT INTO page (parent_id, title, pos, edited) VALUES (?, ?, ?, ?)",
+                (parent_id, title, pos, now()),
             )
             return cur.lastrowid
 
     def rename_page(self, page_id, title):
         with self.db:
             self.db.execute(
-                "UPDATE page SET title = ? WHERE id = ?",
-                (title, page_id),
+                "UPDATE page SET title = ?, edited = ? WHERE id = ? AND title != ?",
+                (title, now(), page_id, title),
             )
 
     def move_page(self, page_id, parent_id, before_id=None):
@@ -149,15 +163,33 @@ class Store:
         copy_title = f"{title} (kopya)" if title.strip() else ""
         root_pos = self._next_pos(parent_id)
 
+        copies = {}    # eski sayfa id'si -> kopyasının id'si
         with self.db:
-            return self._copy_subtree(page_id, parent_id, copy_title, status, root_pos)
+            self._copy_subtree(page_id, parent_id, copy_title, status, root_pos, copies)
+            self._relink(copies)
+        return copies[page_id]
 
-    def _copy_subtree(self, source_id, target_parent_id, title, status, pos):
+    def _relink(self, copies):
+        """Kopyadaki bağlantılar, hedefi de kopyalandıysa asıl sayfaya değil kopyasına gitsin."""
+        for new_id in copies.values():
+            links = self.db.execute(
+                "SELECT id, json_extract(extra, '$.page') FROM block WHERE page_id = ? AND type = 'page'",
+                (new_id,),
+            ).fetchall()
+            for block_id, target in links:
+                if target in copies:
+                    self.db.execute(
+                        "UPDATE block SET extra = json_set(extra, '$.page', ?) WHERE id = ?",
+                        (copies[target], block_id),
+                    )
+
+    def _copy_subtree(self, source_id, target_parent_id, title, status, pos, copies):
         cur = self.db.execute(
-            "INSERT INTO page (parent_id, title, pos, status) VALUES (?, ?, ?, ?)",
-            (target_parent_id, title, pos, status),
+            "INSERT INTO page (parent_id, title, pos, status, edited, icon) "
+            "VALUES (?, ?, ?, ?, ?, (SELECT icon FROM page WHERE id = ?))",
+            (target_parent_id, title, pos, status, now(), source_id),
         )
-        new_id = cur.lastrowid
+        new_id = copies[source_id] = cur.lastrowid
 
         blocks = self.db.execute(
             "SELECT type, text, checked, pos, extra "
@@ -178,9 +210,7 @@ class Store:
             (source_id,),
         ).fetchall()
         for child_pos, (child_id, child_title, child_status) in enumerate(children):
-            self._copy_subtree(child_id, new_id, child_title, child_status, child_pos)
-
-        return new_id
+            self._copy_subtree(child_id, new_id, child_title, child_status, child_pos, copies)
 
     def page_path(self, page_id):
         path = []
@@ -221,6 +251,27 @@ class Store:
             "ORDER BY pos, id"
         ).fetchall()
 
+    def set_icon(self, page_id, icon):
+        """icon: tek emoji; simgeyi kaldırmak için boş yazı."""
+        with self.db:
+            self.db.execute("UPDATE page SET icon = ? WHERE id = ?", (icon, page_id))
+
+    def icons(self):
+        """Simgesi olan sayfalar: {id: emoji}."""
+        return dict(self.db.execute("SELECT id, icon FROM page WHERE icon != ''"))
+
+    def mark_opened(self, page_id):
+        with self.db:
+            self.db.execute("UPDATE page SET opened = ? WHERE id = ?", (now(), page_id))
+
+    def recent(self, limit=10):
+        """Son açılan sayfalar, en yeni önce: (id, title) listesi. Program kapanınca da hatırlanır."""
+        return self.db.execute(
+            "SELECT id, title FROM page WHERE deleted = 0 AND opened != '' "
+            "ORDER BY opened DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+
     def delete_page(self, page_id):
         with self.db:
             self.db.execute("DELETE FROM page WHERE id = ?", (page_id,))
@@ -237,6 +288,7 @@ class Store:
 
     def save_blocks(self, page_id, blocks):
         with self.db:
+            self.db.execute("UPDATE page SET edited = ? WHERE id = ?", (now(), page_id))
             self.db.execute("DELETE FROM block WHERE page_id = ?", (page_id,))
             for pos, block in enumerate(blocks):
                 self.db.execute(
@@ -266,6 +318,25 @@ class Store:
             "ORDER BY p.pos, p.id",
             (query, query),
         ).fetchall()
+
+    def find(self, text):
+        """Ctrl+K araması: (id, title, bulunan satır, düzenlenme zamanı) listesi.
+
+        Adında geçenler önce, sonra en son düzenlenenler. Yalnızca adında geçiyorsa satır boştur.
+        """
+        query = fold(text.strip())
+        if not query:
+            return []
+        rows = self.db.execute(
+            "SELECT id, title, edited, "
+            "  (SELECT text FROM block WHERE page_id = page.id AND instr(fold(text), ?) > 0 "
+            "   ORDER BY pos LIMIT 1) AS line "
+            "FROM page "
+            "WHERE deleted = 0 AND (instr(fold(title), ?) > 0 OR line IS NOT NULL) "
+            "ORDER BY instr(fold(title), ?) = 0, edited DESC, id",
+            (query, query, query),
+        ).fetchall()
+        return [(id, title, snippet(line, query) if line else "", edited) for id, title, edited, line in rows]
 
     def set_status(self, page_id, status):
         with self.db:

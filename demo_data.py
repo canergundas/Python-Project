@@ -90,8 +90,8 @@ def main():
     args = parser.parse_args()
 
     out = Path(args.output)
-    if out.exists():
-        out.unlink()
+    if out.exists():    # yanlışlıkla gerçek not dosyası verilirse silinmesin
+        parser.error(f"{out} zaten var. Önce silin ya da başka bir ad verin.")
 
     if args.count > 0:
         create_many(out, args.count)

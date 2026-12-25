@@ -18,7 +18,7 @@ Python dersi için iki kişi bir Notion klonu yapıyoruz. Ben B kısmındayım: 
 
 ## Benim dosyalarım
 
-`main.py`, `core/store.py`, `ui/main_frame.py`, `ui/sidebar.py`, `ui/board.py`, `demo_data.py`, `tests/test_store.py`
+`main.py`, `core/store.py`, `ui/main_frame.py`, `ui/sidebar.py`, `demo_data.py`, `tests/test_store.py`
 
 `core/` ve `ui/` altındaki diğer dosyalar A'nın. Bunları değiştirme; değişiklik gerekiyorsa arkadaşıma iletmem için bana söyle.
 
