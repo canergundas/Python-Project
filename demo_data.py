@@ -58,6 +58,7 @@ def create_demo(path):
                 Block("h1", "Hafta Sonu Rotası"),
                 Block("text", "Müze kartı ile %50 indirimli giriş yapılabilir."),
                 Block("todo", "Boğaz vapur saatlerine bak", checked=False),
+                Block("table", "Durak\tSaat\nEminönü\t10.00\nÜsküdar\t13.00", header=True),
                 Block("page", "Ders Notları", page=dersler),
             ],
         )
@@ -68,6 +69,7 @@ def create_demo(path):
             [
                 Property(1, "Durum", "select", ["Yapılacak", "Sürüyor", "Bitti"]),
                 Property(2, "Teslim", "date"),
+                Property(4, "Etiket", "multi_select", ["Python", "Sunum", "Rapor"]),
                 Property(3, "Puan", "number"),
             ],
             group=1,
@@ -76,8 +78,8 @@ def create_demo(path):
         data.add_rows(
             odevler,
             [
-                ("Proje raporu", {1: "Sürüyor", 2: "2027-01-08", 3: "30"}),
-                ("Kod provası", {1: "Yapılacak", 2: "2027-01-11"}),
+                ("Proje raporu", {1: "Sürüyor", 2: "2027-01-08", 3: "30", 4: "Python\nRapor"}),
+                ("Kod provası", {1: "Yapılacak", 2: "2027-01-11", 4: "Python\nSunum"}),
                 ("Konu seçimi", {1: "Bitti", 2: "2026-12-24", 3: "10"}),
             ],
         )

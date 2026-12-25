@@ -32,7 +32,7 @@ class LookStore:
     def cover_images(self):
         """Kapak olarak kullanılan görsellerin adları."""
         return [cover.removeprefix("image:")
-                for (cover,) in self.db.execute("SELECT cover FROM page_look WHERE cover LIKE 'image:%'")]
+                for (cover,) in self.db.execute("SELECT cover FROM page_look") if cover.startswith("image:")]
 
     def copy(self, source, target):
         """Çoğaltılan sayfanın ve iç sayfalarının görünüşü. İki sayfanın alt sayfaları aynı sıradadır."""

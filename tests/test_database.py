@@ -71,6 +71,12 @@ class ViewTest(unittest.TestCase):
                         ["c", "ç", "g", "ğ", "ı", "i", "o", "ö", "s", "ş", "u", "ü", "z"])
         self.check_sort(1, ["İz", "Irmak", "hata"], ["hata", "Irmak", "İz"])
 
+    def test_sort_by_option_order(self):
+        status = Property(1, "Durum", "select", ["Yapılacak", "Sürüyor", "Bitti"])
+        found = rows(1, "Bitti", "Silinmiş", "", "Yapılacak", "Sürüyor")
+        self.assertEqual(ids(Database([status], sorts=[(1, False)]).visible_rows(found)), [3, 4, 0, 1, 2])
+        self.check_sort(6, ["Okul", "Ev\nOkul", "", "Ev"], ["Ev", "Ev\nOkul", "Okul"])
+
     def test_sort_checkbox_and_title(self):
         found = rows(4, "1", "", "1")
         self.assertEqual(ids(database(sorts=[(4, False)]).visible_rows(found)), [1, 0, 2])
@@ -210,21 +216,21 @@ class StoreTest(unittest.TestCase):
     def test_remove_property(self):
         self.store.set_value(1, 2, 1, "Bitti")
         self.store.set_value(5, 6, 1, "başka veritabanı")
-        self.database.filter, self.database.sort = (1, "is", "Bitti"), (1, False)
+        self.database.filters, self.database.sorts = [(1, "is", "Bitti")], [(1, False)]
         self.store.remove_property(1, self.database, 1)
         loaded = self.store.load(1)
         self.assertEqual(loaded, self.database)
-        self.assertEqual((loaded.filter, loaded.sort, loaded.group, len(loaded.properties)), (None, None, None, 1))
+        self.assertEqual((loaded.filters, loaded.sorts, loaded.group, len(loaded.properties)), ([], [], None, 1))
         self.assertEqual(self.values(), [(6, 1, "başka veritabanı")])
 
     def test_rename_option(self):
         self.store.set_value(1, 2, 1, "Bitti")
         self.store.set_value(1, 3, 1, "Sürüyor")
         self.store.set_value(5, 6, 1, "Bitti")
-        self.database.filter = (1, "is", "Bitti")
+        self.database.filters = [(1, "is", "Bitti")]
         self.store.rename_option(1, self.database, 1, "Bitti", "Tamam")
         self.assertEqual(self.store.load(1).property(1).options, ["Yapılacak", "Sürüyor", "Tamam"])
-        self.assertEqual(self.store.load(1).filter, (1, "is", "Tamam"))
+        self.assertEqual(self.store.load(1).filters, [(1, "is", "Tamam")])
         self.assertEqual(self.values(), [(2, 1, "Tamam"), (3, 1, "Sürüyor"), (6, 1, "Bitti")])
         self.store.rename_option(1, self.database, 1, "Tamam", "Sürüyor")    # birleşir
         self.assertEqual(self.database.property(1).options, ["Yapılacak", "Sürüyor"])

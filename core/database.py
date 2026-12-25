@@ -107,6 +107,9 @@ def sort_key(property, stored):
         return float(stored)
     if property.type == "date":
         return stored    # ISO yazımı zaten tarih sırasındadır
+    if property.type in ("select", "multi_select"):    # seçeneklerin listedeki sırası; silinmiş seçenek sonda
+        options = property.options
+        return [options.index(o) if o in options else len(options) for o in stored.split("\n")]
     return alphabetical(stored)
 
 
@@ -137,24 +140,6 @@ class Database:
                 data[new] = [value] if value else []
             data[new] = [tuple(item) for item in data[new]]
         return cls(**data)
-
-    # Tek filtre ve tek sıralama kullanan arayüz için; arayüz listelere geçince silinecek
-
-    @property
-    def filter(self):
-        return self.filters[0] if self.filters else None
-
-    @filter.setter
-    def filter(self, value):
-        self.filters = [value] if value else []
-
-    @property
-    def sort(self):
-        return self.sorts[0] if self.sorts else None
-
-    @sort.setter
-    def sort(self, value):
-        self.sorts = [value] if value else []
 
     def property(self, property_id):
         """Numaradaki özellik (0: başlık); silinmişse None."""
