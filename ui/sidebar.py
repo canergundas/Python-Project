@@ -87,8 +87,12 @@ class Sidebar(wx.Panel):
         self.on_open = on_open
         self.on_before_search = None
         self.on_title_change = None
+        self.on_favorites_change = None
+        self.on_state_change = None
         self._items = {}
         self._result_ids = []
+        self._fav_ids = []
+        self._collapsed = set()
         self._loading = False
         self._drag_page_id = None
         self._open_page_id = None
@@ -113,6 +117,19 @@ class Sidebar(wx.Panel):
         for btn in (btn_add, btn_sub, btn_rename, btn_delete):
             buttons.Add(btn, 0, wx.EXPAND)
 
+        self.fav_panel = wx.Panel(self)
+        fav_label = wx.StaticText(self.fav_panel, label="Favoriler")
+        font = fav_label.GetFont()
+        font.MakeBold()
+        fav_label.SetFont(font)
+        self.fav_list = wx.ListBox(self.fav_panel)
+        self.fav_list.Bind(wx.EVT_LISTBOX, self._on_fav_select)
+        fav_sizer = wx.BoxSizer(wx.VERTICAL)
+        fav_sizer.Add(fav_label, 0, wx.BOTTOM, 2)
+        fav_sizer.Add(self.fav_list, 1, wx.EXPAND)
+        self.fav_panel.SetSizer(fav_sizer)
+        self.fav_panel.Hide()
+
         style = (
             wx.TR_HIDE_ROOT
             | wx.TR_HAS_BUTTONS
@@ -125,6 +142,8 @@ class Sidebar(wx.Panel):
         self.tree.Bind(wx.EVT_TREE_ITEM_MENU, self._on_context_menu)
         self.tree.Bind(wx.EVT_TREE_BEGIN_DRAG, self._on_begin_drag)
         self.tree.Bind(wx.EVT_TREE_END_DRAG, self._on_end_drag)
+        self.tree.Bind(wx.EVT_TREE_ITEM_COLLAPSED, self._on_collapsed)
+        self.tree.Bind(wx.EVT_TREE_ITEM_EXPANDED, self._on_expanded)
 
         self.results = wx.ListBox(self)
         self.results.Hide()
@@ -136,10 +155,17 @@ class Sidebar(wx.Panel):
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(self.search_box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 6)
         sizer.Add(buttons, 0, wx.EXPAND | wx.ALL, 6)
+        sizer.Add(self.fav_panel, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
         sizer.Add(self.tree, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 6)
         sizer.Add(self.results, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 6)
         sizer.Add(btn_trash, 0, wx.EXPAND | wx.ALL, 6)
         self.SetSizer(sizer)
+
+    def get_collapsed(self):
+        return sorted(self._collapsed)
+
+    def set_collapsed(self, page_ids):
+        self._collapsed = set(page_ids)
 
     def focus_search(self):
         self.search_box.SetFocus()
@@ -164,13 +190,30 @@ class Sidebar(wx.Panel):
         if not self.tree.IsShown():
             self.results.Hide()
             self.tree.Show()
+            self.fav_panel.Show(bool(self._fav_ids))
             self.Layout()
 
     def _show_results(self):
         if not self.results.IsShown():
             self.tree.Hide()
+            self.fav_panel.Hide()
             self.results.Show()
             self.Layout()
+
+    def refresh_favorites(self):
+        try:
+            favs = self.store.favorites()
+        except StoreError:
+            favs = []
+        self._fav_ids = [pid for pid, _ in favs]
+        self.fav_list.Set([f"★ {_label(title)}" for _, title in favs])
+        if favs and self.tree.IsShown():
+            rows = min(len(favs), 4)
+            self.fav_list.SetMinSize((-1, rows * 24 + 8))
+            self.fav_panel.Show()
+        else:
+            self.fav_panel.Hide()
+        self.Layout()
 
     def refresh(self, select_id=None, notify=True):
         by_parent = {}
@@ -182,6 +225,7 @@ class Sidebar(wx.Panel):
             self.tree.DeleteChildren(self.root)
             self._items = {}
             self._populate(self.root, None, by_parent)
+            self._collapsed &= set(self._items)
 
             if select_id in self._items:
                 target_id = select_id
@@ -196,6 +240,8 @@ class Sidebar(wx.Panel):
                 self.tree.SelectItem(self._items[target_id])
         finally:
             self._loading = False
+
+        self.refresh_favorites()
 
         if notify and target_id != self._open_page_id:
             self._open(target_id)
@@ -215,27 +261,71 @@ class Sidebar(wx.Panel):
             self.tree.SetItemData(item, page_id)
             self._items[page_id] = item
             self._populate(item, page_id, by_parent)
-            if by_parent.get(page_id):
+            if by_parent.get(page_id) and page_id not in self._collapsed:
                 self.tree.Expand(item)
 
     def add_page(self, parent_id):
-        dlg = wx.TextEntryDialog(self, "Sayfa adı:", "Yeni Sayfa")
         try:
-            if dlg.ShowModal() != wx.ID_OK:
-                return
-            title = dlg.GetValue().strip()
-        finally:
-            dlg.Destroy()
-
-        try:
-            page_id = self.store.add_page(parent_id, title)
+            page_id = self.store.add_page(parent_id, "")
         except StoreError as err:
             wx.MessageBox(f"Sayfa eklenemedi: {err}", "Veritabanı Hatası", wx.OK | wx.ICON_ERROR, self)
             return
 
+        if parent_id is not None:
+            self._collapsed.discard(parent_id)
         self.search_box.ChangeValue("")
         self._show_tree()
         self.refresh(select_id=page_id)
+
+    def duplicate_page(self, page_id):
+        if page_id is None:
+            return
+        try:
+            copy_id = self.store.duplicate_page(page_id)
+        except (ValueError, StoreError) as err:
+            wx.MessageBox(f"Sayfa çoğaltılamadı: {err}", "Hata", wx.OK | wx.ICON_ERROR, self)
+            return
+
+        self.search_box.ChangeValue("")
+        self._show_tree()
+        self.refresh(select_id=copy_id)
+
+    def toggle_favorite(self, page_id):
+        if page_id is None:
+            return
+        try:
+            new_val = not self.store.is_favorite(page_id)
+            self.store.set_favorite(page_id, new_val)
+        except StoreError as err:
+            wx.MessageBox(f"Favori güncellenemedi: {err}", "Veritabanı Hatası", wx.OK | wx.ICON_ERROR, self)
+            return
+        self.refresh_favorites()
+        if self.on_favorites_change:
+            self.on_favorites_change(page_id)
+
+    def move_sibling(self, page_id, direction):
+        pages = self.store.pages()
+        parent_id = next((p for pid, p, _, _ in pages if pid == page_id), None)
+        siblings = [pid for pid, p, _, _ in pages if p == parent_id]
+        if page_id not in siblings:
+            return
+        idx = siblings.index(page_id)
+        target_idx = idx + direction
+        if target_idx < 0 or target_idx >= len(siblings):
+            return
+
+        if direction < 0:
+            before_id = siblings[target_idx]
+        else:
+            before_id = siblings[target_idx + 1] if target_idx + 1 < len(siblings) else None
+
+        try:
+            self.store.move_page(page_id, parent_id, before_id=before_id)
+        except (ValueError, StoreError) as err:
+            wx.MessageBox(f"Sıra değiştirilemedi: {err}", "Hata", wx.OK | wx.ICON_ERROR, self)
+            return
+
+        self.refresh(select_id=self._open_page_id, notify=False)
 
     def rename_selected(self):
         page_id = self.selected_page_id()
@@ -304,6 +394,29 @@ class Sidebar(wx.Panel):
             self._show_tree()
             self.refresh(select_id=self._open_page_id)
 
+    def _on_fav_select(self, event):
+        idx = self.fav_list.GetSelection()
+        if idx != wx.NOT_FOUND and idx < len(self._fav_ids):
+            self._open(self._fav_ids[idx])
+
+    def _on_collapsed(self, event):
+        if self._loading:
+            return
+        item = event.GetItem()
+        if item.IsOk() and item != self.root:
+            self._collapsed.add(self.tree.GetItemData(item))
+            if self.on_state_change:
+                self.on_state_change()
+
+    def _on_expanded(self, event):
+        if self._loading:
+            return
+        item = event.GetItem()
+        if item.IsOk() and item != self.root:
+            self._collapsed.discard(self.tree.GetItemData(item))
+            if self.on_state_change:
+                self.on_state_change()
+
     def _on_search_cancel(self, event):
         self.search_box.ChangeValue("")
         self._show_tree()
@@ -367,6 +480,8 @@ class Sidebar(wx.Panel):
             wx.MessageBox(f"Sayfa taşınamadı: {err}", "Veritabanı Hatası", wx.OK | wx.ICON_ERROR, self)
             return
 
+        if target_id is not None:
+            self._collapsed.discard(target_id)
         self.refresh(select_id=self._open_page_id, notify=False)
 
     def _on_select(self, event):
@@ -386,12 +501,24 @@ class Sidebar(wx.Panel):
             return
         self.tree.SelectItem(item)
         page_id = self.tree.GetItemData(item)
+        fav = self.store.is_favorite(page_id)
 
         menu = wx.Menu()
         m_sub = menu.Append(wx.ID_ANY, "Alt sayfa ekle")
+        m_dup = menu.Append(wx.ID_ANY, "Çoğalt")
+        m_fav = menu.Append(wx.ID_ANY, "Favorilerden çıkar" if fav else "Favorilere ekle")
+        menu.AppendSeparator()
+        m_up = menu.Append(wx.ID_ANY, "Yukarı taşı")
+        m_down = menu.Append(wx.ID_ANY, "Aşağı taşı")
+        menu.AppendSeparator()
         m_ren = menu.Append(wx.ID_ANY, "Adlandır")
         m_del = menu.Append(wx.ID_ANY, "Sil")
+
         self.Bind(wx.EVT_MENU, lambda e: self.add_page(page_id), m_sub)
+        self.Bind(wx.EVT_MENU, lambda e: self.duplicate_page(page_id), m_dup)
+        self.Bind(wx.EVT_MENU, lambda e: self.toggle_favorite(page_id), m_fav)
+        self.Bind(wx.EVT_MENU, lambda e: self.move_sibling(page_id, -1), m_up)
+        self.Bind(wx.EVT_MENU, lambda e: self.move_sibling(page_id, 1), m_down)
         self.Bind(wx.EVT_MENU, lambda e: self.rename_selected(), m_ren)
         self.Bind(wx.EVT_MENU, lambda e: self.delete_selected(), m_del)
         self.PopupMenu(menu)

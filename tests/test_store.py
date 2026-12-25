@@ -211,6 +211,81 @@ class TestStore(unittest.TestCase):
         self.assertEqual(pages_by_id[old_child], root)
         self.assertEqual(pages_by_id[old_grand], old_child)
 
+    def test_duplicate(self):
+        root = self.store.add_page(None, "Ders")
+        child = self.store.add_page(root, "Hafta 1")
+        trashed = self.store.add_page(root, "Çöpteki Alt")
+        self.store.trash_page(trashed)
+
+        b_root = [Block("h1", "Giriş", color="blue")]
+        b_child = [Block("todo", "Ödev", True, indent=1, styles="11")]
+        self.store.save_blocks(root, b_root)
+        self.store.save_blocks(child, b_child)
+        self.store.set_status(root, "Sürüyor")
+
+        copy_id = self.store.duplicate_page(root)
+        self.assertNotEqual(copy_id, root)
+
+        pages = self.store.pages()
+        by_id = {pid: (parent, title, status) for pid, parent, title, status in pages}
+        self.assertEqual(by_id[copy_id], (None, "Ders (kopya)", "Sürüyor"))
+        self.assertEqual(self.store.load_blocks(copy_id), b_root)
+
+        copied_children = [pid for pid, parent, _, _ in pages if parent == copy_id]
+        self.assertEqual(len(copied_children), 1)
+        self.assertEqual(by_id[copied_children[0]][1], "Hafta 1")
+        self.assertEqual(self.store.load_blocks(copied_children[0]), b_child)
+
+        # Kopyada yapılan değişiklik aslı bozmaz
+        self.store.save_blocks(copy_id, [Block("text", "Değişti")])
+        self.assertEqual(self.store.load_blocks(root), b_root)
+
+    def test_page_path(self):
+        a = self.store.add_page(None, "Dersler")
+        b = self.store.add_page(a, "Python")
+        c = self.store.add_page(b, "Notlar")
+        self.assertEqual(
+            self.store.page_path(c),
+            [(a, "Dersler"), (b, "Python"), (c, "Notlar")],
+        )
+        self.assertEqual(self.store.page_path(a), [(a, "Dersler")])
+        self.assertEqual(self.store.page_path(9999), [])
+
+    def test_favorites(self):
+        p1 = self.store.add_page(None, "Önemli")
+        p2 = self.store.add_page(None, "Normal")
+        self.store.set_favorite(p1, True)
+        self.assertEqual(self.store.favorites(), [(p1, "Önemli")])
+        self.assertTrue(self.store.is_favorite(p1))
+        self.assertFalse(self.store.is_favorite(p2))
+
+        # Çöpe atılan favori listeden düşer, geri yüklenince geri gelir
+        self.store.trash_page(p1)
+        self.assertEqual(self.store.favorites(), [])
+        self.store.restore_page(p1)
+        self.assertEqual(self.store.favorites(), [(p1, "Önemli")])
+
+        self.store.set_favorite(p1, False)
+        self.assertEqual(self.store.favorites(), [])
+
+    def test_move_before(self):
+        p1 = self.store.add_page(None, "Bir")
+        p2 = self.store.add_page(None, "İki")
+        p3 = self.store.add_page(None, "Üç")
+        self.assertEqual([pid for pid, _, _, _ in self.store.pages()], [p1, p2, p3])
+
+        # p3'ü p1'in önüne al -> [p3, p1, p2]
+        self.store.move_page(p3, None, before_id=p1)
+        self.assertEqual([pid for pid, _, _, _ in self.store.pages()], [p3, p1, p2])
+
+        # p3'ü p2'nin önüne al -> [p1, p3, p2]
+        self.store.move_page(p3, None, before_id=p2)
+        self.assertEqual([pid for pid, _, _, _ in self.store.pages()], [p1, p3, p2])
+
+        # before_id verilmezse sona gider -> [p1, p2, p3]
+        self.store.move_page(p3, None)
+        self.assertEqual([pid for pid, _, _, _ in self.store.pages()], [p1, p2, p3])
+
 
 if __name__ == "__main__":
     unittest.main()

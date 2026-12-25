@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import wx
@@ -13,7 +14,90 @@ from ui.database_view import DatabaseView
 from ui.editor import Editor
 from ui.history_dialog import HistoryDialog
 from ui.sidebar import Sidebar
-from ui.theme import DARK, LIGHT
+from ui.theme import DARK, LIGHT, QUICK_WIDTH
+
+
+def _label(title):
+    return title.strip() or "Adsız"
+
+
+class QuickSwitchDialog(wx.Dialog):
+    """Ctrl+K ile hızlı sayfa geçiş penceresi."""
+
+    def __init__(self, parent, store):
+        super().__init__(parent, title="Hızlı Geçiş", size=(QUICK_WIDTH, 340))
+        self.store = store
+        self.chosen_id = None
+        self._ids = []
+
+        self.query = wx.TextCtrl(self, style=wx.TE_PROCESS_ENTER)
+        self.query.SetHint("Sayfa ara...")
+        self.listbox = wx.ListBox(self)
+
+        self.query.Bind(wx.EVT_TEXT, lambda e: self._refresh())
+        self.query.Bind(wx.EVT_TEXT_ENTER, lambda e: self._choose())
+        self.query.Bind(wx.EVT_KEY_DOWN, self._on_key)
+        self.listbox.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self._choose())
+        self.listbox.Bind(wx.EVT_KEY_DOWN, self._on_list_key)
+
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        sizer.Add(self.query, 0, wx.EXPAND | wx.ALL, 8)
+        sizer.Add(self.listbox, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+        self.SetSizer(sizer)
+
+        self._refresh()
+        self.query.SetFocus()
+
+    def _refresh(self):
+        text = self.query.GetValue().strip()
+        try:
+            if text:
+                rows = self.store.search(text)
+            else:
+                rows = [(pid, title) for pid, _, title, _ in self.store.pages()]
+        except StoreError:
+            rows = []
+
+        self._ids = [pid for pid, _ in rows]
+        self.listbox.Set([_label(title) for _, title in rows])
+        if self._ids:
+            self.listbox.SetSelection(0)
+
+    def _move(self, step):
+        if not self._ids:
+            return
+        idx = self.listbox.GetSelection()
+        if idx == wx.NOT_FOUND:
+            idx = 0
+        else:
+            idx = max(0, min(len(self._ids) - 1, idx + step))
+        self.listbox.SetSelection(idx)
+
+    def _on_key(self, event):
+        code = event.GetKeyCode()
+        if code == wx.WXK_ESCAPE:
+            self.EndModal(wx.ID_CANCEL)
+        elif code == wx.WXK_DOWN:
+            self._move(1)
+        elif code == wx.WXK_UP:
+            self._move(-1)
+        else:
+            event.Skip()
+
+    def _on_list_key(self, event):
+        code = event.GetKeyCode()
+        if code == wx.WXK_ESCAPE:
+            self.EndModal(wx.ID_CANCEL)
+        elif code in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            self._choose()
+        else:
+            event.Skip()
+
+    def _choose(self):
+        idx = self.listbox.GetSelection()
+        if idx != wx.NOT_FOUND and idx < len(self._ids):
+            self.chosen_id = self._ids[idx]
+            self.EndModal(wx.ID_OK)
 
 
 class MainFrame(wx.Frame):
@@ -28,6 +112,7 @@ class MainFrame(wx.Frame):
         self.store = store
         self.history = History(self.store.db)
         self.current_page_id = None
+        self._current_raw_title = ""
         self.document = None
         self.dirty = False
         self._save_error_shown = False
@@ -35,6 +120,8 @@ class MainFrame(wx.Frame):
         self._db_mode = False
         self._board_parent_id = None
         self._theme = LIGHT
+        self._nav_back = []
+        self._nav_forward = []
 
         self.timer = wx.Timer(self)
         self.Bind(wx.EVT_TIMER, self._on_autosave, self.timer)
@@ -44,12 +131,34 @@ class MainFrame(wx.Frame):
         self.sidebar = Sidebar(splitter, self.store, self.open_page)
         self.sidebar.on_before_search = self.save_now
         self.sidebar.on_title_change = self._on_title_change
+        self.sidebar.on_favorites_change = self._on_favorites_change
+        self.sidebar.on_state_change = self._save_state
 
         self.right_panel = wx.Panel(splitter)
-        self.page_title = wx.StaticText(self.right_panel, label="")
-        font = self.page_title.GetFont()
+
+        self.btn_back = wx.Button(self.right_panel, label="←", style=wx.BU_EXACTFIT)
+        self.btn_forward = wx.Button(self.right_panel, label="→", style=wx.BU_EXACTFIT)
+        self.btn_back.Bind(wx.EVT_BUTTON, self._on_nav_back)
+        self.btn_forward.Bind(wx.EVT_BUTTON, self._on_nav_forward)
+
+        self.breadcrumb_panel = wx.Panel(self.right_panel)
+        self.breadcrumb_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        self.breadcrumb_panel.SetSizer(self.breadcrumb_sizer)
+
+        self.title_input = wx.TextCtrl(
+            self.right_panel,
+            style=wx.TE_PROCESS_ENTER | wx.BORDER_NONE,
+        )
+        self.title_input.SetHint("Adsız")
+        font = self.title_input.GetFont()
         font.MakeBold()
-        self.page_title.SetFont(font)
+        self.title_input.SetFont(font)
+        self.title_input.Bind(wx.EVT_TEXT_ENTER, self._on_title_enter)
+        self.title_input.Bind(wx.EVT_KILL_FOCUS, self._on_title_blur)
+
+        self.btn_favorite = wx.Button(self.right_panel, label="☆", style=wx.BU_EXACTFIT)
+        self.btn_favorite.SetToolTip("Favorilere ekle / çıkar")
+        self.btn_favorite.Bind(wx.EVT_BUTTON, self._on_toggle_favorite)
 
         self.btn_back_board = wx.Button(self.right_panel, label="← Panoya Dön")
         self.btn_back_board.Hide()
@@ -59,9 +168,13 @@ class MainFrame(wx.Frame):
         self.btn_board.Bind(wx.EVT_BUTTON, self._on_toggle_board)
 
         toolbar = wx.BoxSizer(wx.HORIZONTAL)
-        toolbar.Add(self.page_title, 1, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 8)
-        toolbar.Add(self.btn_back_board, 0, wx.RIGHT, 6)
-        toolbar.Add(self.btn_board, 0, wx.RIGHT, 8)
+        toolbar.Add(self.btn_back, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 6)
+        toolbar.Add(self.btn_forward, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 2)
+        toolbar.Add(self.breadcrumb_panel, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 8)
+        toolbar.Add(self.title_input, 1, wx.ALIGN_CENTER_VERTICAL | wx.LEFT | wx.RIGHT, 6)
+        toolbar.Add(self.btn_favorite, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
+        toolbar.Add(self.btn_back_board, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
+        toolbar.Add(self.btn_board, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
 
         self.editor = Editor(self.right_panel, self.on_editor_change, self)
         self.board = Board(
@@ -99,11 +212,14 @@ class MainFrame(wx.Frame):
         splitter.SetSashGravity(0.0)
 
         self._build_menu()
+        self._update_nav_buttons()
 
         if not self.store.pages():
             self.store.add_page(None, "İlk Sayfa")
 
-        self.sidebar.refresh()
+        state = self._load_state()
+        self.sidebar.set_collapsed(state.get("collapsed", []))
+        self.sidebar.refresh(select_id=state.get("last_page"))
 
     def _build_menu(self):
         bar = wx.MenuBar()
@@ -124,8 +240,13 @@ class MainFrame(wx.Frame):
         m_redo = edit_menu.Append(wx.ID_REDO, "Yinele\tCtrl+Shift+Z")
         edit_menu.AppendSeparator()
         m_find = edit_menu.Append(wx.ID_FIND, "Ara\tCtrl+F")
+        m_quick = edit_menu.Append(wx.ID_ANY, "Hızlı Geçiş…\tCtrl+K")
 
         page_menu = wx.Menu()
+        self.m_back = page_menu.Append(wx.ID_ANY, "Geri\tAlt+Left")
+        self.m_forward = page_menu.Append(wx.ID_ANY, "İleri\tAlt+Right")
+        page_menu.AppendSeparator()
+        self.m_duplicate = page_menu.Append(wx.ID_ANY, "Sayfayı Çoğalt")
         self.m_history = page_menu.Append(wx.ID_ANY, "Sürüm Geçmişi…")
         page_menu.AppendSeparator()
         self.m_to_db = page_menu.Append(wx.ID_ANY, "Veritabanına Çevir")
@@ -153,20 +274,84 @@ class MainFrame(wx.Frame):
         self.Bind(wx.EVT_MENU, self._on_undo, m_undo)
         self.Bind(wx.EVT_MENU, self._on_redo, m_redo)
         self.Bind(wx.EVT_MENU, lambda e: self.sidebar.focus_search(), m_find)
+        self.Bind(wx.EVT_MENU, self._on_quick_switch, m_quick)
+        self.Bind(wx.EVT_MENU, self._on_nav_back, self.m_back)
+        self.Bind(wx.EVT_MENU, self._on_nav_forward, self.m_forward)
+        self.Bind(wx.EVT_MENU, lambda e: self.sidebar.duplicate_page(self.current_page_id), self.m_duplicate)
         self.Bind(wx.EVT_MENU, self._on_history, self.m_history)
         self.Bind(wx.EVT_MENU, self._on_convert_to_db, self.m_to_db)
         self.Bind(wx.EVT_MENU, self._on_convert_to_page, self.m_to_page)
         self.Bind(wx.EVT_MENU, self._on_toggle_theme, self.m_dark)
 
+    # --- Durum hatırlama (son açılan sayfa ve kapalı dallar) ---
+
+    def _state_path(self):
+        path = getattr(self.store, "path", None)
+        if not path or path == ":memory:":
+            return None
+        return Path(path).with_suffix(".state.json")
+
+    def _load_state(self):
+        path = self._state_path()
+        if path is None or not path.exists():
+            return {}
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def _save_state(self):
+        path = self._state_path()
+        if path is None:
+            return
+        data = {
+            "last_page": self.current_page_id,
+            "collapsed": self.sidebar.get_collapsed(),
+        }
+        try:
+            path.write_text(json.dumps(data), encoding="utf-8")
+        except OSError:
+            pass
+
     # --- Sayfa bağlantıları için Editor arayüzü (İş 6) ---
 
     def page_titles(self):
-        return {pid: (title.strip() or "Adsız") for pid, _, title, _ in self.store.pages()}
+        return {pid: _label(title) for pid, _, title, _ in self.store.pages()}
 
     def create_page(self, title):
         page_id = self.store.add_page(self.current_page_id, title.strip())
         self.sidebar.refresh(select_id=self.current_page_id, notify=False)
         return page_id
+
+    def _refresh_breadcrumb(self):
+        self.breadcrumb_panel.DestroyChildren()
+        if self.current_page_id is None:
+            self.breadcrumb_panel.Hide()
+            return
+        try:
+            path = self.store.page_path(self.current_page_id)
+        except StoreError:
+            path = []
+        ancestors = path[:-1]
+        if not ancestors:
+            self.breadcrumb_panel.Hide()
+            return
+
+        for pid, title in ancestors:
+            btn = wx.Button(
+                self.breadcrumb_panel,
+                label=_label(title),
+                style=wx.BU_EXACTFIT | wx.BORDER_NONE,
+            )
+            btn.SetCursor(wx.Cursor(wx.CURSOR_HAND))
+            btn.Bind(wx.EVT_BUTTON, lambda e, target=pid: self.open_page(target))
+            self.breadcrumb_sizer.Add(btn, 0, wx.ALIGN_CENTER_VERTICAL)
+            sep = wx.StaticText(self.breadcrumb_panel, label=" / ")
+            self.breadcrumb_sizer.Add(sep, 0, wx.ALIGN_CENTER_VERTICAL)
+
+        self.breadcrumb_panel.Show()
+        self.breadcrumb_panel.Layout()
 
     def _refresh_backlinks(self):
         self.backlinks_panel.DestroyChildren()
@@ -188,7 +373,7 @@ class MainFrame(wx.Frame):
         for pid, title in links:
             btn = wx.Button(
                 self.backlinks_panel,
-                label=title.strip() or "Adsız",
+                label=_label(title),
                 style=wx.BU_EXACTFIT,
             )
             btn.Bind(wx.EVT_BUTTON, lambda e, target=pid: self.open_page(target))
@@ -196,15 +381,106 @@ class MainFrame(wx.Frame):
         self.backlinks_sizer.Add(row, 0, wx.EXPAND | wx.ALL, 8)
         self.backlinks_panel.Show()
 
+    # --- Geri / ileri gezinti ---
+
+    def _active_ids(self):
+        return {pid for pid, _, _, _ in self.store.pages()}
+
+    def _update_nav_buttons(self):
+        has_back = bool(self._nav_back)
+        has_fwd = bool(self._nav_forward)
+        self.btn_back.Enable(has_back)
+        self.btn_forward.Enable(has_fwd)
+        if hasattr(self, "m_back"):
+            self.m_back.Enable(has_back)
+            self.m_forward.Enable(has_fwd)
+
+    def _on_nav_back(self, event):
+        active = self._active_ids()
+        while self._nav_back:
+            target = self._nav_back.pop()
+            if target in active and target != self.current_page_id:
+                if self.current_page_id is not None:
+                    self._nav_forward.append(self.current_page_id)
+                self.open_page(target, record_history=False)
+                self._update_nav_buttons()
+                return
+        self._update_nav_buttons()
+
+    def _on_nav_forward(self, event):
+        active = self._active_ids()
+        while self._nav_forward:
+            target = self._nav_forward.pop()
+            if target in active and target != self.current_page_id:
+                if self.current_page_id is not None:
+                    self._nav_back.append(self.current_page_id)
+                self.open_page(target, record_history=False)
+                self._update_nav_buttons()
+                return
+        self._update_nav_buttons()
+
+    # --- Başlık düzenleme, favori ve Ctrl+K ---
+
+    def _commit_title(self):
+        if self.current_page_id is None:
+            return
+        new_title = self.title_input.GetValue().strip()
+        if new_title == self._current_raw_title:
+            return
+        try:
+            self.store.rename_page(self.current_page_id, new_title)
+        except StoreError as err:
+            wx.MessageBox(f"Sayfa adı değiştirilemedi: {err}", "Veritabanı Hatası", wx.OK | wx.ICON_ERROR, self)
+            self.title_input.ChangeValue(self._current_raw_title)
+            return
+        self._current_raw_title = new_title
+        self.sidebar.refresh(select_id=self.current_page_id, notify=False)
+
+    def _on_title_enter(self, event):
+        self._commit_title()
+        if not self._board_mode and not self._db_mode:
+            self.editor.SetFocus()
+
+    def _on_title_blur(self, event):
+        self._commit_title()
+        event.Skip()
+
+    def _update_favorite_button(self):
+        if self.current_page_id is None:
+            self.btn_favorite.SetLabel("☆")
+            self.btn_favorite.Enable(False)
+            return
+        self.btn_favorite.Enable(True)
+        fav = self.store.is_favorite(self.current_page_id)
+        self.btn_favorite.SetLabel("★" if fav else "☆")
+
+    def _on_toggle_favorite(self, event):
+        if self.current_page_id is None:
+            return
+        self.sidebar.toggle_favorite(self.current_page_id)
+
+    def _on_favorites_change(self, page_id):
+        if page_id == self.current_page_id:
+            self._update_favorite_button()
+
+    def _on_quick_switch(self, event):
+        self._commit_title()
+        if not self.save_now():
+            return
+        with QuickSwitchDialog(self, self.store) as dlg:
+            if dlg.ShowModal() == wx.ID_OK and dlg.chosen_id is not None:
+                self.open_page(dlg.chosen_id)
+
     # --- Menü işlemleri ---
 
     def _on_export_markdown(self, event):
         if self.current_page_id is None or self._db_mode or self.document is None:
             wx.MessageBox("Dışa aktarılacak açık bir not sayfası yok.", "Markdown Dışa Aktar", wx.OK | wx.ICON_INFORMATION, self)
             return
+        self._commit_title()
         if not self.save_now():
             return
-        title = self._title_for(self.current_page_id)
+        title = _label(self._raw_title_for(self.current_page_id))
         md = to_markdown(title, self.document.blocks)
         with wx.FileDialog(
             self,
@@ -224,6 +500,7 @@ class MainFrame(wx.Frame):
         self.SetStatusText(f"Dışa aktarıldı: {path.name}")
 
     def _on_import_markdown(self, event):
+        self._commit_title()
         if not self.save_now():
             return
         with wx.FileDialog(
@@ -268,6 +545,7 @@ class MainFrame(wx.Frame):
     def _on_convert_to_db(self, event):
         if self.current_page_id is None or self._db_mode:
             return
+        self._commit_title()
         if not self.save_now():
             return
         try:
@@ -275,7 +553,7 @@ class MainFrame(wx.Frame):
         except StoreError as err:
             wx.MessageBox(f"Veritabanına çevrilemedi: {err}", "Veritabanı Hatası", wx.OK | wx.ICON_ERROR, self)
             return
-        self.open_page(self.current_page_id)
+        self.open_page(self.current_page_id, record_history=False)
 
     def _on_convert_to_page(self, event):
         if self.current_page_id is None or not self._db_mode:
@@ -295,34 +573,40 @@ class MainFrame(wx.Frame):
         except StoreError as err:
             wx.MessageBox(f"Normal sayfaya çevrilemedi: {err}", "Veritabanı Hatası", wx.OK | wx.ICON_ERROR, self)
             return
-        self.open_page(self.current_page_id)
+        self.open_page(self.current_page_id, record_history=False)
 
     def _on_database_change(self):
         self.sidebar.refresh(select_id=self.current_page_id, notify=False)
 
     # --- Geri al / yinele ve görünüm yönetimi ---
 
-    def _focus_in_search(self):
+    def _focus_in_text_input(self):
         focus = wx.Window.FindFocus()
         if focus is None:
-            return False
-        return focus is self.sidebar.search_box or focus.GetParent() is self.sidebar.search_box
+            return None
+        if (
+            focus is self.sidebar.search_box
+            or focus.GetParent() is self.sidebar.search_box
+            or focus is self.title_input
+        ):
+            return focus
+        return None
 
     def _on_undo(self, event):
-        if self._focus_in_search():
-            focus = wx.Window.FindFocus()
-            if hasattr(focus, "CanUndo") and focus.CanUndo():
-                focus.Undo()
+        target = self._focus_in_text_input()
+        if target is not None:
+            if hasattr(target, "CanUndo") and target.CanUndo():
+                target.Undo()
             return
         if self._board_mode or self._db_mode or self.current_page_id is None:
             return
         self.editor.undo()
 
     def _on_redo(self, event):
-        if self._focus_in_search():
-            focus = wx.Window.FindFocus()
-            if hasattr(focus, "CanRedo") and focus.CanRedo():
-                focus.Redo()
+        target = self._focus_in_text_input()
+        if target is not None:
+            if hasattr(target, "CanRedo") and target.CanRedo():
+                target.Redo()
             return
         if self._board_mode or self._db_mode or self.current_page_id is None:
             return
@@ -330,10 +614,14 @@ class MainFrame(wx.Frame):
 
     def _on_title_change(self, page_id, title):
         if page_id == self.current_page_id:
-            self.page_title.SetLabel(title.strip() or "Adsız")
+            self._current_raw_title = title.strip()
+            self.title_input.ChangeValue(self._current_raw_title)
+        self._refresh_breadcrumb()
+        self.right_panel.Layout()
 
     def _update_page_menu(self):
         has_page = self.current_page_id is not None
+        self.m_duplicate.Enable(has_page)
         self.m_history.Enable(has_page and not self._db_mode)
         self.m_to_db.Enable(has_page and not self._db_mode)
         self.m_to_page.Enable(has_page and self._db_mode)
@@ -359,14 +647,18 @@ class MainFrame(wx.Frame):
             self.btn_board.Show(True)
             self.btn_back_board.Show(self._board_parent_id is not None)
 
+        self._refresh_breadcrumb()
         self._refresh_backlinks()
+        self._update_favorite_button()
         self._update_page_menu()
+        self._update_nav_buttons()
         self.right_panel.Layout()
 
     def _on_toggle_board(self, event):
         if self.current_page_id is None or self._db_mode:
             return
         if not self._board_mode:
+            self._commit_title()
             if not self.save_now():
                 return
             self._board_parent_id = None
@@ -382,6 +674,7 @@ class MainFrame(wx.Frame):
         parent_id = self._board_parent_id
         if parent_id is None:
             return
+        self._commit_title()
         if not self.save_now():
             return
         self._board_parent_id = None
@@ -392,12 +685,12 @@ class MainFrame(wx.Frame):
     def _on_board_pages_changed(self, parent_id):
         self.sidebar.refresh(select_id=parent_id, notify=False)
 
-    def _title_for(self, page_id):
+    def _raw_title_for(self, page_id):
         if page_id is None:
             return ""
         for pid, _, title, _ in self.store.pages():
             if pid == page_id:
-                return title.strip() or "Adsız"
+                return title.strip()
         return ""
 
     # --- Kayıt ve sayfa açma ---
@@ -441,7 +734,8 @@ class MainFrame(wx.Frame):
         self.SetStatusText("Kaydedildi")
         return True
 
-    def open_page(self, page_id, keep_board_back=False):
+    def open_page(self, page_id, keep_board_back=False, record_history=True):
+        self._commit_title()
         self.database_view.commit()
         if not self.save_now():
             if self.current_page_id is not None:
@@ -451,7 +745,9 @@ class MainFrame(wx.Frame):
             if not keep_board_back:
                 self._board_parent_id = None
             self.current_page_id = None
-            self.page_title.SetLabel("")
+            self._current_raw_title = ""
+            self.title_input.ChangeValue("")
+            self.title_input.Enable(False)
             self.document = None
             self.editor.show(Document())
             self.editor.Enable(False)
@@ -460,7 +756,7 @@ class MainFrame(wx.Frame):
             return
         try:
             db_obj = self.database_view.data.load(page_id)
-            title = self._title_for(page_id)
+            raw_title = self._raw_title_for(page_id)
             blocks = None if db_obj is not None else self.store.load_blocks(page_id)
         except StoreError as err:
             wx.MessageBox(f"Sayfa okunamadı: {err}", "Veritabanı Hatası", wx.OK | wx.ICON_ERROR, self)
@@ -468,11 +764,17 @@ class MainFrame(wx.Frame):
                 self.sidebar.select_page(self.current_page_id)
             return
 
+        if record_history and self.current_page_id is not None and self.current_page_id != page_id:
+            self._nav_back.append(self.current_page_id)
+            self._nav_forward.clear()
+
         if not keep_board_back:
             self._board_parent_id = None
         self.current_page_id = page_id
+        self._current_raw_title = raw_title
         self.sidebar.select_page(page_id)
-        self.page_title.SetLabel(title)
+        self.title_input.Enable(True)
+        self.title_input.ChangeValue(raw_title)
 
         if db_obj is not None:
             self.document = None
@@ -489,9 +791,11 @@ class MainFrame(wx.Frame):
             except StoreError:
                 pass
             self._set_view("editor")
+        self._save_state()
         self.SetStatusText("")
 
     def _on_close(self, event):
+        self._commit_title()
         self.database_view.commit()
         if not self.save_now() and event.CanVeto():
             answer = wx.MessageBox(
@@ -503,6 +807,7 @@ class MainFrame(wx.Frame):
             if answer != wx.YES:
                 event.Veto()
                 return
+        self._save_state()
         self.timer.Stop()
         self.store.close()
         event.Skip()
