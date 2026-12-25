@@ -1,10 +1,13 @@
 import os
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from core.document import Block
-from core.store import Store
+from core.store import SNIPPET, Store, snippet
 
 
 class TestStore(unittest.TestCase):
@@ -285,6 +288,103 @@ class TestStore(unittest.TestCase):
         # before_id verilmezse sona gider -> [p1, p2, p3]
         self.store.move_page(p3, None)
         self.assertEqual([pid for pid, _, _, _ in self.store.pages()], [p1, p2, p3])
+
+    def test_duplicate_links_go_to_copies(self):
+        root = self.store.add_page(None, "Ders")
+        child = self.store.add_page(root, "Hafta 1")
+        other = self.store.add_page(None, "Başka")
+        self.store.set_icon(root, "📚")
+        self.store.save_blocks(root, [Block("page", "Hafta 1", page=child), Block("page", "Başka", page=other)])
+        self.store.save_blocks(child, [Block("page", "Ders", page=root)])
+
+        copy = self.store.duplicate_page(root)
+        copied_child = next(id for id, parent, _, _ in self.store.pages() if parent == copy)
+        self.assertEqual([b.page for b in self.store.load_blocks(copy)], [copied_child, other])
+        self.assertEqual([b.page for b in self.store.load_blocks(copied_child)], [copy])
+        self.assertEqual([b.page for b in self.store.load_blocks(root)], [child, other])
+        self.assertEqual(self.store.icons(), {root: "📚", copy: "📚"})
+
+    def test_icons(self):
+        page = self.store.add_page(None, "Sayfa")
+        self.assertEqual(self.store.icons(), {})
+        self.store.set_icon(page, "🎓")
+        self.assertEqual(self.store.icons(), {page: "🎓"})
+        self.store.set_icon(page, "")
+        self.assertEqual(self.store.icons(), {})
+
+    def test_recent(self):
+        with patch("core.store.now", side_effect=map(str, range(100, 200))):
+            a, b, c = (self.store.add_page(None, title) for title in "abc")
+            for page in (a, b, a):
+                self.store.mark_opened(page)
+            self.assertEqual(self.store.recent(), [(a, "a"), (b, "b")])
+            self.assertEqual(self.store.recent(1), [(a, "a")])
+            self.store.trash_page(a)
+            self.assertEqual(self.store.recent(), [(b, "b")])
+
+    def test_find(self):
+        with patch("core.store.now", side_effect=map(str, range(100, 200))):
+            old = self.store.add_page(None, "Eski")
+            new = self.store.add_page(None, "Yeni")
+            named = self.store.add_page(None, "Isı")
+            gone = self.store.add_page(None, "Isı çöpte")
+            self.store.save_blocks(named, [Block(text="başka")])
+            self.store.save_blocks(old, [Block(text="boş"), Block(text="ISI yayılımı"), Block(text="ısı 2")])
+            self.store.save_blocks(new, [Block(text="ısı")])
+            self.store.trash_page(gone)
+        self.assertEqual([row[:3] for row in self.store.find(" ısı ")],
+                         [(named, "Isı", ""), (new, "Yeni", "ısı"), (old, "Eski", "ISI yayılımı")])
+        self.assertEqual(self.store.find("  "), [])
+        self.assertEqual(self.store.find("%"), [])
+
+    def test_snippet(self):
+        self.assertEqual(snippet("kısa\nyazı", "yazi"), "kısa yazı")
+        text = snippet("a" * 100 + "BUL" + "b" * 100, "bul")
+        self.assertEqual(text, "…" + "a" * SNIPPET + "BUL" + "b" * SNIPPET + "…")
+
+    def test_edited_changes_only_when_needed(self):
+        def edited():
+            return self.store.find("Sayfa")[0][3]
+        with patch("core.store.now", side_effect=["1", "2", "3", "4"]):
+            page = self.store.add_page(None, "Sayfa")
+            self.store.rename_page(page, "Sayfa")    # ad aynı: düzenleme sayılmaz
+            self.assertEqual(edited(), "1")
+            self.store.rename_page(page, "Sayfa 2")
+            self.assertEqual(edited(), "3")
+            self.store.save_blocks(page, [Block(text="x")])
+            self.assertEqual(edited(), "4")
+
+    def test_locked_file(self):
+        """Dosyayı başka bir program kilitlerse kayıt hata verir, eski yazı durur, kilit kalkınca kayıt olur."""
+        page = self.store.add_page(None, "Sayfa")
+        self.store.save_blocks(page, [Block(text="eski")])
+        other = sqlite3.connect(self.db_path, isolation_level=None)
+        self.addCleanup(other.close)
+        other.execute("BEGIN IMMEDIATE")
+        with self.assertRaises(sqlite3.OperationalError):
+            self.store.save_blocks(page, [Block(text="yeni")])
+        other.execute("ROLLBACK")
+        self.assertEqual(self.store.load_blocks(page), [Block(text="eski")])
+        self.store.save_blocks(page, [Block(text="yeni")])
+        self.assertEqual(self.store.load_blocks(page), [Block(text="yeni")])
+
+    def test_killed_while_saving(self):
+        """Program kaydın ortasında kapanırsa sayfanın son kayıtlı hâli durur."""
+        page = self.store.add_page(None, "Sayfa")
+        self.store.save_blocks(page, [Block(text="eski")])
+        self.store.close()
+        code = (
+            "import os, sys\n"
+            "from core.document import Block\n"
+            "from core.store import Store\n"
+            "class Killer(Block):\n"
+            "    def extra(self): os._exit(9)\n"
+            "Store(sys.argv[1]).save_blocks(int(sys.argv[2]), [Block(text='yeni'), Killer()])\n"
+        )
+        result = subprocess.run([sys.executable, "-c", code, self.db_path, str(page)])
+        self.assertEqual(result.returncode, 9)
+        self.store = Store(self.db_path)
+        self.assertEqual(self.store.load_blocks(page), [Block(text="eski")])
 
 
 if __name__ == "__main__":
