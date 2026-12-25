@@ -21,7 +21,10 @@ class TopBar(wx.Panel):
         self.frame = frame
         self.show_sidebar = self.button("", "right", frame.toggle_sidebar, "Kenar çubuğunu göster (Ctrl+\\)")
         self.show_sidebar.Hide()
+        path_panel = wx.Panel(self)
+        path_panel.SetBackgroundColour(theme["back"])
         self.path = wx.BoxSizer(wx.HORIZONTAL)
+        path_panel.SetSizer(self.path)
         self.error = wx.StaticText(self)
         self.error.SetFont(ui_font())
         self.error.SetForegroundColour(theme["red"])
@@ -30,14 +33,15 @@ class TopBar(wx.Panel):
 
         sizer = wx.BoxSizer(wx.HORIZONTAL)
         sizer.Add(self.show_sidebar, 0, wx.ALIGN_CENTRE_VERTICAL | wx.LEFT, 8)
-        sizer.Add(self.path, 0, wx.ALIGN_CENTRE_VERTICAL | wx.LEFT, 8)
-        sizer.AddStretchSpacer()
+        sizer.Add(path_panel, 1, wx.ALIGN_CENTRE_VERTICAL | wx.LEFT, 8)
+        # Dar pencerede yolun sonu kesilir; hata yazısı ve düğmeler hep görünür
+        sizer.SetItemMinSize(path_panel, 0, 28)
         for window in (self.error, self.star, self.more):
             sizer.Add(window, 0, wx.ALIGN_CENTRE_VERTICAL | wx.RIGHT, 8)
         self.SetSizer(sizer)
 
-    def button(self, label, icon, action, tip=""):
-        button = FlatButton(self, label, icon)
+    def button(self, label, icon, action, tip="", parent=None):
+        button = FlatButton(parent or self, label, icon)
         button.color = "text"
         button.SetToolTip(tip)
         button.Bind(wx.EVT_BUTTON, lambda event: action())
@@ -47,16 +51,17 @@ class TopBar(wx.Panel):
         """pages: en üstten açık sayfaya kadar (id, ad) listesi; sayfa yoksa boş."""
         if len(pages) > 3:    # Notion gibi: uzun yolun ortası "…" olur ve gizlenen son sayfayı açar
             pages = [pages[0], (pages[-3][0], "…"), *pages[-2:]]
+        panel = self.path.GetContainingWindow()
         self.Freeze()
         self.path.Clear(delete_windows=True)
         for n, (id, title) in enumerate(pages):
             if n:
-                slash = wx.StaticText(self, label="/")
+                slash = wx.StaticText(panel, label="/")
                 slash.SetFont(ui_font())
                 slash.SetForegroundColour(theme["faint"])
                 self.path.Add(slash, 0, wx.ALIGN_CENTRE_VERTICAL)
             # CallAfter: yeni sayfa açılınca tıklanan düğme silinir, önce kendi olayı bitsin
-            button = self.button(shorten(title), "", lambda id=id: wx.CallAfter(self.frame.open_page, id))
+            button = self.button(shorten(title), "", lambda id=id: wx.CallAfter(self.frame.open_page, id), parent=panel)
             self.path.Add(button, 0, wx.ALIGN_CENTRE_VERTICAL)
         self.star.icon = "star_on" if favorite else "star"
         self.star.color = "yellow" if favorite else "text"
@@ -64,6 +69,7 @@ class TopBar(wx.Panel):
             button.Show(bool(pages))
             button.Refresh()
         self.Layout()
+        panel.Layout()
         self.Thaw()
 
     def set_error(self, message):

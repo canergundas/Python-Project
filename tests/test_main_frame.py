@@ -34,7 +34,7 @@ class FrameCase(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def ask(self, parent, message, title, yes):
+    def ask(self, parent, message, yes):
         self.questions.append(message)
         return self.yes
 
@@ -162,6 +162,17 @@ class PageTest(FrameCase):
         self.assertEqual(self.frame.top_bar.star.icon, "star_on")
         labels = [item.GetWindow().GetLabel() for item in self.frame.top_bar.path.GetChildren()]
         self.assertEqual(labels, ["Alfa", "/", "İç"])
+
+    def test_narrow_bar(self):
+        """Uzun yol, dar pencerede hata yazısını ve düğmeleri dışarı itmez."""
+        for _ in range(4):
+            self.frame.sidebar.change(self.store.rename_page, self.frame.current_page_id, "uzun ad " * 5)
+            self.frame.sidebar.add_page(self.frame.current_page_id)
+        self.frame.SetSize(self.frame.GetMinSize())
+        bar = self.frame.top_bar
+        bar.set_error("Kaydedilemedi, yeniden deneniyor")
+        self.assertGreaterEqual(bar.error.GetSize().width, bar.error.GetBestSize().width)
+        self.assertLessEqual(bar.more.GetRect().right, bar.GetClientSize().width)
 
     def test_sidebar_toggle(self):
         self.frame.toggle_sidebar()

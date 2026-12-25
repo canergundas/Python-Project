@@ -53,5 +53,5 @@ class TrashDialog(SearchPopup):
         self.change(self.store.restore_page, page_id)
 
     def delete(self, page_id):
-        if ask(self, "Bu sayfa ve iç sayfaları kalıcı olarak silinsin mi?\nBu işlem geri alınamaz.", "Kalıcı sil", "Kalıcı sil"):
+        if ask(self, "Bu sayfa ve iç sayfaları kalıcı olarak silinsin mi?\nBu işlem geri alınamaz.", "Kalıcı sil"):
             self.change(self.store.delete_page, page_id)

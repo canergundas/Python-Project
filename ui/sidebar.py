@@ -107,7 +107,7 @@ class Sidebar(wx.Panel):
         """Menüden silerken sorulmaz, sayfa çöp kutusundan döner; Delete tuşuna yanlışlıkla basılabildiği için sorulur."""
         title = self.list.titles[page_id].strip() or "Adsız"
         message = f"'{title}' ve varsa iç sayfaları çöp kutusuna taşınsın mı?"
-        if not confirm or ask(self, message, "Çöp kutusuna taşı", "Taşı"):
+        if not confirm or ask(self, message, "Çöp kutusuna taşı"):
             self.change(self.store.trash_page, page_id)
 
     def page_menu(self, page_id):

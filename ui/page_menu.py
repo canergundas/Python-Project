@@ -56,7 +56,7 @@ class PageMenu:
 
     def to_page(self):
         if ask(self.frame, "Satırlar sayfa olarak kalır, ama Durum ve Tarih gibi bütün değerleri silinir.\n"
-                           "Bu işlem geri alınamaz.", "Normal sayfaya çevir", "Çevir"):
+                           "Bu işlem geri alınamaz.", "Normal sayfaya çevir"):
             self.convert(self.frame.database_view.data.remove)
 
     def convert(self, action):

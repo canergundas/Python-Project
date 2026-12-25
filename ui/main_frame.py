@@ -297,7 +297,7 @@ class MainFrame(wx.Frame):
         self.database_view.commit()
         if not self.save_now() and event.CanVeto():
             question = "Son değişiklikler kaydedilemedi. Yine de çıkmak istiyor musunuz?"
-            if not ask(self, question, "Kayıt hatası", "Çık"):
+            if not ask(self, question, "Yine de çık"):
                 event.Veto()
                 return
         self.timer.Stop()
