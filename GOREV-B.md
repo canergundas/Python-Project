@@ -21,7 +21,9 @@ Bu bölüm A'nın her gönderiminde yenilenir. Eski kayıtlar `gunluk/` klasör�
 | `ui/theme.py` | `LIGHT` ve `DARK` renkleri. Çini tasarımı uygulanıyor, renkler değişecek |
 | `KAPSAM.md` | Notion'un hangi özelliklerini yapıyoruz, hangilerini yapmıyoruz |
 
-**Sana düşen:** 1. iş (`extra` sütunu). O bitene kadar girinti, renk ve kalın/italik sayfa yeniden açılınca kayboluyor.
+**Sana düşen:** Önce 1. iş (`extra` sütunu); o bitene kadar girinti, renk ve kalın/italik sayfa yeniden açılınca kayboluyor. Hemen ardından "Düzeltilecek hatalar", ilk ikisi yanlış sayfayı silebiliyor ya da yazıyı ezebiliyor.
+
+**A'da yapılıyor (sen başlama):** veritabanı görünümleri, sürüm geçmişi, sayfa bağlantıları (`[[`) ve geri bağlantılar. Kendi dosyalarında yazılıyor; pencereye nasıl bağlanacağı bitince burada yazacak.
 
 **Denenmeyen:** Editör yalnızca Windows'ta çalıştırıldı. Mac'te açarsan gördüğün farkları yaz.
 
@@ -43,7 +45,7 @@ git merge origin/a/notion-kapsam
 - **Tasarım: Çini.** Lacivert kenar çubuğu, turkuaz işaretler, kırmızı alıntı çizgisi, tırnaklı başlıklar. Renkleri A `ui/theme.py` içinde hazırlıyor; kenar çubuğu, pano ve pencere bunları kullanacak. Kendi renginizi yazmayın, dosya gelene kadar 1. ve 3. işle ilerleyin.
 - **Masaüstü, internetsiz, tek kullanıcı.** Hesap, paylaşım, yorum ve yapay zekâ yok. Tam liste: `KAPSAM.md`.
 - **Yazı biçimi ve renk A'nın verisi.** `Store` bunları okumadan `extra` sütununda saklar.
-- **Veritabanı görünümleri ve sayfa bağlantıları ertelendi.** Önce `main` dalında çalışan bir sürüm.
+- **Veritabanı, sürüm geçmişi ve sayfa bağlantıları A'da.** Kendi tablolarını kendileri kurar, `Store` değişmez.
 
 ## 1. Blokların bütün bilgisini kaydetme (önce bu)
 
@@ -59,13 +61,26 @@ Blokların artık girintisi, rengi ve yazı biçimi var. Hepsi tek sütunda duru
 | `test_roundtrip` | Şu blok da aynen dönüyor: `Block("todo", "iç", True, indent=1, color="red", styles="11")` |
 | `test_old_file` | `extra` sütunu olmayan eski dosya açılıyor, notlar duruyor |
 
+## Düzeltilecek hatalar
+
+İki kısım birleştirilip bağımsız olarak incelendi. "Denendi" yazanlar çalıştırılarak görüldü.
+
+- [ ] **Sayfa okunamazsa başka sayfanın üstüne yazılabilir** (`main_frame.py`, `open_page`). `current_page_id`, `load_blocks` başarılı olmadan değişiyor; okuma hata verirse editörde eski sayfa kalıyor ve ilk tuşta yeni sayfanın üstüne kaydediliyor. Önce okuyun, sonra `current_page_id` değiştirin.
+- [ ] **Aramadan sonra yanlış sayfa siliniyor** (`sidebar.py`, `_on_result_select`). Alfa açıkken Beta'yı arayıp açın, aramayı kapatın: editörde Beta, ağaçta Alfa seçili, "Sil" Alfa'yı siliyor. Sonuç açılırken `select_page(id)` çağırın. Denendi.
+- [ ] **Pano açıkken Ctrl+Z görünmeyen sayfayı değiştiriyor** (`main_frame.py`). Pano açıkken geri al çalışmasın; arama kutusundayken Ctrl+Z arama yazısını geri alsın. Denendi.
+- [ ] **Ad değiştirince ya da sayfa taşıyınca geri alma geçmişi siliniyor**, taşınan sayfa kendiliğinden açılıyor (`sidebar.py`, `refresh`). Açık sayfa değişmediyse yeniden yüklemeyin. Denendi.
+- [ ] **Üst sayfa geri yüklenince daha önce ayrıca silinen alt sayfa da dönüyor** (`store.py`, `restore_page`). Denendi.
+- [ ] `SimpleEditor` ve `try / except ImportError` kalksın: editörde bir hata olursa düz kutu açılır ve bütün biçimler silinerek kaydedilir.
+- [ ] Sayfayı kendi üstüne bırakınca hata penceresi açılıyor; sessizce geçilsin.
+
+Her düzeltmenin `core/` tarafında testi olsun.
+
 ## 2. Editörün hazır özelliklerini menüye bağlama
 
 - [ ] **Markdown dışa aktar:** `to_markdown(title, blocks)` metin döndürür; `wx.FileDialog` ile `.md` olarak UTF-8 kaydedin
 - [ ] **Markdown içe aktar:** `from_markdown(text)` blok listesi döndürür; yeni sayfa açıp `save_blocks` ile yazın
 - [ ] **Koyu tema:** `editor.set_theme(DARK)` ya da `LIGHT` (`ui/theme.py`). Pencerenin geri kalanı da renklerini buradan alır
 - [ ] **Çini tasarımı:** A'nın renkleri gelince kenar çubuğu, arama kutusu, düğmeler ve panoya uygulayın
-- [ ] `SimpleEditor` ve `try / except ImportError` kalksın. Editörde bir hata olursa bunu gizler, düz metin kutusu açılır
 
 ## 3. Sayfalar için yeni Store fonksiyonları
 
@@ -78,11 +93,12 @@ Sırayla yapın; her biri testiyle birlikte biter. `pages()` aynı dört değeri
 | `set_favorite(page_id, value)` ve `favorites()` | `page` tablosuna `favorite` sütunu; `favorites()` çöpte olmayanların `(id, title)` listesi | Ağacın üstünde favoriler |
 | `move_page(page_id, parent_id, before_id=None)` | `before_id` verilirse sayfa onun önüne girer ve kardeşlerin `pos` değeri yeniden yazılır; verilmezse bugünkü gibi sona gider | Ağaçta sıralama |
 
-Sonra, yeni Store fonksiyonu gerekmeden: Ctrl+K ile hızlı geçiş (`search` sonucundan sayfa açma).
+Sonra, yeni Store fonksiyonu gerekmeden:
 
-## Şimdilik başlamayın
-
-Notion tarzı veritabanı (tablo görünümü, özellikler, filtre) ve sayfalar arası bağlantı iki kısmı da etkiler. `main` dalında çalışan bir sürüm olunca birlikte planlayacağız: `KAPSAM.md` bölüm 4-5.
+- [ ] Ctrl+K ile hızlı geçiş (`search` sonucundan sayfa açma)
+- [ ] Sayfa adını editörün üstünde tıklayıp değiştirme; yeni sayfa pencere sormadan "Adsız" açılsın
+- [ ] Geri / ileri (Alt+Sol, Alt+Sağ)
+- [ ] Son açılan sayfa ve kapalı dallar hatırlansın; şu an her işlemde bütün ağaç açılıyor
 
 ## Sunumda size gelebilecek sorular
 
