@@ -27,9 +27,9 @@ Bu bölüm A'nın her gönderiminde yenilenir. Eski kayıtlar `gunluk/` klasör�
 | `ui/theme.py` | `LIGHT` ve `DARK` renkleri. Notion'un koyu teması. `icon()` ince çizgili simgeleri verir |
 | `KAPSAM.md` | Notion'un hangi özelliklerini yapıyoruz, hangilerini yapmıyoruz |
 
-**Sana düşen:** Şimdilik yalnızca `core/store.py` içinde üçü: `duplicate_page`, `move_page(..., before_id=None)` ve üst sayfayı geri yükleme hatası; testleriyle. Görünüşün çalışması için gereken 1. iş (`extra`), favoriler ve pencere A'da yapılıyor, gelince burada yazacak.
+**Pencere hazır (yeni):** Notion görünüşlü pencere, 1, 4, 5 ve 6. işler, favoriler, Ctrl+K, geri/ileri ve hataların hepsi `claude/notion-pencere-93bb9b` dalında; işaretli maddeler orada bitti. Yeni dosyalar: `ui/page_list.py`, `ui/top_bar.py`, `ui/page_menu.py`, `ui/result_list.py`, `ui/quick_find.py`, `ui/trash_dialog.py`, `ui/dialogs.py`. `ui/board.py` artık bağlı değil: pano, veritabanı görünümü oldu.
 
-**A'da yapılıyor (sen başlama):** Notion görünüşlü pencere ve kenar çubuğu, `extra` sütunu, favoriler ve 4, 5, 6. işteki bağlantılar. Bitince burada yazacak.
+**Sana düşen:** `core/store.py` içinde `duplicate_page`, testiyle. `move_page(..., before_id=None)` ve geri yükleme düzeltmesi de aynı dalda var ("Add page ordering…" commit'i); sen de yazdıysan ikisinden birini seçeriz.
 
 **Denenmeyen:** Editör yalnızca Windows'ta çalıştırıldı. Mac'te açarsan gördüğün farkları yaz.
 
@@ -57,10 +57,10 @@ git merge origin/a/notion-kapsam
 
 Blokların artık girintisi, rengi ve yazı biçimi var. Hepsi tek sütunda durur; içine bakmanız gerekmez.
 
-- [ ] `block` tablosuna sütun: `extra TEXT NOT NULL DEFAULT '{}'`
-- [ ] Var olan `notlar.db` dosyaları: `CREATE TABLE IF NOT EXISTS` eski tabloya sütun eklemez. `PRAGMA table_info(block)` ile bakın, `extra` yoksa `ALTER TABLE block ADD COLUMN ...` çalıştırın
-- [ ] `save_blocks`: `extra` sütununa `block.extra()` yazılır
-- [ ] `load_blocks`: satır `Block.load(type, text, checked, extra)` ile bloğa çevrilir
+- [x] `block` tablosuna sütun: `extra TEXT NOT NULL DEFAULT '{}'`
+- [x] Var olan `notlar.db` dosyaları: `CREATE TABLE IF NOT EXISTS` eski tabloya sütun eklemez. `PRAGMA table_info(block)` ile bakın, `extra` yoksa `ALTER TABLE block ADD COLUMN ...` çalıştırın
+- [x] `save_blocks`: `extra` sütununa `block.extra()` yazılır
+- [x] `load_blocks`: satır `Block.load(type, text, checked, extra)` ile bloğa çevrilir
 
 | Test | Beklenen |
 |---|---|
@@ -71,22 +71,22 @@ Blokların artık girintisi, rengi ve yazı biçimi var. Hepsi tek sütunda duru
 
 İki kısım birleştirilip bağımsız olarak incelendi. "Denendi" yazanlar çalıştırılarak görüldü.
 
-- [ ] **Sayfa okunamazsa başka sayfanın üstüne yazılabilir** (`main_frame.py`, `open_page`). `current_page_id`, `load_blocks` başarılı olmadan değişiyor; okuma hata verirse editörde eski sayfa kalıyor ve ilk tuşta yeni sayfanın üstüne kaydediliyor. Önce okuyun, sonra `current_page_id` değiştirin.
-- [ ] **Aramadan sonra yanlış sayfa siliniyor** (`sidebar.py`, `_on_result_select`). Alfa açıkken Beta'yı arayıp açın, aramayı kapatın: editörde Beta, ağaçta Alfa seçili, "Sil" Alfa'yı siliyor. Sonuç açılırken `select_page(id)` çağırın. Denendi.
-- [ ] **Pano açıkken Ctrl+Z görünmeyen sayfayı değiştiriyor** (`main_frame.py`). Pano açıkken geri al çalışmasın; arama kutusundayken Ctrl+Z arama yazısını geri alsın. Denendi.
-- [ ] **Ad değiştirince ya da sayfa taşıyınca geri alma geçmişi siliniyor**, taşınan sayfa kendiliğinden açılıyor (`sidebar.py`, `refresh`). Açık sayfa değişmediyse yeniden yüklemeyin. Denendi.
-- [ ] **Üst sayfa geri yüklenince daha önce ayrıca silinen alt sayfa da dönüyor** (`store.py`, `restore_page`). Denendi.
-- [ ] `SimpleEditor` ve `try / except ImportError` kalksın: editörde bir hata olursa düz kutu açılır ve bütün biçimler silinerek kaydedilir.
-- [ ] Sayfayı kendi üstüne bırakınca hata penceresi açılıyor; sessizce geçilsin.
+- [x] **Sayfa okunamazsa başka sayfanın üstüne yazılabilir** (`main_frame.py`, `open_page`). `current_page_id`, `load_blocks` başarılı olmadan değişiyor; okuma hata verirse editörde eski sayfa kalıyor ve ilk tuşta yeni sayfanın üstüne kaydediliyor. Önce okuyun, sonra `current_page_id` değiştirin.
+- [x] **Aramadan sonra yanlış sayfa siliniyor** (`sidebar.py`, `_on_result_select`). Alfa açıkken Beta'yı arayıp açın, aramayı kapatın: editörde Beta, ağaçta Alfa seçili, "Sil" Alfa'yı siliyor. Sonuç açılırken `select_page(id)` çağırın. Denendi.
+- [x] **Pano açıkken Ctrl+Z görünmeyen sayfayı değiştiriyor** (`main_frame.py`). Pano açıkken geri al çalışmasın; arama kutusundayken Ctrl+Z arama yazısını geri alsın. Denendi.
+- [x] **Ad değiştirince ya da sayfa taşıyınca geri alma geçmişi siliniyor**, taşınan sayfa kendiliğinden açılıyor (`sidebar.py`, `refresh`). Açık sayfa değişmediyse yeniden yüklemeyin. Denendi.
+- [x] **Üst sayfa geri yüklenince daha önce ayrıca silinen alt sayfa da dönüyor** (`store.py`, `restore_page`). Denendi.
+- [x] `SimpleEditor` ve `try / except ImportError` kalksın: editörde bir hata olursa düz kutu açılır ve bütün biçimler silinerek kaydedilir.
+- [x] Sayfayı kendi üstüne bırakınca hata penceresi açılıyor; sessizce geçilsin.
 
 Her düzeltmenin `core/` tarafında testi olsun.
 
 ## 2. Editörün hazır özelliklerini menüye bağlama
 
-- [ ] **Markdown dışa aktar:** `to_markdown(title, blocks)` metin döndürür; `wx.FileDialog` ile `.md` olarak UTF-8 kaydedin
-- [ ] **Markdown içe aktar:** `from_markdown(text)` blok listesi döndürür; yeni sayfa açıp `save_blocks` ile yazın
+- [x] **Markdown dışa aktar:** `to_markdown(title, blocks)` metin döndürür; `wx.FileDialog` ile `.md` olarak UTF-8 kaydedin
+- [x] **Markdown içe aktar:** `from_markdown(text)` blok listesi döndürür; yeni sayfa açıp `save_blocks` ile yazın
 - [ ] **Koyu tema:** `editor.set_theme(DARK)` ya da `LIGHT` (`ui/theme.py`). Pencerenin geri kalanı da renklerini buradan alır
-- [ ] **Notion görünüşü:** A'nın renkleri gelince kenar çubuğu, arama kutusu, düğmeler ve panoya uygulayın
+- [x] **Notion görünüşü:** A'nın renkleri gelince kenar çubuğu, arama kutusu, düğmeler ve panoya uygulayın
 
 ## 3. Sayfalar için yeni Store fonksiyonları
 
@@ -101,18 +101,18 @@ Sırayla yapın; her biri testiyle birlikte biter. `pages()` aynı dört değeri
 
 Sonra, yeni Store fonksiyonu gerekmeden:
 
-- [ ] Ctrl+K ile hızlı geçiş (`search` sonucundan sayfa açma)
-- [ ] Sayfa adını editörün üstünde tıklayıp değiştirme; yeni sayfa pencere sormadan "Adsız" açılsın
-- [ ] Geri / ileri (Alt+Sol, Alt+Sağ)
+- [x] Ctrl+K ile hızlı geçiş (`search` sonucundan sayfa açma)
+- [x] Sayfa adını editörün üstünde tıklayıp değiştirme; yeni sayfa pencere sormadan "Adsız" açılsın
+- [x] Geri / ileri (Alt+Sol, Alt+Sağ)
 - [ ] Son açılan sayfa ve kapalı dallar hatırlansın; şu an her işlemde bütün ağaç açılıyor
 
 ## 4. Sürüm geçmişini bağlama
 
 1. iş bittikten sonra. Tabloyu `History` kendisi kurar, `Store` değişmez.
 
-- [ ] Açılışta: `self.history = History(self.store.db)`
-- [ ] Sayfa açılınca ve her başarılı kayıttan sonra: `self.history.add(page_id, blocks)`. Son sürüm 10 dakikadan yeniyse kendisi bir şey yapmaz
-- [ ] Sayfa menüsüne "Sürüm geçmişi…":
+- [x] Açılışta: `self.history = History(self.store.db)`
+- [x] Sayfa açılınca ve her başarılı kayıttan sonra: `self.history.add(page_id, blocks)`. Son sürüm 10 dakikadan yeniyse kendisi bir şey yapmaz
+- [x] Sayfa menüsüne "Sürüm geçmişi…":
 
 ```python
 with HistoryDialog(self, self.history, self.current_page_id) as dialog:
@@ -126,12 +126,12 @@ Deneme: bir sayfaya yazın, hepsini silin, eski sürüme dönün, programı kapa
 
 1. iş ve "Düzeltilecek hatalar" bittikten sonra. Tabloları `DatabaseView` kendisi kurar, `Store` değişmez.
 
-- [ ] Editörün yanına, gizli: `self.database_view = DatabaseView(parent, self.store, self.open_page, on_change)`. `on_change` sayfa ağacını yeniler ama açık sayfayı yeniden yüklemez
-- [ ] Sayfa açılınca: `self.database_view.data.load(page_id)` `None` değilse editör yerine `DatabaseView` görünür ve `show(page_id)` çağrılır
-- [ ] Sayfa menüsüne "Veritabanına çevir": `self.database_view.data.save(page_id, Database.new())`, sonra sayfa yeniden açılır
-- [ ] Sayfa menüsüne "Normal sayfaya çevir": **önce onay sorun**, sonra `data.remove(page_id)`. Satırlar sayfa olarak kalır ama Durum, Tarih gibi bütün değerleri silinir
-- [ ] Pencere kapanmadan ve başka sayfaya geçmeden önce `self.database_view.commit()`; yoksa yarım yazılmış hücre kaybolur
-- [ ] Sizin `ui/board.py` panonuz şimdilik kalsın. Bu bağlanınca ikisini karşılaştırıp birini seçeceğiz
+- [x] Editörün yanına, gizli: `self.database_view = DatabaseView(parent, self.store, self.open_page, on_change)`. `on_change` sayfa ağacını yeniler ama açık sayfayı yeniden yüklemez
+- [x] Sayfa açılınca: `self.database_view.data.load(page_id)` `None` değilse editör yerine `DatabaseView` görünür ve `show(page_id)` çağrılır
+- [x] Sayfa menüsüne "Veritabanına çevir": `self.database_view.data.save(page_id, Database.new())`, sonra sayfa yeniden açılır
+- [x] Sayfa menüsüne "Normal sayfaya çevir": **önce onay sorun**, sonra `data.remove(page_id)`. Satırlar sayfa olarak kalır ama Durum, Tarih gibi bütün değerleri silinir
+- [x] Pencere kapanmadan ve başka sayfaya geçmeden önce `self.database_view.commit()`; yoksa yarım yazılmış hücre kaybolur
+- [x] Sizin `ui/board.py` panonuz şimdilik kalsın. Bu bağlanınca ikisini karşılaştırıp birini seçeceğiz
 
 Deneme: sayfayı veritabanına çevirin, iki satır ekleyin, tarih yazın, panoda kart taşıyın, kapatıp açın; hepsi durmalı.
 
@@ -139,12 +139,12 @@ Deneme: sayfayı veritabanına çevirin, iki satır ekleyin, tarih yazın, panod
 
 1. iş bittikten sonra; bağlantının hedefi `extra` sütununda durur.
 
-- [ ] Editörü `Editor(parent, on_change, pages)` ile kurun. `pages` üç fonksiyonu olan bir nesnedir, pencerenin kendisi olabilir:
+- [x] Editörü `Editor(parent, on_change, pages)` ile kurun. `pages` üç fonksiyonu olan bir nesnedir, pencerenin kendisi olabilir:
   - `page_titles()` silinmemiş sayfaları `{id: ad}` olarak verir
   - `open_page(id)` sayfayı açar ve ağaçta seçer
   - `set_title(title)` açık sayfanın adını kaydeder ve ağaçta yeniler. Sayfayı `editor.show(document, title)` ile açın, büyük ad sayfanın içinde görünür
   - `create_page(title)` açık sayfanın altına sayfa ekler, ağacı yeniler, id döndürür. Açık sayfayı yeniden yüklemez
-- [ ] Sayfanın altında "Bu sayfaya bağlantı verenler": `core.links.backlinks(self.store.db, page_id)` → `(id, ad)` listesi
+- [x] Sayfanın altında "Bu sayfaya bağlantı verenler": `core.links.backlinks(self.store.db, page_id)` → `(id, ad)` listesi
 
 ## Sunumda size gelebilecek sorular
 

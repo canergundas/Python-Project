@@ -61,13 +61,20 @@ ui/card_list.py      A    kart çizen liste; veritabanı ve geçmiş kullanır
 ui/widgets.py        A    ortak çizimler ve çerçevesiz düğme
 ui/theme.py          A    açık ve koyu renkler; bütün pencereler buradan alır
 ui/main_frame.py     B    ana pencere, otomatik kayıt
-ui/sidebar.py        B    sayfa ağacı, arama kutusu
-ui/board.py          B    pano (Aşama 4)
+ui/sidebar.py        B    kenar çubuğu ve sayfa işlemleri
+ui/page_list.py      B    sayfa listesi (kendi çizer): iç içe, sürükleme, ad değiştirme
+ui/top_bar.py        B    sayfa yolu, yıldız, "⋯", kayıt hatası
+ui/page_menu.py      B    "⋯" menüsü: geçmiş, veritabanı, Markdown
+ui/result_list.py    B    arama kutulu pencerelerin ortak kabuğu ve listesi
+ui/quick_find.py     B    Ctrl+K penceresi
+ui/trash_dialog.py   B    çöp kutusu
+ui/dialogs.py        B    menü, soru ve hata kutusu
+ui/board.py          B    eski pano; bağlı değil, yerini veritabanı görünümü aldı
 gunluk/                   yapılanların günlük kaydı
 tests/__init__.py         boş dosya, testlerin bulunması için gerekli
 tests/test_document.py  test_styles.py  test_markdown.py  test_editor.py  test_history.py
 tests/test_database.py  test_database_view.py    A
-tests/test_store.py                              B
+tests/test_store.py  test_page_list.py  test_main_frame.py    B
 ```
 
 **Kurallar:** `core/` içinde `import wx` yok, `ui/` içinde SQL yok. Diğerinin dosyasında değişiklik gerekiyorsa sahibinden isteyin.
