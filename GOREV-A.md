@@ -31,6 +31,8 @@
 | Esc, Shift+Aşağı, Ctrl+C, sonra Ctrl+V | Seçili bloklar aynen kopyalanır |
 | Tutamağa (⋮⋮) tıkla | Tür, renk, çoğalt ve sil menüsü açılır |
 | Açılır listeyi okundan kapat | Altındaki bloklar gizlenir |
+| Yazı seçip Ctrl+B, sonra `**kalın**` yaz | İkisi de kalın olur, işaretler silinir |
+| Yazıdaki web adresine tıkla | Tarayıcıda açılır |
 
 ## Sunumda size gelebilecek sorular
 
@@ -39,4 +41,7 @@
 - Geri alma bellekte ne tutuyor, neden kopya alıyorsunuz?
 - Blok mantığı neden arayüzden ayrı?
 - Yukarı ok önceki bloğa ne zaman geçiyor, bunu nasıl anlıyorsunuz?
+- İç içe bloklar neden ağaç değil de girintili düz liste? Bir bloğun alt blokları nasıl bulunuyor?
+- Kalın ve italik bellekte nasıl tutuluyor? Blok ikiye bölününce ne oluyor?
+- Rastgele testler neyi denetliyor, neden elle yazılan testler yetmiyor?
 - Neden hazır büyüyen kutu yerine kendi `TextBox` sınıfınız var?

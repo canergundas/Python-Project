@@ -9,32 +9,34 @@ Kaynak: Notion yardım merkezi, 25 Aralık 2026'da tarayıcıda incelendi (sayfa
 | Notion'daki özellik | Bizde | Durum |
 |---|---|---|
 | Metin, başlık 1-2, madde, numaralı, yapılacak, alıntı, kod | Aynı | ✔ |
-| Başlık 3, ayraç, açılır liste (toggle), bilgi kutusu (callout) | Aynı | ◐ |
-| Tab / Shift+Tab ile iç içe bloklar | Her türde, alt bloklar birlikte hareket eder | ◐ |
-| Satır başı kısayolları: `*` `-` `+` `[]` `1.` `#` `##` `###` `>` `"` `---` | Notion ile aynı anlamda (`>` açılır liste, `"` alıntı) | ◐ |
-| Ctrl+Shift+0…8 ile tür değiştirme | Aynı | ◐ |
-| Ctrl+Enter: kutuyu işaretle, açılır listeyi aç/kapat | Aynı; kod bloğunda bloktan çıkar | ◐ |
+| Başlık 3, ayraç, açılır liste (toggle), bilgi kutusu (callout) | Aynı | ✔ |
+| Tab / Shift+Tab ile iç içe bloklar | Her türde, alt bloklar birlikte hareket eder | ✔ |
+| Satır başı kısayolları: `*` `-` `+` `[]` `1.` `#` `##` `###` `>` `"` `---` | Notion ile aynı anlamda (`>` açılır liste, `"` alıntı) | ✔ |
+| Ctrl+Shift+0…8 ile tür değiştirme | Aynı | ✔ |
+| Ctrl+Enter: kutuyu işaretle, açılır listeyi aç/kapat | Aynı; kod bloğunda bloktan çıkar | ✔ |
 
 ## Bölüm 2: Blok seçme ve düzenleme (A)
 
 | Notion'daki özellik | Bizde | Durum |
 |---|---|---|
-| Esc ile blok seçme, Shift+ok ile genişletme, Shift+tık | Aynı | ◐ |
-| Seçili blokları silme, çoğaltma (Ctrl+D), taşıma, girintileme | Aynı | ◐ |
-| Kopyala / kes / yapıştır | Bloklar Markdown olarak kopyalanır; çok satırlı yapıştırma ayrı bloklara dönüşür | ◐ |
-| ⋮⋮ menüsü: türe çevir, renk, çoğalt, sil | Aynı | ◐ |
-| Blok rengi ve arka planı | Aynı renk adları | ◐ |
-| Seçilen kelime ve karakter sayısı | ⋮⋮ menüsünde | ◐ |
+| Esc ile blok seçme, Shift+ok ile genişletme, Shift+tık | Aynı | ✔ |
+| Seçili blokları silme, çoğaltma (Ctrl+D), taşıma, girintileme | Aynı | ✔ |
+| Kopyala / kes / yapıştır | Bloklar Markdown olarak kopyalanır; çok satırlı yapıştırma ayrı bloklara dönüşür | ✔ |
+| ⋮⋮ menüsü: türe çevir, renk, çoğalt, sil | Aynı | ✔ |
+| Blok rengi ve arka planı | Aynı renk adları | ✔ |
+| Seçilen kelime ve karakter sayısı | ⋮⋮ menüsünde | ✔ |
 | Bloklar arasında kısmi metin seçme | Her blok ayrı metin kutusu olduğu için yok | ✘ |
 
 ## Bölüm 3: Yazı biçimi (A)
 
 | Notion'daki özellik | Bizde | Durum |
 |---|---|---|
-| Kalın, italik, altı çizili, üstü çizili, satır içi kod | Ctrl+B / I / U / Shift+S / E | ◐ |
-| Yazarken `**kalın**`, `*italik*`, `` `kod` ``, `~çizili~` | Aynı | ◐ |
-| Web adresine tıklama | Yazıdaki adres tarayıcıda açılır | ◐ |
+| Kalın, italik, altı çizili, üstü çizili, satır içi kod | Ctrl+B / I / U / Shift+S / E | ✔ |
+| Yazarken `**kalın**`, `*italik*`, `` `kod` ``, `~çizili~` | Aynı | ✔ |
+| Web adresine tıklama | Yazıdaki adres tarayıcıda açılır | ✔ |
 | Satır içi denklem, kişi ve tarih anma | | ✘ |
+
+Markdown'da karşılığı olmayanlar dışa aktarınca kaybolur: altı çizili, renk ve liste dışındaki girinti. Program içi kopyalamada hepsi korunur.
 
 ## Bölüm 4: Sayfalar (B, birleştirmeden sonra birlikte)
 
