@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from datetime import datetime
 
@@ -173,14 +174,16 @@ class Store:
         """Kopyadaki bağlantılar, hedefi de kopyalandıysa asıl sayfaya değil kopyasına gitsin."""
         for new_id in copies.values():
             links = self.db.execute(
-                "SELECT id, json_extract(extra, '$.page') FROM block WHERE page_id = ? AND type = 'page'",
+                "SELECT id, extra FROM block WHERE page_id = ? AND type = 'page'",
                 (new_id,),
             ).fetchall()
-            for block_id, target in links:
-                if target in copies:
+            for block_id, text in links:
+                extra = json.loads(text)
+                if extra["page"] in copies:
+                    extra["page"] = copies[extra["page"]]
                     self.db.execute(
-                        "UPDATE block SET extra = json_set(extra, '$.page', ?) WHERE id = ?",
-                        (copies[target], block_id),
+                        "UPDATE block SET extra = ? WHERE id = ?",
+                        (json.dumps(extra), block_id),
                     )
 
     def _copy_subtree(self, source_id, target_parent_id, title, status, pos, copies):

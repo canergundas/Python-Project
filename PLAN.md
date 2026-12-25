@@ -80,7 +80,7 @@ tests/test_database.py  test_database_view.py    A
 tests/test_store.py  test_page_list.py  test_main_frame.py    B
 ```
 
-**Kurallar:** `core/` içinde `import wx` yok, `ui/` içinde SQL yok. Diğerinin dosyasında değişiklik gerekiyorsa sahibinden isteyin.
+**Kurallar:** Tam liste `kurallar/KURALLAR.md`. `core/` içinde `import wx` yok, `ui/` içinde SQL yok. Diğerinin dosyasında değişiklik gerekiyorsa sahibinden isteyin.
 
 ### Görünüş: Notion'un koyu teması
 
