@@ -70,15 +70,16 @@ def from_markdown(text):
     parents = []         # iç içe olduğumuz listelerin satır başı boşlukları
     fence = None         # açık kod bloğunun çiti
     after_blank = True
-    for line in text.replace("\r\n", "\n").expandtabs(4).split("\n"):
-        space = len(line) - len(line.lstrip())
+    for line in text.replace("\r\n", "\n").split("\n"):
+        margin = line[:len(line) - len(line.lstrip())]
+        space = len(margin.expandtabs(4))
         content = line.strip()
         if fence:
             if content == fence:
                 fence = None
             else:
                 code = blocks[-1]
-                line = line[min(space, code_space):]
+                line = line.removeprefix(code_margin)
                 code.text = line if code.text is None else code.text + "\n" + line
             continue
         if not content:
@@ -89,7 +90,7 @@ def from_markdown(text):
         block = read_line(line.lstrip())
         if block.type == "code":
             fence = re.match("`+", content).group()
-            code_space = space
+            code_margin = margin
             block.text = None    # henüz satır eklenmedi
         block.indent = len(parents)
         if block.type == "quote" and not after_blank and blocks and blocks[-1].type in ("quote", "callout"):

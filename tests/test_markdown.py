@@ -68,6 +68,8 @@ class FromMarkdownTest(unittest.TestCase):
     def test_code(self):
         self.assertEqual(from_markdown("```python\ndef f():\n    # yorum\n\n    return 1\n```\nson"),
                          [Block("code", "def f():\n    # yorum\n\n    return 1"), Block(text="son")])
+        self.assertEqual(from_markdown("- a\n\t```\n\tif x:\n\t\treturn\n\t```"),
+                         [Block("bullet", "a"), Block("code", "if x:\n\treturn", indent=1)])
         self.assertEqual(from_markdown("```\nyarım"), [Block("code", "yarım")])
 
     def test_round_trip(self):

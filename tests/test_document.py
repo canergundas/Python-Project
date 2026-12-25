@@ -75,10 +75,37 @@ class WritingTest(unittest.TestCase):
         self.assertEqual(shape(d), "a|  b||c")
         self.assertEqual(d.blocks[2].type, "toggle")
 
+    def test_children_stay_with_their_parent(self):
+        d = Document([Block("bullet", "ab"), Block("text", "c", indent=1)])
+        self.assertEqual(d.split(0, 1), (1, 0))
+        self.assertEqual(shape(d), "a|  b|  c")
+        self.assertEqual(d.blocks[1].type, "bullet")
+        d = tree("a|  p|q|  r|    s")
+        d.merge_up(2)
+        self.assertEqual(shape(d), "a|  pq|    r|      s")
+        d = tree("a|  b|    c|d")
+        d.merge_down(0)
+        self.assertEqual(shape(d), "ab|  c|d")
+
     def test_insert_after(self):
         d = doc(("code", "a"), ("text", "b"))
         self.assertEqual(d.insert_after(0), (1, 0))
         self.assertEqual(content(d), [("code", "a"), ("text", ""), ("text", "b")])
+
+    def test_insert_divider(self):
+        d = doc(("text", "önemli"), ("text", ""))
+        self.assertEqual(d.insert_divider(0), (2, 0))
+        self.assertEqual(content(d), [("text", "önemli"), ("divider", ""), ("text", ""), ("text", "")])
+        d.undo()
+        self.assertEqual(d.insert_divider(1), (2, 0))
+        self.assertEqual(content(d), [("text", "önemli"), ("divider", ""), ("text", "")])
+
+    def test_paste_keeps_children(self):
+        new = [Block(text="x"), Block(text="y")]
+        for start, expected in (("+a|  b", "a|  b|x|y"), ("-a|  b", "a|  x|  y|  b"), ("a|  b", "a|  x|  y|  b")):
+            d = tree(start)
+            d.insert_blocks(0, 1, new)
+            self.assertEqual(shape(d), expected)
 
     def test_merge_up(self):
         d = doc(("text", "ab"), ("text", "cd"))
@@ -204,6 +231,12 @@ class SelectionTest(unittest.TestCase):
         self.assertEqual(d.move_step(2, 2, 1), 3)
         self.assertEqual(shape(d), "a|b|d|c|  x")
 
+    def test_move_below_closed_toggle(self):
+        for move in (lambda d: d.move_to(0, 0, 3), lambda d: d.move_step(0, 0, 1)):
+            d = tree("a|+b|  c")
+            self.assertEqual(move(d), 2)
+            self.assertEqual(shape(d), "b|  c|a")
+
     def test_delete(self):
         d = tree("a|b|  c|d")
         self.assertEqual(d.delete(1, 1), (0, 1))
@@ -224,8 +257,6 @@ class SelectionTest(unittest.TestCase):
         self.assertEqual(d.blocks, [Block("h1", "a"), Block("h1", "b"), Block("text", "c")])
         d.set_color(1, 2, "red")
         self.assertEqual([block.color for block in d.blocks], ["", "red", "red"])
-        d.set_type(0, "divider")
-        self.assertEqual(d.blocks[0].text, "")
 
     def test_number(self):
         d = Document([Block("number", indent=n) for n in (0, 1, 1, 0)] + [Block(), Block("number")])
@@ -268,6 +299,16 @@ class UndoTest(unittest.TestCase):
         self.assertEqual(content(d), [("text", "a")])
 
 
+    def test_steps_without_change_are_skipped(self):
+        d = doc(("text", "a"))
+        d.set_text(0, "ab")
+        d.set_type(0, "text")
+        d.set_color(0, 0, "")
+        self.assertTrue(d.undo())
+        self.assertEqual(content(d), [("text", "a")])
+        self.assertFalse(d.undo())
+
+
 class RandomTest(unittest.TestCase):
     """Rastgele işlemler yapar; her adımda belgenin tutarlı kaldığını denetler."""
 
@@ -286,7 +327,8 @@ class RandomTest(unittest.TestCase):
             lambda: d.insert_blocks(i, cursor, [Block(r.choice(TYPES[:-1]), "y", indent=n % 2) for n in range(r.randint(1, 3))]),
             lambda: d.delete(i, last) if r.random() < 0.3 else None,
             lambda: d.set_text(i, d.blocks[i].text + r.choice(("a", "# ", "\n"))) if d.blocks[i].type != "divider" else None,
-            lambda: d.set_type(i, r.choice(TYPES), last),
+            lambda: d.set_type(i, r.choice(TYPES[:-1]), last),
+            lambda: d.insert_divider(i),
             lambda: d.toggle(i),
         ))()
         if place is None:

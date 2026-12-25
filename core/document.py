@@ -131,20 +131,37 @@ class Document:
         new = Block(new_type, block.text[cursor:], indent=block.indent)
         block.text = block.text[:cursor]
         place = i + 1
-        if block.type == "toggle" and block.open:    # açık listede Enter içine yazar
-            new.type = "text"
+        end = self.children_end(i)
+        if block.type == "toggle" and not block.open:
+            place = end
+        elif block.type == "toggle" or end > i + 1:    # alt bloklar yerinde kalsın diye onların başına girer
             new.indent = min(block.indent + 1, MAX_INDENT)
-        elif block.type == "toggle":
-            place = self.children_end(i)
+            if block.type == "toggle":
+                new.type = "text"
         self.blocks.insert(place, new)
         return place, 0
 
-    def insert_after(self, i):
-        """Altına boş metin bloğu ekler (kod bloğundan çıkmak için)."""
+    def insert_after(self, i, new=None):
+        """Bloğun ve alt bloklarının altına new bloklarını, verilmezse boş metin bloğu ekler."""
         self.remember()
         place = self.children_end(i)
-        self.blocks.insert(place, Block(indent=self.blocks[i].indent))
-        return place, 0
+        new = [replace(b, indent=b.indent + self.blocks[i].indent) for b in new or [Block()]]
+        self.blocks[place:place] = new
+        self.fix_indents()
+        last = place + len(new) - 1
+        self.reveal(last)
+        return last, len(new[-1].text)
+
+    def insert_divider(self, i):
+        """Ayraç ekler: boş bloğun yerine, yazı varsa altına. Yazmaya devam için altında boş blok açılır."""
+        if self.blocks[i].text:
+            i = self.insert_after(i)[0]
+        else:
+            self.remember()
+        self.blocks[i].type = "divider"
+        self.blocks[i].checked = False
+        self.blocks.insert(i + 1, Block(indent=self.blocks[i].indent))
+        return i + 1, 0
 
     def merge_up(self, i):
         """Blok başında Backspace: önce tür, sonra girinti kalkar, sonra üsttekiyle birleşir."""
@@ -176,8 +193,9 @@ class Document:
             return (above, len(first.text)) if gone == i else (i - 1, 0)
         cursor = len(first.text)
         first.text += second.text
+        end = self.children_end(i)
         del self.blocks[i]
-        self.fix_indents()
+        self.shift_range(i, end - 1, first.indent - second.indent)    # alt bloklar birleşen bloğun altında kalır
         return above, cursor
 
     def shortcut(self, i, cursor):
@@ -203,14 +221,22 @@ class Document:
         if len(new) == 1 and new[0].type == "text" and block.type != "divider":
             block.text = block.text[:cursor] + new[0].text + block.text[cursor:]
             return i, cursor + len(new[0].text)
-        new = [replace(b, indent=b.indent + block.indent) for b in new]
         rest = block.text[cursor:]
         cursor_end = len(new[-1].text)
-        if rest:
-            new.append(Block(text=rest, indent=block.indent))
         block.text = block.text[:cursor]
-        start = i if block.type == "text" and not block.text else i + 1
-        self.blocks[start:i + 1] = new
+        end = self.children_end(i)
+        indent = block.indent
+        start = i + 1
+        if block.type == "text" and not block.text:
+            start = i                      # boş bloğun yerine
+        elif block.type == "toggle" and not block.open:
+            start = end                    # kapalı listenin altına
+        elif end > i + 1:
+            indent += 1                    # alt blokları varsa onların başına
+        new = [replace(b, indent=b.indent + indent) for b in new]
+        if rest:
+            new.append(Block(text=rest, indent=indent))
+        self.blocks[start:max(start, i + 1)] = new
         self.fix_indents()
         last = start + len(new) - 1 - bool(rest)
         self.reveal(last)
@@ -223,8 +249,6 @@ class Document:
         for block in self.blocks[first:(first if last is None else last) + 1]:
             block.type = type
             block.checked = False
-            if type == "divider":
-                block.text = ""
 
     def set_color(self, first, last, color):
         self.remember()
@@ -264,7 +288,7 @@ class Document:
             return first
         self.remember()
         moved = self.blocks[first:end]
-        next_to = self.blocks[gap] if gap < len(self.blocks) else self.blocks[-1]
+        next_to = self.blocks[gap if gap < len(self.blocks) else self.neighbor(gap, -1)]
         change = next_to.indent - moved[0].indent    # yeni komşusuyla aynı hizaya gelir
         for block in moved:
             block.indent = max(0, block.indent + change)
@@ -336,6 +360,8 @@ class Document:
         return self.go_back(self.redo_steps, self.undo_steps)
 
     def go_back(self, source, target):
+        while source and source[-1] == self.blocks:    # hiçbir şey değiştirmemiş işlemler atlanır
+            source.pop()
         if not source:
             return False
         target.append(self.blocks)

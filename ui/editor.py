@@ -28,13 +28,15 @@ class Editor(ScrolledPanel):
         self.anchor = 0            # seçimin başladığı blok
         self.copied = ("", [])     # panoya son koyduğumuz yazı ve asıl blokları
         self.menu = SlashMenu(self, self.pick_from_menu)
-        self.menu_place = None     # "/" işaretinin (blok, imleç) yeri
+        self.menu_place = None     # "/baş" yazısının (blok, başlangıç, bitiş) yeri
         self.dragged = None        # sürüklenen (ilk, son) sıra
         self.drag_y = 0
         self.drop_line = wx.Panel(self, size=(-1, 3))
         self.drop_line.Hide()
         self.SetSizer(wx.BoxSizer(wx.VERTICAL))
         self.SetupScrolling(scroll_x=False)
+        # Kaydırma çubuğu hep durur: sonradan belirse genişlik değişir, bütün satırları yeniden ölçmek gerekirdi.
+        self.ShowScrollbars(wx.SHOW_SB_NEVER, wx.SHOW_SB_ALWAYS)
         self.Bind(wx.EVT_SIZE, self.on_size)
         self.Bind(wx.EVT_KEY_DOWN, self.on_select_key)
         self.Bind(wx.EVT_LEFT_DOWN, self.on_empty_click)
@@ -47,6 +49,7 @@ class Editor(ScrolledPanel):
 
     def show(self, document):
         self.menu.Hide()
+        self.end_drag()
         self.selected = None
         self.document = document
         self.sync()
@@ -116,6 +119,7 @@ class Editor(ScrolledPanel):
         row.box.Bind(wx.EVT_LEFT_DOWN, self.on_box_click)
         row.box.Bind(wx.EVT_SET_FOCUS, self.on_focus)
         row.box.Bind(wx.EVT_KILL_FOCUS, self.on_focus_lost)
+        row.line.Bind(wx.EVT_LEFT_DOWN, self.on_box_click)
         row.handle.Bind(wx.EVT_LEFT_DOWN, self.on_drag_start)
         row.marker.Bind(wx.EVT_LEFT_DOWN, self.on_marker_click)
         self.rows.insert(i, row)
@@ -156,6 +160,17 @@ class Editor(ScrolledPanel):
             box = self.rows[i].box
             box.SetFocus()
             box.set_cursor(cursor)
+            self.scroll_to_cursor(box)
+
+    def scroll_to_cursor(self, box):
+        """İmleç görünen alanın dışındaysa sayfayı kaydırır."""
+        y = self.ScreenToClient(box.ClientToScreen(box.PositionToCoords(box.GetInsertionPoint()))).y
+        below = y + box.GetCharHeight() + 12 - self.GetClientSize().height
+        unit = self.GetScrollPixelsPerUnit()[1]
+        if y < 0:
+            self.Scroll(-1, self.GetViewStart()[1] + y // unit)
+        elif below > 0:
+            self.Scroll(-1, self.GetViewStart()[1] + below // unit + 1)
 
     def select(self, anchor, head):
         """anchor ile head arasındaki blokları seçer; tuşlar artık editöre gelir."""
@@ -185,15 +200,23 @@ class Editor(ScrolledPanel):
         self.menu.Hide()
 
     def on_box_click(self, event):
-        """Shift+tık: imlecin olduğu bloktan tıklanana kadar seçer."""
         i = self.rows.index(event.GetEventObject().GetParent())
-        focused = [n for n, row in enumerate(self.rows) if row.box.HasFocus()]
-        start = self.anchor if self.selected else focused[0] if focused else i
-        if event.ShiftDown() and start != i:
-            self.select(start, i)
+        if event.ShiftDown() and self.extend_selection(i):
+            return
+        if self.document.blocks[i].type == "divider":
+            self.select(i, i)
         else:
             self.clear_selection()
             event.Skip()
+
+    def extend_selection(self, i):
+        """Shift+tık: imlecin olduğu bloktan tıklanana kadar seçer. Aynı bloktaysa False."""
+        focused = [n for n, row in enumerate(self.rows) if row.box.HasFocus()]
+        start = self.anchor if self.selected else focused[0] if focused else i
+        if start == i:
+            return False
+        self.select(start, i)
+        return True
 
     # --- Değişiklikten sonra ---
 
@@ -216,6 +239,7 @@ class Editor(ScrolledPanel):
 
     def go_back(self, action):
         self.menu.Hide()
+        self.end_drag()
         if action():
             self.selected = None
             i = self.sync()
@@ -236,6 +260,7 @@ class Editor(ScrolledPanel):
         row.shown = replace(block)
         if row.box.fit_height():
             self.place_rows()
+            self.scroll_to_cursor(row.box)
 
         cursor = row.box.get_selected_range()[0]
         place = self.document.shortcut(i, cursor) if typed else None
@@ -243,11 +268,12 @@ class Editor(ScrolledPanel):
             self.sync()
             self.focus(*place)
         elif typed and text[cursor - 1:cursor] == "/" and text[:cursor - 1][-1:] in ("", " ") and block.type != "code":
-            self.menu_place = (i, cursor - 1)
+            self.menu_place = (i, cursor - 1, cursor)
             self.menu.open_below(row.box)
         elif self.menu.IsShown():
             slash = self.menu_place[1]
             if text[slash:slash + 1] == "/" and cursor > slash and text[slash + 1:slash + 2] != " ":
+                self.menu_place = (i, slash, cursor)
                 self.menu.filter(text[slash + 1:cursor])
             else:
                 self.menu.Hide()
@@ -263,11 +289,13 @@ class Editor(ScrolledPanel):
         start, end = box.get_selected_range()
         block = self.document.blocks[i]
         length = len(block.text)
-        if key == wx.WXK_TAB and block.type == "code":
+        if key == wx.WXK_TAB and block.type == "code" and not event.HasAnyModifiers():
             box.WriteText("    ")
         elif self.block_key(event, i, i, start):
             pass
-        elif key in ENTER and not event.ShiftDown():
+        elif key in ENTER and event.ShiftDown():
+            box.WriteText("\n")    # Windows'un kendisi \n yerine \v koyar
+        elif key in ENTER:
             self.document.end_typing()    # seçili yazının silinmesi ayrı bir geri alma adımı olsun
             self.remove_selected_text(i, start, end)
             self.apply(self.document.split(i, start))
@@ -290,6 +318,10 @@ class Editor(ScrolledPanel):
         """Bloklar seçiliyken basılan tuşlar."""
         if not self.selected:
             event.Skip()
+            return
+        if self.dragged:    # sürüklerken bloklar değişirse taşınacak sıra yanlış olur
+            if event.GetKeyCode() == wx.WXK_ESCAPE:
+                self.end_drag()
             return
         first, last = self.selected
         key = event.GetKeyCode()
@@ -314,8 +346,7 @@ class Editor(ScrolledPanel):
         elif control and key == ord("V"):
             text = read_clipboard()
             if text:
-                i, cursor = self.document.insert_after(last)
-                self.apply(self.document.insert_blocks(i, cursor, self.to_blocks(text)))
+                self.apply(self.document.insert_after(last, self.to_blocks(text)))
         else:
             event.Skip()
 
@@ -423,14 +454,16 @@ class Editor(ScrolledPanel):
         return True
 
     def pick_from_menu(self, kind, value):
-        i, slash = self.menu_place
-        cursor = self.rows[i].box.get_selected_range()[0]
-        self.remove_selected_text(i, slash, cursor)    # "/başlık" yazısı silinir
+        i, slash, end = self.menu_place
+        self.remove_selected_text(i, slash, end)    # "/başlık" yazısı silinir
+        if value == "divider":
+            self.apply(self.document.insert_divider(i))
+            return
         if kind == "color":
             self.document.set_color(i, i, value)
         else:
             self.document.set_type(i, value)
-        self.apply(self.document.insert_after(i) if value == "divider" else (i, slash))
+        self.apply((i, slash))
 
     # --- Fare ---
 
@@ -448,6 +481,8 @@ class Editor(ScrolledPanel):
 
     def on_drag_start(self, event):
         i = self.rows.index(event.GetEventObject().GetParent())
+        if event.ShiftDown() and self.extend_selection(i):
+            return
         if not self.selected or not self.selected[0] <= i <= self.selected[1]:
             self.select(i, i)
         self.dragged = self.selected

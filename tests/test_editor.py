@@ -167,8 +167,15 @@ class WritingTest(EditorCase):
         self.assertEqual(self.editor.rows[0].box.get_selected_range(), (2, 2))
         self.press(TAB, 0)
         self.check(("code", "a\n    b"))
+        self.press(TAB, 0, shift=True)
+        self.check(("code", "a\n    b"))
         self.press(ENTER, 0, ctrl=True)
         self.check(("code", "a\n    b"), ("text", ""))
+
+    def test_shift_enter(self):
+        self.open(("text", "ab"))
+        self.press(ENTER, 0, cursor=1, shift=True)
+        self.check(("text", "a\nb"))
 
     def test_type_keys(self):
         self.open(("text", "yazı"))
@@ -314,6 +321,18 @@ class SelectionTest(EditorCase):
         self.assertIsNone(self.editor.selected)
         self.check_screen()
 
+    def test_click_on_divider_and_handles(self):
+        self.open(("text", "a"), ("divider", ""), ("text", "b"))
+        self.mouse(wx.wxEVT_LEFT_DOWN, self.editor.rows[1].line)
+        self.assertEqual(self.editor.selected, (1, 1))
+        self.editor.focus(0, 0)
+        self.mouse(wx.wxEVT_LEFT_DOWN, self.editor.rows[1].handle, shift=True)
+        self.assertEqual(self.editor.selected, (0, 1))
+        self.mouse(wx.wxEVT_LEFT_DOWN, self.editor.rows[2].handle, shift=True)
+        self.assertEqual(self.editor.selected, (0, 2))
+        self.assertFalse(self.editor.HasCapture())
+        self.check_screen()
+
     def test_divider_is_selected_not_focused(self):
         self.open(("text", "a"), ("divider", ""))
         self.editor.focus(1, 0)
@@ -328,6 +347,7 @@ class SelectionTest(EditorCase):
         labels = [item.GetItemLabelText() for item in menu.GetMenuItems()]
         self.assertEqual(labels[:4], ["Türe çevir", "Renk", "Çoğalt", "Sil"])
         self.assertEqual(labels[-1], "2 kelime, 10 karakter")
+        self.assertNotIn("Ayraç", [item.GetItemLabelText() for item in menu.GetMenuItems()[0].GetSubMenu().GetMenuItems()])
         for name, type in TYPES[:-1]:
             self.choose(self.editor.block_menu(0, 0), "Türe çevir", name)
             self.assertEqual(self.editor.document.blocks[0].type, type)
@@ -393,6 +413,21 @@ class MoveTest(EditorCase):
         self.assertEqual(self.editor.selected, (1, 2))
 
 
+    def test_keys_while_dragging(self):
+        self.open(("text", "a"), ("text", "b"))
+        self.mouse(wx.wxEVT_LEFT_DOWN, self.editor.rows[1].handle)
+        self.mouse(wx.wxEVT_MOTION, self.editor, y=-50)
+        self.press(DELETE)
+        self.check(("text", "a"), ("text", "b"))
+        self.press(ESC)
+        self.mouse(wx.wxEVT_LEFT_UP, self.editor, y=-50)
+        self.check(("text", "a"), ("text", "b"))
+        self.assertFalse(self.editor.HasCapture())
+        self.mouse(wx.wxEVT_LEFT_DOWN, self.editor.rows[1].handle)
+        self.editor.show(Document())
+        self.assertFalse(self.editor.HasCapture())
+
+
 class SlashMenuTest(EditorCase):
     def names(self):
         return [item[0] for item in self.editor.menu.found]
@@ -428,6 +463,22 @@ class SlashMenuTest(EditorCase):
         self.press(ENTER, 0)
         self.check(("code", "önce sonra"))
         self.assertEqual(self.editor.rows[0].box.get_selected_range(), (5, 5))
+
+    def test_cursor_moved_while_open(self):
+        for cursor in (0, 1, 9):
+            self.open(("text", "ab cd"))
+            self.editor.rows[0].box.set_cursor(3)
+            self.type(0, "/baş")
+            self.editor.rows[0].box.set_cursor(cursor)
+            self.press(ENTER, 0)
+            self.check(("h1", "ab cd"))
+
+    def test_divider_keeps_text(self):
+        self.open(("text", "önemli "))
+        self.editor.rows[0].box.set_cursor(7)
+        self.type(0, "/ayraç")
+        self.press(ENTER, 0)
+        self.check(("text", "önemli "), ("divider", ""), ("text", ""))
 
     def test_close(self):
         self.open(("text", ""))
@@ -475,6 +526,8 @@ class ClipboardTest(EditorCase):
         self.editor.select(0, 0)
         self.press("V", ctrl=True)
         self.check(("text", "b"), ("text", "a"), ("text", "c"))
+        self.editor.undo()
+        self.check(("text", "b"), ("text", "c"))
 
     def test_paste_other_text(self):
         self.open(("text", "ab"))
@@ -528,6 +581,25 @@ class ScreenTest(EditorCase):
         self.assertGreater(rows[0].GetSize().height, wide)
         self.check_screen()
 
+    def test_scrolls_to_cursor(self):
+        self.open(("code", "x"))
+        box = self.editor.rows[0].box
+        box.set_cursor(1)
+        for _ in range(60):
+            self.press(ENTER, 0)
+        self.check_cursor_visible(box)
+        self.editor.focus(0, 0)
+        self.check_cursor_visible(box)
+        self.open(("text", ""))
+        box = self.editor.rows[0].box
+        box.WriteText("uzun yazı " * 700)
+        self.check_cursor_visible(box)
+
+    def check_cursor_visible(self, box):
+        y = self.editor.ScreenToClient(box.ClientToScreen(box.PositionToCoords(box.GetInsertionPoint()))).y
+        self.assertGreaterEqual(y, 0)
+        self.assertLess(y + 10, self.editor.GetClientSize().height)
+
     def test_page_and_theme_change(self):
         self.open(("text", "a"), ("todo", "b", True), ("code", "c"), ("divider", ""))
         self.editor.select(0, 1)
@@ -546,6 +618,8 @@ class ScreenTest(EditorCase):
             self.assertIn(color, LIGHT)
             self.assertIn(color + "_back", LIGHT)
 
+
+class RandomTest(EditorCase):
     def test_random_use(self):
         """Rastgele tuş, yazı ve fare; her adımda ekran belgeyle aynı kalmalı."""
         for seed in range(12):
