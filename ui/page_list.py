@@ -41,7 +41,7 @@ class PageList(wx.VListBox):
         self.dragging = False
         self.drop = None           # bırakılacak yer: (sıra, önüne mi)
         self.title_box = None      # adı değiştirilen satırın yazı kutusu
-        self.show_pages([], [], set())
+        self.show_pages([], [], set(), {})
         self.SetBackgroundColour(theme["side"])
         color_scrollbar(self, theme)
         self.Bind(wx.EVT_LEFT_DOWN, self.on_press)
@@ -57,15 +57,16 @@ class PageList(wx.VListBox):
 
     # --- Satırlar ---
 
-    def show_pages(self, pages, favorites, databases):
-        """pages: Store.pages(); favorites: Store.favorites(); databases: veritabanı olan sayfaların id'leri."""
+    def show_pages(self, pages, favorites, databases, icons):
+        """pages: Store.pages(); favorites: Store.favorites(); databases: veritabanı olan sayfaların id'leri;
+        icons: {id: emoji}, simgesi olan sayfalar."""
         self.titles = {id: title for id, _, title, _ in pages}
         self.parents = {id: parent for id, parent, _, _ in pages}
         self.children = {}
         for id, parent, _, _ in pages:
             self.children.setdefault(parent, []).append(id)
         self.favorites = [id for id, _ in favorites]
-        self.databases = databases
+        self.databases, self.icons = databases, icons
         self.build()
 
     def build(self):
@@ -84,8 +85,7 @@ class PageList(wx.VListBox):
 
     def add_rows(self, section, ids, depth):
         for id in ids:
-            icon = "database" if id in self.databases else "page"
-            self.rows.append(Row("page", section, id, self.titles[id], depth, icon))
+            self.rows.append(Row("page", section, id, self.titles[id], depth, self.icon(id)))
             if (section, id) in self.open and id not in self.databases:    # veritabanının satırları listede durmaz
                 if id in self.children:
                     self.add_rows(section, self.children[id], depth + 1)
@@ -94,6 +94,9 @@ class PageList(wx.VListBox):
 
     def find(self, key):
         return next((n for n, row in enumerate(self.rows) if row.key == key), wx.NOT_FOUND)
+
+    def icon(self, id):
+        return self.icons.get(id) or ("database" if id in self.databases else "page")
 
     def path(self, id):
         """En üstten bu sayfaya kadar sayfaların id'leri."""

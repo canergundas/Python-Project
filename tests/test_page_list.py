@@ -29,7 +29,7 @@ class PageListTest(unittest.TestCase):
         self.frame = wx.Frame(None, size=(260, 500), pos=(-3000, 0))
         self.addCleanup(self.frame.Destroy)
         self.list = PageList(self.frame, self.actions)
-        self.list.show_pages(PAGES, [], {4})
+        self.list.show_pages(PAGES, [], {4}, {})
         self.frame.ShowWithoutActivating()
         wx.Yield()
 
@@ -68,13 +68,13 @@ class PageListTest(unittest.TestCase):
         self.assertEqual([row.icon for row in self.list.rows if row.id in (1, 4)], ["page", "database"])
 
     def test_favorites(self):
-        self.list.show_pages(PAGES, [(3, "Gama")], set())
+        self.list.show_pages(PAGES, [(3, "Gama")], set(), {})
         self.assertEqual(self.titles(), [FAVORITES, "Gama", PRIVATE, "Alfa", "Delta", "Epsilon"])
 
     def test_refresh_keeps_open_branches_and_selection(self):
         self.open(1)
         self.list.SetSelection(2)
-        self.list.show_pages([(6, None, "Yeni", None)] + PAGES, [], set())
+        self.list.show_pages([(6, None, "Yeni", None)] + PAGES, [], set(), {})
         self.assertEqual(self.titles(), [PRIVATE, "Yeni", "Alfa", "Beta", "Delta", "Epsilon"])
         self.assertEqual(self.list.rows[self.list.GetSelection()].title, "Beta")
 
@@ -102,7 +102,7 @@ class PageListTest(unittest.TestCase):
         self.assertEqual(self.titles(), [PRIVATE])
 
     def test_database_rows_are_hidden(self):
-        self.list.show_pages(PAGES + [(6, 4, "Satır", None), (7, 6, "Satırın içi", None)], [], {4})
+        self.list.show_pages(PAGES + [(6, 4, "Satır", None), (7, 6, "Satırın içi", None)], [], {4}, {})
         self.open(4)
         self.assertNotIn("Satır", self.titles())
         self.assertEqual(self.list.part_at(2, self.list.arrow_x(self.list.rows[2])), "")    # açma oku yok

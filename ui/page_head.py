@@ -1,0 +1,155 @@
+"""Sayfa adının üstü: kapak, büyük simge ve fare gelince çıkan "Simge ekle", "Kapak ekle" düğmeleri."""
+import random
+from dataclasses import replace
+
+import wx
+
+from core.emojis import find_emojis
+from core.page_look import Look
+from ui.emoji_picker import pick_emoji
+from ui.menu import show_menu
+from ui.pictures import fill_area, pick_image, read_image
+from ui.theme import COLOR_NAMES, PAGE_TOP, THEME
+from ui.widgets import FlatButton, draw_icon
+
+COVER = 200          # kapağın boyu
+ICON = 78            # büyük simgenin kutusu
+BUTTONS = 32         # düğmelerin satırı
+MIXES = [("Gün batımı", "orange-pink"), ("Gece", "blue-purple"), ("Orman", "green-blue"), ("Şafak", "yellow-red")]
+
+
+class PageHead(wx.Panel):
+    def __init__(self, parent, frame, title, left=0, top=PAGE_TOP):
+        """frame: look, set_look(look) ve images'i olan ana pencere. title: altındaki ad kutusu; fare onun
+        üstündeyken de düğmeler görünür. left: yazının başladığı yer. top: kapak ve simge yokken üstteki boşluk."""
+        super().__init__(parent)
+        self.frame, self.title, self.left, self.top = frame, title, left, top
+        self.theme = THEME
+        self.look = Look()
+        self.image = self.bitmap = None    # kapak görselinin aslı ve ekrana göre kesilmişi
+        self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
+        self.add_icon = self.button("Simge ekle", "smile", self.random_icon)
+        self.add_cover = self.button("Kapak ekle", "picture", lambda: self.change(cover=random.choice(MIXES)[1]))
+        self.change_cover = self.button("Kapağı değiştir", "", self.cover_menu)
+        self.Bind(wx.EVT_PAINT, self.on_paint)
+        self.Bind(wx.EVT_SIZE, self.on_size)
+        self.Bind(wx.EVT_LEFT_DOWN, self.on_click)
+        self.Bind(wx.EVT_MOTION, self.on_motion)
+        for window in (self, title, self.add_icon, self.add_cover, self.change_cover):
+            window.Bind(wx.EVT_ENTER_WINDOW, self.on_hover)
+            window.Bind(wx.EVT_LEAVE_WINDOW, self.on_hover)
+        self.show(self.look)
+
+    def button(self, label, icon, action):
+        button = FlatButton(self, label, icon)
+        button.Bind(wx.EVT_BUTTON, lambda event: action())
+        button.Hide()    # yalnızca fare buradayken görünür
+        return button
+
+    def set_theme(self, theme):
+        self.theme = theme
+        self.add_icon.set_theme(theme)
+        self.add_cover.set_theme(theme)
+        self.change_cover.set_theme(theme, "popup")
+        self.Refresh()
+
+    # --- Yerleşim ---
+
+    def icon_box(self):
+        return wx.Rect(self.left - 4, COVER - ICON // 2 if self.look.cover else self.top - 20, ICON, ICON)
+
+    def show(self, look):
+        if look.cover != self.look.cover or not look.cover:
+            self.bitmap = None
+            kind, _, id = look.cover.partition(":")
+            self.image = read_image(self.frame.images.load(int(id))) if kind == "image" else None
+        self.look = look
+        height = self.icon_box().GetBottom() if look.icon else COVER if look.cover else self.top - BUTTONS
+        self.SetMinSize((-1, height + BUTTONS))
+        self.set_left(self.left)
+        self.on_hover()
+
+    def set_left(self, left):
+        """Sayfa ortalandığı için yazının başladığı yer pencere genişliğiyle değişir."""
+        self.left = left
+        y = self.GetMinSize().height - BUTTONS + 2
+        x = left - 6
+        if not self.look.icon:
+            self.add_icon.SetPosition((x, y))
+            x += self.add_icon.GetSize().width
+        self.add_cover.SetPosition((x, y))
+        self.change_cover.SetPosition((self.GetClientSize().width - self.change_cover.GetSize().width - 24, COVER - 40))
+        self.Refresh()
+
+    def on_size(self, event):
+        event.Skip()
+        self.bitmap = None
+        self.set_left(self.left)
+
+    # --- Fare ---
+
+    def on_hover(self, event=None):
+        """Fare bir parçadan diğerine geçerken de gelir; bu yüzden asıl yerine bakılır."""
+        if event:
+            event.Skip()
+        mouse = wx.GetMousePosition()
+        inside = any(window.IsShown() and window.GetScreenRect().Contains(mouse) for window in (self, self.title))
+        self.add_icon.Show(inside and not self.look.icon)
+        self.add_cover.Show(inside and not self.look.cover)
+        self.change_cover.Show(inside and bool(self.look.cover))
+
+    def on_motion(self, event):
+        on_icon = self.look.icon and self.icon_box().Contains(event.GetPosition())
+        self.SetCursor(wx.Cursor(wx.CURSOR_HAND if on_icon else wx.CURSOR_ARROW))
+
+    def on_click(self, event):
+        if self.look.icon and self.icon_box().Contains(event.GetPosition()):
+            place = self.ClientToScreen(self.icon_box().GetBottomLeft())
+            pick_emoji(self, lambda emoji: self.change(icon=emoji), place, removable=True)
+        else:
+            event.Skip()
+
+    # --- Değiştirme ---
+
+    def change(self, **values):
+        self.frame.set_look(replace(self.look, **values))
+
+    def random_icon(self):
+        """Notion gibi: önce rastgele bir simge konur, üstüne tıklayınca değiştirilir."""
+        self.change(icon=random.choice([emoji for _, emojis in find_emojis("") for emoji in emojis]))
+
+    def cover_menu(self):
+        colors = [(name, lambda value=value: self.change(cover=value), ("block", value + "_back")) for name, value in COLOR_NAMES]
+        show_menu(self, [
+            ("Görsel seç…", self.pick_cover, "picture"),
+            ("Renk", colors, "color"),
+            ("Renk geçişi", [(name, lambda value=value: self.change(cover=value)) for name, value in MIXES], "color"),
+            None,
+            ("Kapağı kaldır", lambda: self.change(cover=""), "trash"),
+        ], self.change_cover.ClientToScreen((0, 32)))
+
+    def pick_cover(self):
+        id = pick_image(self, self.frame.images)
+        if id is not None:
+            self.change(cover=f"image:{id}")
+
+    # --- Çizim ---
+
+    def on_paint(self, event):
+        dc = wx.AutoBufferedPaintDC(self)
+        dc.SetBackground(wx.Brush(self.theme["back"]))
+        dc.Clear()
+        area = wx.Rect(0, 0, self.GetClientSize().width, COVER)
+        if self.image and area.width:
+            self.bitmap = self.bitmap or wx.Bitmap(fill_area(self.image, area.width, COVER))
+            dc.DrawBitmap(self.bitmap, 0, 0)
+        elif self.look.cover and not self.look.cover.startswith("image:"):
+            first, _, second = self.look.cover.partition("-")
+            if second:
+                dc.GradientFillLinear(area, wx.Colour(self.theme[first]), wx.Colour(self.theme[second]), wx.EAST)
+            else:
+                dc.SetPen(wx.TRANSPARENT_PEN)
+                dc.SetBrush(wx.Brush(self.theme[first + "_back"]))
+                dc.DrawRectangle(area)
+        if self.look.icon:
+            draw_icon(dc, self.look.icon, self.icon_box(), self.theme["text"], 44)

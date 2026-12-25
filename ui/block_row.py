@@ -3,10 +3,14 @@ from dataclasses import replace
 
 import wx
 
+from core.page_look import Look
 from core.styles import ALL, BOLD, CODE, COLORS, ITALIC, STRIKE, UNDERLINE, runs
-from ui.theme import (BODY_FONT, CODE_FONT, EMOJI_FONT, FONT_SIZE, HANDLES_WIDTH, HEADING_FONT, HEADING_SIZES,
-                      HEADING_WEIGHT, LINE_ICONS, THEME, face, icon, icon_font)
+from ui.theme import (BODY_FONT, CODE_FONT, FONT_SIZE, HANDLES_WIDTH, HEADING_FONT, HEADING_SIZES, HEADING_WEIGHT,
+                      LINE_ICONS, PAGE_FONTS, SMALL, THEME, face, icon, icon_font)
+from ui.widgets import draw_emoji
 
+PAGE = "▯"           # simgesi olmayan sayfaya giden bağlantının işareti
+SHAPES = "•☐☑▾▸" + PAGE
 INDENT_WIDTH = 28    # liste işaretinin genişliği de bu: içerideki blok, üstündekinin yazısıyla hizalanır
 EDGE = 4             # zeminin sol kenarı ile işaret arası; kenar çizgisi ve alıntı çubuğu burada görünür
 MARKER_WIDTHS = {"text": 0, "h1": 0, "h2": 0, "h3": 0, "divider": 0, "code": 20, "quote": 16, "callout": 44}
@@ -31,9 +35,12 @@ class Marker(wx.Panel):
         dc.SetBackground(wx.Brush(self.GetBackgroundColour()))
         dc.Clear()
         label, color = self.GetLabel(), self.GetForegroundColour()
-        direct = label == "💡" and wx.GraphicsRenderer.GetDirect2DRenderer()    # Windows'ta emojiyi renkli çizer; Mac'te yok
-        gc = direct.CreateContext(dc) if direct else wx.GraphicsContext.Create(dc)
         width, height = self.GetClientSize()
+        if label and label not in SHAPES and not label[0].isdigit():    # emoji: bilgi kutusunun ya da bağlı sayfanın simgesi
+            dc.SetTextForeground(color)
+            draw_emoji(dc, label, wx.Rect(0, 0, width - 4, height), FONT_SIZE)
+            return
+        gc = wx.GraphicsContext.Create(dc)
         x, y = width / 2 - 2, height / 2    # yazıya biraz mesafe kalsın
         gc.SetBrush(wx.Brush(color))
         if label == "•":
@@ -52,9 +59,8 @@ class Marker(wx.Panel):
         elif label == "▸":
             gc.DrawLines([(x - 3, y - 5), (x + 4, y), (x - 3, y + 5), (x - 3, y - 5)])
         elif label:
-            text = icon("page") if label == "📄" else label
-            fonts = {"📄": icon_font(FONT_SIZE), "💡": wx.Font(wx.FontInfo(FONT_SIZE).FaceName(face(EMOJI_FONT)))}
-            gc.SetFont(fonts.get(label, self.GetFont()), color)
+            text = icon("page") if label == PAGE else label
+            gc.SetFont(icon_font(FONT_SIZE) if label == PAGE else self.GetFont(), color)
             text_width, text_height = gc.GetTextExtent(text)
             gc.DrawText(text, x - text_width / 2, y - text_height / 2)
 
@@ -141,7 +147,6 @@ class BlockRow(wx.Panel):
         self.plus = self.make_handle(icon("add"), icon_font(9))
         self.handle = self.make_handle("⠿" if face(LINE_ICONS) else "⋮⋮", wx.Font(wx.FontInfo(11)))
         self.marker = Marker(self)
-        self.marker.SetFont(wx.Font(wx.FontInfo(FONT_SIZE).FaceName(face(BODY_FONT))))
         self.box = TextBox(self)
         self.line = wx.Panel(self, size=(-1, 1))    # yalnızca ayraçta görünür
         self.line.Hide()
@@ -192,14 +197,14 @@ class BlockRow(wx.Panel):
             gc.SetBrush(wx.Brush(self.bar))
             gc.DrawRectangle(left, top + 4, 3, height - top - 8)
 
-    def show(self, block, theme, selected):
-        """Bloğu satıra yazar. Yalnızca değişen kısımlara dokunur."""
+    def show(self, block, theme, selected, page=Look()):
+        """Bloğu satıra yazar. Yalnızca değişen kısımlara dokunur. page: sayfanın yazı tipi ve boyu."""
         same_text = self.shown is not None and (block.text, block.styles) == (self.shown.text, self.shown.styles)
         if self.box.GetValue() != block.text:
             self.box.ChangeValue(block.text)    # SetValue'dan farkı: EVT_TEXT göndermez
-        look = (block.type, block.checked, block.color, block.indent, theme["back"], selected)
+        look = (block.type, block.checked, block.color, block.indent, theme["back"], page.font, page.small, selected)
         if look != self.look:
-            self.set_look(block, theme, selected)
+            self.set_look(block, theme, selected, page)
         if not same_text or look != self.look:
             self.paint(block, theme)
         self.look = look
@@ -209,14 +214,15 @@ class BlockRow(wx.Panel):
         self.box.paint(block.styles, theme)
         self.box.show_hint(self.box.HasFocus())
 
-    def set_look(self, block, theme, selected):
+    def set_look(self, block, theme, selected, page):
         done = block.type == "todo" and block.checked
         divider = block.type == "divider"
         self.box.SetEditable(block.type != "page")
         self.box.SetCursor(wx.Cursor(wx.CURSOR_HAND if block.type == "page" else wx.CURSOR_IBEAM))
         self.box.Show(not divider)
         self.line.Show(divider)
-        self.box.SetFont(self.make_font(block, done))
+        self.box.SetFont(self.make_font(block, done, page))
+        self.marker.SetFont(self.make_font(replace(block, type="text"), False, page))    # numaralı listenin sayısı
         self.set_spacing(block)
 
         text = theme["faint"] if done else theme["text"]
@@ -241,9 +247,11 @@ class BlockRow(wx.Panel):
         self.box.set_hint(TEXT_HINT if block.type == "text" else HINTS.get(block.type, ""), block.type != "text", theme["faint"])
         self.Refresh()
 
-    def make_font(self, block, done):
-        names = CODE_FONT if block.type == "code" else HEADING_FONT if block.type in HEADING_SIZES else BODY_FONT
-        size = 10.5 if block.type == "code" else HEADING_SIZES.get(block.type, FONT_SIZE)
+    def make_font(self, block, done, page):
+        names = PAGE_FONTS.get(page.font, HEADING_FONT if block.type in HEADING_SIZES else BODY_FONT)
+        if block.type == "code":
+            names = CODE_FONT
+        size = (10.5 if block.type == "code" else HEADING_SIZES.get(block.type, FONT_SIZE)) * (SMALL if page.small else 1)
         weight = HEADING_WEIGHT if block.type in HEADING_SIZES else 500 if block.type == "page" else 400
         return wx.Font(wx.FontInfo(size).FaceName(face(names)).Weight(weight).Strikethrough(done))
 
@@ -260,14 +268,15 @@ class BlockRow(wx.Panel):
         self.plus_item.SetBorder(padding + (line_height - self.plus.GetCharHeight()) // 2)
         self.handle_item.SetBorder(padding + (line_height - self.handle.GetCharHeight()) // 2)
 
-    def set_marker(self, block, number):
+    def set_marker(self, block, number, page_icon=""):
+        """page_icon: bağlantı bloğunda, açtığı sayfanın simgesi."""
         label = {
             "bullet": "•",
             "number": f"{number}.",
             "todo": "☑" if block.checked else "☐",
             "toggle": "▾" if block.open else "▸",
             "callout": "💡",
-            "page": "📄",
+            "page": page_icon or PAGE,
         }.get(block.type, "")
         if label != self.marker.GetLabel():
             self.marker.SetLabel(label)

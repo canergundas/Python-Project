@@ -3,7 +3,7 @@ from functools import cache
 
 import wx
 
-from ui.theme import BODY_FONT, ICONS, THEME, UI_SIZE, face, icon, icon_font
+from ui.theme import BODY_FONT, EMOJI_FONT, ICONS, THEME, UI_SIZE, face, icon, icon_font
 
 ICONS.update({
     "table": ("\uE80A", "▦"), "board": ("\uECA5", "▥"), "list": ("\uE8FD", "☰"), "filter": ("\uE71C", "▽"),
@@ -31,7 +31,25 @@ def draw_text(dc, text, rect, align=wx.ALIGN_LEFT):
     dc.DrawLabel(text, rect, align | wx.ALIGN_CENTRE_VERTICAL)
 
 
+def draw_emoji(dc, emoji, rect, size):
+    font = wx.Font(wx.FontInfo(size).FaceName(face(EMOJI_FONT)))
+    direct = wx.GraphicsRenderer.GetDirect2DRenderer()    # Windows'ta emojiyi renkli çizen tek yol; Mac'te yoktur, gerekmez
+    if direct:
+        context = direct.CreateContext(dc)
+        context.SetFont(font, wx.BLACK)
+        width, height = context.GetTextExtent(emoji)
+        context.DrawText(emoji, rect.x + (rect.width - width) / 2, rect.y + (rect.height - height) / 2)
+    else:
+        dc.SetFont(font)
+        dc.DrawLabel(emoji, rect, wx.ALIGN_CENTRE)
+
+
 def draw_icon(dc, name, rect, color, size=UI_SIZE):
+    """name: ICONS içindeki ad ya da sayfanın simgesi olan emoji."""
+    if name not in ICONS:
+        dc.SetTextForeground(color)
+        draw_emoji(dc, name, rect, size)
+        return
     dc.SetFont(ui_font(size) if name in ("title", "number") else icon_font(size))
     dc.SetTextForeground(color)
     dc.DrawLabel(icon(name), rect, wx.ALIGN_CENTRE)

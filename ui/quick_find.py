@@ -27,7 +27,7 @@ class QuickFind(SearchPopup):
             return
         titles, parents = self.page_list.titles, self.page_list.parents
         pages = [(id, titles[id], (titles[parents[id]].strip() or "Adsız") if parents[id] else "",
-                  "database" if id in self.page_list.databases else "page") for id in ids]
+                  self.page_list.icon(id)) for id in ids]
         self.show_pages(pages, "Sonuç yok" if not pages else "" if query else "Son açılanlar")
 
     def pick(self, page_id):

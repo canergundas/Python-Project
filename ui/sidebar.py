@@ -109,7 +109,7 @@ class Sidebar(wx.Panel):
     def refresh(self):
         pages = self.store.pages()
         databases = {row[0] for row in pages if self.frame.is_database(row[0])}
-        self.list.show_pages(pages, self.store.favorites(), databases)
+        self.list.show_pages(pages, self.store.favorites(), databases, self.frame.looks.icons())
 
     def change(self, action, *values):
         """Açık sayfayı kaydeder, Store işlemini yapar ve listeyi yeniler. Hata olursa söyler ve None döndürür."""
@@ -151,6 +151,7 @@ class Sidebar(wx.Panel):
         siblings = self.list.children[parent]
         copy = self.store.duplicate_page(page_id)
         self.frame.database_view.data.copy(page_id, copy)
+        self.frame.looks.copy(page_id, copy)
         below = siblings[siblings.index(page_id) + 1:]
         if below:
             self.store.move_page(copy, parent, below[0])

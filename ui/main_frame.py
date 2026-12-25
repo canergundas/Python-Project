@@ -2,13 +2,16 @@ import wx
 
 from core.document import Document
 from core.history import History
+from core.images import ImageStore
 from core.links import backlinks
+from core.page_look import Look, LookStore
 from core.settings import Settings
 from core.store import StoreError
 from ui.block_row import BlockRow
 from ui.database_view import SIDE, DatabaseView
 from ui.dialogs import ask, show_error
 from ui.editor import Editor
+from ui.page_head import PageHead
 from ui.page_menu import PageMenu
 from ui.quick_find import QuickFind
 from ui.sidebar import Sidebar
@@ -32,6 +35,8 @@ class MainFrame(wx.Frame):
 
         self.store = store
         self.history = History(store.db)
+        self.looks, self.images = LookStore(store.db), ImageStore(store.db)
+        self.look = Look()         # açık sayfanın simgesi, kapağı ve yazı tipi
         self.current_page_id = None
         self.document = None
         self.title = ""            # açık sayfanın adı; yazılırken Store'dan yenidir
@@ -51,7 +56,7 @@ class MainFrame(wx.Frame):
         self.top_bar = TopBar(self.right_panel, self)
         self.editor = Editor(self.right_panel, self.on_editor_change, self)
         self.editor.set_theme(theme)
-        self.database_view = DatabaseView(self.right_panel, store, self.open_page, self.pages_changed)
+        self.database_view = DatabaseView(self.right_panel, store, self.open_page, self.pages_changed, self.page_icons)
         self.database_view.set_theme(theme)
         self.database_title = wx.TextCtrl(self.right_panel, style=wx.BORDER_NONE)
         self.database_title.SetFont(ui_font(TITLE_SIZE, 700))
@@ -60,11 +65,13 @@ class MainFrame(wx.Frame):
         self.database_title.SetHint("Adsız")
         self.database_title.SetMargins(0)    # tablonun sol kenarıyla hizalı
         self.database_title.Bind(wx.EVT_TEXT, self._on_database_title)
+        self.database_head = PageHead(self.right_panel, self, self.database_title, SIDE, SIDE + 10)
         self.empty = self._build_empty()
 
         right_sizer = wx.BoxSizer(wx.VERTICAL)
         right_sizer.Add(self.top_bar, 0, wx.EXPAND)
-        right_sizer.Add(self.database_title, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, SIDE)
+        right_sizer.Add(self.database_head, 0, wx.EXPAND)
+        right_sizer.Add(self.database_title, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, SIDE)
         for view in (self.editor, self.database_view, self.empty):
             right_sizer.Add(view, 1, wx.EXPAND)
         self.right_panel.SetSizer(right_sizer)
@@ -121,6 +128,16 @@ class MainFrame(wx.Frame):
 
     def page_titles(self):
         return {id: title for id, _, title, _ in self.store.pages()}
+
+    def page_icons(self):
+        return self.sidebar.list.icons
+
+    def set_look(self, look):
+        """Açık sayfanın simgesini, kapağını ya da yazı tipini değiştirir ve kaydeder."""
+        self.look = look
+        self.sidebar.change(self.looks.save, self.current_page_id, look)
+        self.editor.set_look(look) if self.document else self.database_head.show(look)
+        self.right_panel.Layout()
 
     def create_page(self, title):
         """Açık sayfanın altına sayfa ekler. Hata olursa söyler ve bağlantı eklenmesin diye editöre de iletir."""
@@ -207,16 +224,20 @@ class MainFrame(wx.Frame):
                 return False
             blocks = self.store.load_blocks(page_id)
             is_database = self.is_database(page_id)
+            look = self.looks.load(page_id)
         except StoreError as err:
             show_error(self, f"Sayfa okunamadı: {err}")
             return False
         # Okuma başarılı olmadan buraya gelinmez: yoksa eski yazı yeni sayfanın üstüne kaydedilirdi
         self.current_page_id = page_id
         self.title = titles.get(page_id, "")
+        self.look = look
         self.document = None
         if is_database:
             self._show_view(self.database_view)
             self.database_title.ChangeValue(self.title)
+            self.database_head.show(look)
+            self.right_panel.Layout()
             self.database_view.show(page_id)
         elif page_id is not None:
             self.document = Document(blocks)
@@ -237,11 +258,12 @@ class MainFrame(wx.Frame):
         for view in (self.editor, self.database_view, self.empty):
             view.Show(view == shown)
         self.database_title.Show(shown == self.database_view)
+        self.database_head.Show(shown == self.database_view)
         self.right_panel.Layout()
 
     def _show_path(self):
         pages = self.sidebar.list
-        path = [(id, pages.titles[id]) for id in pages.path(self.current_page_id)]
+        path = [(id, pages.titles[id], pages.icon(id)) for id in pages.path(self.current_page_id)]
         self.top_bar.show_page(path, self.current_page_id in pages.favorites)
         for button, step in ((self.top_bar.back, -1), (self.top_bar.forward, 1)):
             button.Enable(self.next_place(step) is not None)

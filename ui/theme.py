@@ -9,6 +9,7 @@ import wx
 BODY_FONT = ("Segoe UI", "Helvetica Neue")
 HEADING_FONT = ("Segoe UI Semibold", "Helvetica Neue")    # metin kutusu 600 kalınlığını ancak ayrı yazı tipiyle gösterir
 CODE_FONT = ("Consolas", "Menlo")
+SERIF_FONT = ("Georgia",)
 ICON_FONT = ("Segoe UI Symbol", "Apple Symbols")
 EMOJI_FONT = ("Segoe UI Emoji", "Apple Color Emoji")
 LINE_ICONS = ("Segoe MDL2 Assets",)    # Windows 10 ve 11'in ince çizgili simgeleri
@@ -19,6 +20,8 @@ HEADING_SIZES = {"h1": 22.5, "h2": 18, "h3": 15}
 HEADING_WEIGHT = 600
 UI_SIZE = 10.5         # kenar çubuğu, menüler, üst çubuk
 
+PAGE_FONTS = {"serif": SERIF_FONT, "mono": CODE_FONT}    # sayfanın "⋯" menüsünden seçilen yazı tipi
+SMALL = 0.875          # "Küçük yazı" açıkken bütün yazıların oranı
 PAGE_WIDTH = 708       # geniş pencerede sayfa ortalanır, satırlar daha fazla uzamaz
 PAGE_TOP = 60
 HANDLES_WIDTH = 48     # sayfanın solundaki "+" ve tutamak
@@ -57,8 +60,10 @@ ICONS = {
     "page": ("\uE8A5", "📄"), "database": ("\uE80A", "▦"), "search": ("\uE721", "⌕"), "home": ("\uE80F", "⌂"),
     "add": ("\uE710", "+"), "more": ("\uE712", "⋯"), "trash": ("\uE74D", "🗑"), "star": ("\uE734", "☆"),
     "star_on": ("\uE735", "★"), "history": ("\uE81C", "◷"), "right": ("\uE76C", "›"), "down": ("\uE70D", "⌄"),
-    "left": ("\uE76B", "‹"), "check": ("\uE73E", "✓"), "hide": ("\uE8A0", "«"), "back": ("\uE72B", "←"), "forward": ("\uE72A", "→"),
-    "settings": ("\uE713", "⚙"), "link": ("\uE71B", "↗"), "sun": ("\uE706", "☀"), "close": ("\uE711", "×"), "theme": ("\uE708", "☾"), "edit": ("\uE70F", "✎"),
+    "left": ("\uE76B", "‹"), "hide": ("\uE8A0", "«"), "back": ("\uE72B", "←"), "forward": ("\uE72A", "→"),
+    "settings": ("\uE713", "⚙"), "link": ("\uE71B", "↗"), "sun": ("\uE706", "☀"), "close": ("\uE711", "×"),
+    "smile": ("\uE76E", "☺"), "picture": ("\uEB9F", "▨"), "font": ("\uE8D2", "A"), "small": ("\uE8E7", "a"), "wide": ("\uE740", "↔"),
+    "theme": ("\uE708", "☾"), "edit": ("\uE70F", "✎"),
     "turn": ("\uE8AB", "⇄"), "color": ("\uE790", "A"), "copy": ("\uE8C8", "⧉"), "import": ("\uE896", "↓"), "export": ("\uE898", "↑"),
 }
 COLOR_NAMES = [

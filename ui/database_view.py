@@ -20,9 +20,10 @@ UNTITLED = "Başlıksız"
 
 
 class DatabaseView(wx.Panel):
-    def __init__(self, parent, store, on_open, on_change):
+    def __init__(self, parent, store, on_open, on_change, page_icons=dict):
+        """page_icons(): simgesi olan sayfalar, {id: emoji}."""
         super().__init__(parent)
-        self.store, self.on_open, self.on_change = store, on_open, on_change
+        self.store, self.on_open, self.on_change, self.page_icons = store, on_open, on_change, page_icons
         self.data = DatabaseStore(store.db)
         self.theme = THEME
         self.page_id = None
@@ -137,7 +138,7 @@ class DatabaseView(wx.Panel):
             chip.set_label(text)
             chip.Show(bool(text))
         if view == "table":
-            self.grid.fill([database.property(TITLE)] + database.properties, self.rows)
+            self.grid.fill([database.property(TITLE)] + database.properties, self.rows, self.page_icons())
         elif view == "list":
             self.board.SetSizer(wx.BoxSizer(wx.HORIZONTAL))
             self.add_list(self.rows, None, [self.card(row) for row in self.rows])
@@ -172,7 +173,7 @@ class DatabaseView(wx.Panel):
             if p.id != skip and value:
                 text = "✓ " + p.name if p.type == "checkbox" else show_value(p, value)
                 values.append((text, tag_color(p, value) if p.type == "select" else ""))
-        return row.title or UNTITLED, values
+        return row.title or UNTITLED, values, self.page_icons().get(row.id) or "page"
 
     def fill_board(self):
         self.board.SetSizer(wx.BoxSizer(wx.HORIZONTAL))

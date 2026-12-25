@@ -39,7 +39,7 @@ class CellRenderer(wx.grid.GridCellRenderer):
         dc.SetFont(ui_font())
         dc.SetTextForeground(theme["text"])
         if self.property.id == TITLE:
-            self.draw_title(grid, dc, rect, inner, value, row == grid.hovered)
+            self.draw_title(grid, dc, rect, inner, value, grid.icons[row], row == grid.hovered)
         elif type == "checkbox":
             draw_check(dc, inner.x, rect.y + (rect.height - 16) // 2, bool(value), theme)
         elif type == "select" and value:
@@ -47,9 +47,9 @@ class CellRenderer(wx.grid.GridCellRenderer):
         else:
             draw_text(dc, value, inner, wx.ALIGN_RIGHT if type == "number" else wx.ALIGN_LEFT)
 
-    def draw_title(self, grid, dc, rect, inner, value, hovered):
+    def draw_title(self, grid, dc, rect, inner, value, icon, hovered):
         theme = grid.theme
-        draw_icon(dc, "page", wx.Rect(inner.x, inner.y, 18, inner.height), theme["faint"])
+        draw_icon(dc, icon, wx.Rect(inner.x, inner.y, 18, inner.height), theme["faint"])
         dc.SetFont(ui_font(weight=600))
         dc.SetTextForeground(theme["text"])
         draw_text(dc, value, wx.Rect(inner.x + 24, inner.y, inner.width - 24 - (40 if hovered else 0), inner.height))
@@ -72,6 +72,7 @@ class Table(wx.grid.Grid):
         super().__init__(parent, style=wx.WANTS_CHARS | wx.BORDER_NONE)
         self.on_open = on_open    # satırın sırasıyla çağrılır
         self.theme = THEME
+        self.icons = []           # her satırın sayfa simgesi
         self.columns = []         # sütunlardaki özellikler
         self.hovered = -1         # farenin altındaki satır
         self.CreateGrid(0, 0)
@@ -92,13 +93,14 @@ class Table(wx.grid.Grid):
         self.Bind(wx.EVT_SIZE, self.on_size)
         self.Bind(wx.grid.EVT_GRID_COL_SIZE, lambda event: self.place_buttons())
 
-    def fill(self, columns, rows):
+    def fill(self, columns, rows, page_icons):
         cursor = self.GetGridCursorRow(), self.GetGridCursorCol()
         if self.GetNumberRows():
             self.DeleteRows(0, self.GetNumberRows())
         if self.GetNumberCols():
             self.DeleteCols(0, self.GetNumberCols())
         self.columns = columns
+        self.icons = [page_icons.get(row.id) or "page" for row in rows]
         self.AppendCols(len(columns))
         self.AppendRows(len(rows))
         for c, property in enumerate(columns):

@@ -156,7 +156,7 @@ class ViewCase(unittest.TestCase):
         return [[grid.GetCellValue(r, c) for c in range(grid.GetNumberCols())] for r in range(grid.GetNumberRows())]
 
     def cards(self):
-        return [[title for title, values in box.cards] for box, r, o in self.view.lists]
+        return [[title for title, *values in box.cards] for box, r, o in self.view.lists]
 
     def check_screen(self):
         """Ekran, saklanan verinin tam karşılığı olmalı."""
@@ -427,9 +427,9 @@ class ListBoardTest(ViewCase):
         self.edit(0, 1, "Bitti")
         self.edit(0, 2, "31.12.2026")
         self.choose_view("list")
-        self.assertEqual(self.view.lists[0][0].cards, [("a", [("Bitti", "green_back"), ("31 Aralık 2026", "")]), (UNTITLED, [])])
+        self.assertEqual(self.view.lists[0][0].cards, [("a", [("Bitti", "green_back"), ("31 Aralık 2026", "")], "page"), (UNTITLED, [], "page")])
         self.choose_view("board")
-        self.assertEqual(self.view.lists[2][0].cards, [("a", [("31 Aralık 2026", "")])])    # sütunun değeri yinelenmez
+        self.assertEqual(self.view.lists[2][0].cards, [("a", [("31 Aralık 2026", "")], "page")])    # sütunun değeri yinelenmez
         durum = self.database().properties[0]
         self.assertEqual([tag_color(durum, value) for value in ("Yapılacak", "Bitti", "silinmiş")],
                          ["red_back", "green_back", "gray_back"])

@@ -1,4 +1,5 @@
 """Üst çubuktaki "⋯" menüsü: açık sayfayla yapılan işler."""
+from dataclasses import replace
 from pathlib import Path
 
 import wx
@@ -22,12 +23,13 @@ class PageMenu:
         show_menu(self.frame, self.items())
 
     def items(self):
-        """show_menu'nün beklediği (ad, işlev) listesi."""
+        """show_menu'nün beklediği (ad, işlev, simge) listesi."""
         frame, page_id = self.frame, self.frame.current_page_id
+        items = [] if frame.database_view.IsShown() else self.look_items()
         if frame.database_view.IsShown():
-            items = [("Normal sayfaya çevir", self.to_page, "page")]
+            items += [("Normal sayfaya çevir", self.to_page, "page")]
         else:
-            items = [("Sürüm geçmişi", self.open_history, "history"), ("Veritabanına çevir", self.to_database, "database")]
+            items += [("Sürüm geçmişi", self.open_history, "history"), ("Veritabanına çevir", self.to_database, "database")]
         items += [None, ("Markdown içe aktar…", self.import_markdown, "import")]
         if frame.editor.IsShown():
             items.append(("Markdown dışa aktar…", self.export_markdown, "export"))
@@ -36,6 +38,20 @@ class PageMenu:
             blocks = frame.document.blocks
             items += [None, ("{} kelime, {} karakter".format(*frame.document.count(0, len(blocks) - 1)), None)]
         return items
+
+    def look_items(self):
+        look = self.frame.look
+
+        def change(**values):
+            return lambda: self.frame.set_look(replace(look, **values))
+
+        return [
+            ("Yazı tipi", [(name + "\t✓" * (look.font == font), change(font=font))
+                           for name, font in (("Varsayılan", ""), ("Serif", "serif"), ("Mono", "mono"))], "font"),
+            ("Küçük yazı\t" + ("on" if look.small else "off"), change(small=not look.small), "small"),
+            ("Tam genişlik\t" + ("on" if look.wide else "off"), change(wide=not look.wide), "wide"),
+            None,
+        ]
 
     # --- Sürüm geçmişi ve veritabanı ---
 

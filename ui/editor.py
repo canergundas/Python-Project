@@ -8,15 +8,18 @@ from wx.lib.scrolledpanel import ScrolledPanel
 from core.document import ATOMIC, Block, Document
 from core.links import fold
 from core.markdown import blocks_to_markdown, from_markdown
+from core.page_look import Look
 from core.styles import BOLD, CODE, DIGITS, ITALIC, STRIKE, UNDERLINE, fill, letter_color
 from ui.block_menu import block_items, color_items, type_items
 from ui.block_row import EDGE, BlockRow, TextBox
 from ui.format_bar import FormatBar
 from ui.menu import show_menu
+from ui.page_head import PageHead
 from ui.slash_menu import ITEMS, PAGE_ITEMS, SlashMenu, find_items
-from ui.theme import BODY_FONT, HANDLES_WIDTH, PAGE_TOP, PAGE_WIDTH, THEME, TITLE_SIZE, color_scrollbar, face
+from ui.theme import BODY_FONT, HANDLES_WIDTH, PAGE_FONTS, PAGE_TOP, PAGE_WIDTH, SMALL, THEME, TITLE_SIZE, color_scrollbar, face
 from ui.widgets import FlatButton
 
+WIDE_SIDE = 96    # "Tam genişlik" açıkken iki yandaki boşluk
 ENTER = (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
 STEPS = {wx.WXK_UP: -1, wx.WXK_DOWN: 1}
 TYPE_KEYS = dict(zip("012345678", ("text", "h1", "h2", "h3", "todo", "bullet", "number", "toggle", "code")))
@@ -26,8 +29,8 @@ STYLE_KEYS = {"B": BOLD, "I": ITALIC, "U": UNDERLINE, "E": CODE}    # Ctrl ile; 
 
 class Editor(ScrolledPanel):
     def __init__(self, parent, on_change, pages=None):
-        """pages: page_titles(), open_page(id), create_page(title) -> id ve set_title(title);
-        backlinks() -> [(id, ad)]. Yoksa sayfa bağlantısı olmaz."""
+        """pages: page_titles(), page_icons(), open_page(id), create_page(title) -> id, set_title(title),
+        backlinks() -> [(id, ad)] ve sayfanın görünüşü (look, set_look, images). Yoksa sayfa bağlantısı ve simge olmaz."""
         super().__init__(parent, style=wx.WANTS_CHARS)
         self.on_change = on_change
         self.pages = pages
@@ -47,11 +50,12 @@ class Editor(ScrolledPanel):
         self.drop_line = wx.Panel(self, size=(-1, 3))
         self.drop_line.Hide()
         self.title = TextBox(self)    # sayfanın adı
-        self.title.SetFont(wx.Font(wx.FontInfo(TITLE_SIZE).FaceName(face(BODY_FONT)).Bold()))
         self.title.Bind(wx.EVT_TEXT, self.on_title)
         self.shown_title = ""
         self.title.Bind(wx.EVT_KEY_DOWN, self.on_title_key)
         self.title.Bind(wx.EVT_SET_FOCUS, self.on_title_focus)
+        self.look = Look()
+        self.head = PageHead(self, pages, self.title) if pages else None    # kapak ve simge
         self.links = FlatButton(self, icon="link")    # bu sayfaya bağlantı verenler
         self.links.Bind(wx.EVT_BUTTON, lambda event: self.open_backlinks())
         self.links.Hide()
@@ -66,7 +70,7 @@ class Editor(ScrolledPanel):
         center.Add(column, 1)
         self.right_space = center.Add((0, 0))
         sizer = wx.BoxSizer(wx.VERTICAL)
-        sizer.AddSpacer(PAGE_TOP)
+        sizer.Add(self.head, 0, wx.EXPAND) if pages else sizer.AddSpacer(PAGE_TOP)
         sizer.Add(center, 0, wx.EXPAND)
         sizer.AddSpacer(PAGE_TOP)
         self.SetSizer(sizer)
@@ -93,14 +97,31 @@ class Editor(ScrolledPanel):
         self.title.Show(title is not None)
         self.shown_title = title or ""
         self.title.ChangeValue(self.shown_title)
-        self.title.paint("", self.theme)
+        self.apply_look(self.pages.look if self.pages else Look())
         self.title.show_hint(False)
-        self.title.fit_height()
         links = self.pages.backlinks() if self.pages else []
         self.links.set_label(f"{len(links)} geri bağlantı")
         self.links.Show(bool(links))
         self.sync()
         self.Scroll(0, 0)
+
+    def set_look(self, look):
+        """Sayfanın simgesi, kapağı, yazı tipi, yazı boyu ve genişliği."""
+        self.apply_look(look)
+        self.show_blocks(range(len(self.rows)))
+        self.fit_all()
+
+    def apply_look(self, look):
+        self.look = look
+        if self.head:
+            self.head.show(look)
+        font = wx.FontInfo(TITLE_SIZE * (SMALL if look.small else 1)).FaceName(face(PAGE_FONTS.get(look.font, BODY_FONT)))
+        self.title.SetFont(wx.Font(font.Bold()))
+        self.title.paint("", self.theme)
+        self.title.set_hint("Adsız", True, self.theme["faint"])
+        self.place_sides()
+        self.Layout()
+        self.title.fit_height()
 
     def undo(self):
         self.go_back(self.document.undo)
@@ -123,6 +144,8 @@ class Editor(ScrolledPanel):
         self.title.SetForegroundColour(theme["text"])
         self.title.paint("", theme)
         self.title.set_hint("Adsız", True, theme["faint"])
+        if self.head:
+            self.head.set_theme(theme)
         self.menu.set_theme(theme)
         self.bar.theme = theme
         self.links.set_theme(theme)
@@ -154,8 +177,10 @@ class Editor(ScrolledPanel):
         changed = set(range(start, len(new) - end))
         self.show_blocks(range(len(new)))            # seçim rengi değişmeyen satırlarda da kalkabilir
         visible = self.document.visible()
+        icons = self.pages.page_icons() if self.pages else {}
         for i, row in enumerate(self.rows):
-            row.set_marker(new[i], self.document.number(i) if new[i].type == "number" else 0)
+            row.set_marker(new[i], self.document.number(i) if new[i].type == "number" else 0,
+                           icons.get(new[i].page, ""))
             if row.IsShown() != visible[i]:
                 row.Show(visible[i])
                 changed.add(i)
@@ -173,7 +198,7 @@ class Editor(ScrolledPanel):
             first, last = self.selected
             end = self.document.range_end(first, last)
         for i in numbers:
-            self.rows[i].show(self.document.blocks[i], self.theme, first <= i < end)
+            self.rows[i].show(self.document.blocks[i], self.theme, first <= i < end, self.look)
 
     def add_row(self, i):
         row = BlockRow(self)
@@ -205,10 +230,17 @@ class Editor(ScrolledPanel):
 
     def on_size(self, event):
         event.Skip()
-        side = max(HANDLES_WIDTH, (self.GetClientSize().width - PAGE_WIDTH) // 2)
+        self.place_sides()
+        wx.CallAfter(self.fit_all)
+
+    def place_sides(self):
+        """Sayfayı ortalar; tam genişlikte iki yanda sabit boşluk kalır."""
+        room = self.GetClientSize().width
+        side = max(HANDLES_WIDTH, min(WIDE_SIDE, room // 10) if self.look.wide else (room - PAGE_WIDTH) // 2)
         self.left_space.AssignSpacer(side - HANDLES_WIDTH, 0)    # tutamaklar yazının solundaki boşlukta durur
         self.right_space.AssignSpacer(side, 0)
-        wx.CallAfter(self.fit_all)
+        if self.head:
+            self.head.set_left(side + EDGE)
 
     def fit_all(self):
         if not self:                 # pencere bu arada kapanmış olabilir

@@ -51,20 +51,20 @@ class TopBar(wx.Panel):
         return button
 
     def show_page(self, pages, favorite):
-        """pages: en üstten açık sayfaya kadar (id, ad) listesi; sayfa yoksa boş."""
+        """pages: en üstten açık sayfaya kadar (id, ad, simge) listesi; sayfa yoksa boş."""
         if len(pages) > 3:    # Notion gibi: uzun yolun ortası "…" olur ve gizlenen son sayfayı açar
-            pages = [pages[0], (pages[-3][0], "…"), *pages[-2:]]
+            pages = [pages[0], (pages[-3][0], "…", ""), *pages[-2:]]
         panel = self.path.GetContainingWindow()
         self.Freeze()
         self.path.Clear(delete_windows=True)
-        for n, (id, title) in enumerate(pages):
+        for n, (id, title, icon) in enumerate(pages):
             if n:
                 slash = wx.StaticText(panel, label="/")
                 slash.SetFont(ui_font())
                 slash.SetForegroundColour(theme["faint"])
                 self.path.Add(slash, 0, wx.ALIGN_CENTRE_VERTICAL)
             # CallAfter: yeni sayfa açılınca tıklanan düğme silinir, önce kendi olayı bitsin
-            button = self.button(shorten(title), "", lambda id=id: wx.CallAfter(self.frame.open_page, id), parent=panel)
+            button = self.button(shorten(title), icon, lambda id=id: wx.CallAfter(self.frame.open_page, id), parent=panel)
             self.path.Add(button, 0, wx.ALIGN_CENTRE_VERTICAL)
         self.star.icon = "star_on" if favorite else "star"
         self.star.color = "yellow" if favorite else "text"

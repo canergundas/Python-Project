@@ -23,7 +23,7 @@ class HistoryDialog(wx.Dialog):
         self.heading = wx.StaticText(self, label="Sürüm geçmişi")
         self.heading.SetFont(ui_font(weight=600))
         cards = [(saved.strftime("%d.%m.%Y %H:%M"), []) for _, saved in self.versions]
-        self.list = CardList(self, cards, flat=True, icon="", back="popup")
+        self.list = CardList(self, cards, flat=True, back="popup")
         self.list.SetMinSize((LIST_WIDTH, -1))
         self.close = FlatButton(self, "Kapat", id=wx.ID_CANCEL)
         self.restore = FlatButton(self, "Geri yükle", kind="primary", id=wx.ID_OK)

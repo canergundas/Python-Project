@@ -9,13 +9,13 @@ FLAT_HEIGHT = 34
 
 
 class CardList(wx.VListBox):
-    """cards: (başlık, [(değer yazısı, etiket rengi ya da "")]) listesi.
+    """cards: (başlık, [(değer yazısı, etiket rengi ya da "")], simge) listesi; simge isteğe bağlı.
 
-    flat: kart yerine düz satır, değerler sağda. add: sonda "+ Yeni sayfa" satırı. icon: başlığın simgesi."""
+    flat: kart yerine düz satır, değerler sağda. add: sonda "+ Yeni sayfa" satırı."""
 
-    def __init__(self, parent, cards, flat=False, add=False, icon="page", back="back"):
+    def __init__(self, parent, cards, flat=False, add=False, back="back"):
         super().__init__(parent, style=wx.BORDER_NONE)
-        self.cards, self.flat, self.icon, self.back = cards, flat, icon, back
+        self.cards, self.flat, self.back = cards, flat, back
         self.theme = THEME
         self.hovered = wx.NOT_FOUND
         self.SetItemCount(len(cards) + add)
@@ -67,22 +67,22 @@ class CardList(wx.VListBox):
             draw_round(dc, card, 8, theme["hover" if lit else "card"], theme["accent" if self.IsSelected(n) else "line"])
             self.draw_card(dc, wx.Rect(card.x + 10, card.y + 8, card.width - 20, LINE_HEIGHT), *self.cards[n])
 
-    def draw_title(self, dc, title, line):
+    def draw_title(self, dc, title, line, icon):
         x = 0
-        if self.icon:
-            draw_icon(dc, self.icon, wx.Rect(line.x, line.y, 18, line.height), self.theme["faint"])
+        if icon:
+            draw_icon(dc, icon, wx.Rect(line.x, line.y, 18, line.height), self.theme["faint"])
             x = 24
         dc.SetFont(ui_font(weight=500 if self.flat else 600))
         dc.SetTextForeground(self.theme["text"])
         draw_text(dc, title, wx.Rect(line.x + x, line.y, line.width - x, line.height))
 
-    def draw_card(self, dc, line, title, values):
-        self.draw_title(dc, title, line)
+    def draw_card(self, dc, line, title, values, icon=""):
+        self.draw_title(dc, title, line, icon)
         for text, color in values:
             line.y += LINE_HEIGHT
             self.draw_value(dc, text, color, line)
 
-    def draw_flat(self, dc, line, title, values):
+    def draw_flat(self, dc, line, title, values, icon=""):
         """Değerler sağdan sola dizilir, kalan yer başlığındır."""
         dc.SetFont(ui_font(9))
         for text, color in reversed(values):
@@ -91,7 +91,7 @@ class CardList(wx.VListBox):
                 break
             self.draw_value(dc, text, color, wx.Rect(line.x + line.width - width, line.y, width, line.height))
             line.width -= width + 6
-        self.draw_title(dc, title, line)
+        self.draw_title(dc, title, line, icon)
 
     def draw_value(self, dc, text, color, line):
         dc.SetFont(ui_font(9))

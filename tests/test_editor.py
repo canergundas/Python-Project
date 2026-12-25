@@ -6,6 +6,7 @@ from unittest.mock import patch
 import wx
 
 from core.document import SHORTCUTS, Block, Document
+from core.page_look import Look
 from core.styles import ALL, BOLD, CODE, DIGITS, ITALIC, STRIKE, UNDERLINE, fill
 from tests.test_menu import choose, labels
 from ui.editor import TYPE_KEYS, Editor
@@ -103,7 +104,7 @@ class EditorCase(unittest.TestCase):
         for i, row in enumerate(editor.rows):
             block = document.blocks[i]
             markers = {"bullet": "•", "number": f"{document.number(i)}.", "todo": "☑" if block.checked else "☐",
-                       "toggle": "▾" if block.open else "▸", "callout": "💡", "page": "📄"}
+                       "toggle": "▾" if block.open else "▸", "callout": "💡", "page": "📚" if block.page == 2 else "▯"}
             self.assertEqual(row.marker.GetLabel(), markers.get(block.type, ""))
             if row.IsShown():
                 if bottom is not None:
@@ -643,6 +644,7 @@ class SlashMenuTest(EditorCase):
 
 class FakePages:
     def __init__(self):
+        self.look, self.images = Look(), None
         self.titles = {1: "İstanbul gezisi", 2: "Dersler", 3: ""}
         self.opened = []
         self.names = []
@@ -658,6 +660,13 @@ class FakePages:
 
     def backlinks(self):
         return []
+
+    def page_icons(self):
+        return {2: "📚"}
+
+    def set_look(self, look):
+        self.look = look
+
 
     def create_page(self, title):
         self.titles[max(self.titles) + 1] = title
