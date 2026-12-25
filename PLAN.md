@@ -179,14 +179,15 @@ Her aşamada iki dal birleşince **ikiniz birlikte** yaparsınız. Önce bütün
 - [ ] Demonun kısa ekran kaydı (yedek)
 - [ ] **Rol değişimi:** A, B'nin dosyalarını satır satır anlatır; B de A'nınkileri
 
-Bilinen sınır: birden çok blok birlikte seçilemez, çünkü her blok ayrı bir metin kutusudur. Sorulursa açıkça söyleyin.
+Bilinen sınır: bloklar bütün olarak seçilir, ama bir seçim bir bloğun ortasından başlayıp diğerinin ortasında bitemez, çünkü her blok ayrı bir metin kutusudur. Sorulursa açıkça söyleyin.
 
 ## 9. Bu planda ne doğrulandı?
 
 - **Çalıştırılarak:** `core/` sözleşmesinin tamamı geçici kodla yazıldı ve görev dosyalarındaki 14 otomatik testin hepsi geçti (Python 3.14). Geçici kod projede değil; siz kendi kodunuzu yazacaksınız.
 - **Belgelerden:** Planda geçen wxPython bileşen ve olaylarının varlığı.
 - **A kısmı:** Otomatik testlerin ve ölçümlerin sonucu günlükte (`gunluk/2026-12-25.md`).
-- **Henüz değil:** B'nin pencereleri ve iki kısmın birlikte çalışması.
+- **Birlikte:** `a/notion-kapsam` ve `b/asama-4` geçici kopyada birleştirildi; kayıt, arama, sayfa geçişi ve pano çalıştı. Eksik olan `extra` sütunu `GOREV-B.md` 1. iş.
+- **Henüz değil:** Bölüm 7'deki elle testler ve `.exe` paketi.
 
 ## 10. Ekip büyürse
 

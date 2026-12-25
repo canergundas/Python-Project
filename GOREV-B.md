@@ -1,156 +1,55 @@
 # B kısmı: Veri ve pencere
 
-Önce `PLAN.md` dosyasını okuyun; sözleşme ve ortak testler orada.
+**Dosyalar:** `main.py`, `core/store.py`, `ui/main_frame.py`, `ui/sidebar.py`, `ui/board.py`, `demo_data.py`, `tests/test_store.py`
 
-**Sorumluluk:** Notların saklanması ve editörün çevresindeki her şey. Veritabanı, ana pencere, sayfa ağacı, arama, pano.
+Aşama 0-4 `b/asama-4` dalında bitti. İki dal geçici bir kopyada birleştirilip denendi (25 Aralık 2026): çakışma yok, gerçek editör pencereye kendiliğinden takılıyor, kayıt, arama ve pano çalışıyor. **Tek eksik:** girinti, renk ve kalın/italik kaydedilmiyor (1. iş).
 
-**Dosyalar:** `main.py`, `core/store.py`, `ui/main_frame.py`, `ui/sidebar.py`, `ui/board.py`, `tests/test_store.py`
-
-**A'yı beklemeden çalışma:** Gerçek editör gelene kadar sağ tarafa düz bir `wx.TextCtrl` koyun: her satır bir metin bloğu olsun. Sözleşme aynı kaldığı için sonra yalnızca bu parça değişir.
+## Başlamadan
 
 ```powershell
-.venv\Scripts\python main.py deneme.db
+git fetch
+git switch -c b/asama-5 origin/b/asama-4
+git merge origin/a/notion-kapsam
+.venv\Scripts\python -m unittest
 ```
 
-Kendi otomatik testleriniz:
+## 1. Blokların bütün bilgisini kaydetme (önce bu)
 
-```powershell
-.venv\Scripts\python -m unittest tests.test_store
-```
+Blokların artık girintisi, rengi ve yazı biçimi var. Hepsi tek sütunda durur; içine bakmanız gerekmez.
 
-## Aşama 0: Store
-
-- [ ] Tablolar (aşağıda) ve her bağlantıda `PRAGMA foreign_keys = ON`
-- [ ] Sayfa işlemleri; `move_page` kendi altına taşımayı reddeder
-- [ ] `save_blocks`: sayfanın bloklarını siler ve yeniden yazar, ikisi tek işlemde (`with self.db:`)
-- [ ] Değerler her zaman `?` ile verilir, SQL metnine eklenmez
-
-```sql
-CREATE TABLE page (
-  id        INTEGER PRIMARY KEY,
-  parent_id INTEGER REFERENCES page(id) ON DELETE CASCADE,
-  title     TEXT    NOT NULL DEFAULT '',
-  pos       INTEGER NOT NULL DEFAULT 0,
-  status    TEXT,                         -- pano sütunu; panoda değilse NULL
-  deleted   INTEGER NOT NULL DEFAULT 0    -- çöp kutusu
-);
-CREATE TABLE block (
-  id      INTEGER PRIMARY KEY,
-  page_id INTEGER NOT NULL REFERENCES page(id) ON DELETE CASCADE,
-  type    TEXT    NOT NULL,
-  text    TEXT    NOT NULL DEFAULT '',
-  checked INTEGER NOT NULL DEFAULT 0,
-  extra   TEXT    NOT NULL DEFAULT '{}',  -- girinti, renk gibi alanlar; içine bakmanız gerekmez
-  pos     INTEGER NOT NULL
-);
-```
-
-`extra` sütununu A'nın kodu doldurur ve okur; blok özellikleri artsa da tablo değişmez:
-
-- **Kaydederken:** `(block.type, block.text, block.checked, block.extra())`
-- **Okurken:** `Block.load(type, text, checked, extra)`
-
-**Otomatik test** (her test geçici bir klasörde yeni dosya açar)
+- [ ] `block` tablosuna sütun: `extra TEXT NOT NULL DEFAULT '{}'`
+- [ ] Var olan `notlar.db` dosyaları: `CREATE TABLE IF NOT EXISTS` eski tabloya sütun eklemez. `PRAGMA table_info(block)` ile bakın, `extra` yoksa `ALTER TABLE block ADD COLUMN ...` çalıştırın
+- [ ] `save_blocks`: `extra` sütununa `block.extra()` yazılır
+- [ ] `load_blocks`: satır `Block.load(type, text, checked, extra)` ile bloğa çevrilir
 
 | Test | Beklenen |
 |---|---|
-| `test_roundtrip` | Kaydet, kapat, aç: bloklar birebir aynı (`==`); "ığüşöçİ", girinti ve renk dahil |
-| `test_failed_save` | Kaydın ortasında hata çıkarsa eski içerik duruyor |
-| `test_tree` | Sayfa kendine veya alt sayfasına taşınamaz; silinince alt sayfalar ve bloklar da gider |
+| `test_roundtrip` | Şu blok da aynen dönüyor: `Block("todo", "iç", True, indent=1, color="red", styles="11")` |
+| `test_old_file` | `extra` sütunu olmayan eski dosya açılıyor, notlar duruyor |
 
-**Elle test:** `Store` ile bir dosya oluşturun, programı kapatıp aynı dosyayı yeniden açın. Sayfalar duruyor olmalı.
+## 2. Editörün hazır özelliklerini menüye bağlama
 
-## Aşama 1: Pencere, sayfa ağacı, otomatik kayıt
+- [ ] **Markdown dışa aktar:** `to_markdown(title, blocks)` metin döndürür; `wx.FileDialog` ile `.md` olarak UTF-8 kaydedin
+- [ ] **Markdown içe aktar:** `from_markdown(text)` blok listesi döndürür; yeni sayfa açıp `save_blocks` ile yazın
+- [ ] **Koyu tema:** `editor.set_theme(DARK)` ya da `LIGHT` (`ui/theme.py`). Pencerenin geri kalanı da renklerini buradan alsın; tasarım seçilince renkler değişebilir
+- [ ] `SimpleEditor` ve `try / except ImportError` kalksın. Editörde bir hata olursa bunu gizler, düz metin kutusu açılır
 
-- [ ] Ana pencere: solda `Sidebar`, sağda editör (`wx.SplitterWindow`)
-- [ ] Sayfa ağacı (`wx.TreeCtrl`): ekleme, alt sayfa ekleme, adlandırma, onaylı silme
-- [ ] Otomatik kayıt (`wx.Timer.StartOnce`): son tuştan 0,8 sn sonra
-- [ ] Sayfa değişirken ve pencere kapanırken beklemeden kayıt
-- [ ] İlk açılışta veri klasörünü ve boş bir sayfa oluşturma
+## 3. Sayfalar için yeni Store fonksiyonları
 
-**Otomatik test:** Aşama 0 testleri yeniden geçiyor.
+Sırayla yapın; her biri testiyle birlikte biter. `pages()` aynı dört değeri döndürmeye devam etsin, yoksa ağaç ve pano bozulur.
 
-**Elle test**
+| Fonksiyon | Ne yapar | Arayüzde |
+|---|---|---|
+| `duplicate_page(page_id)` | Sayfayı, alt sayfalarını ve bloklarını kopyalar; yeni sayfanın id'sini döndürür. Tek işlemde (`with self.db:`), yarım kopya kalmaz | Sağ tık: "Çoğalt" |
+| `page_path(page_id)` | En üstten bu sayfaya kadar `(id, title)` listesi | Editörün üstünde "Dersler / Python / Notlar" yolu |
+| `set_favorite(page_id, value)` ve `favorites()` | `page` tablosuna `favorite` sütunu; `favorites()` çöpte olmayanların `(id, title)` listesi | Ağacın üstünde favoriler |
+| `move_page(page_id, parent_id, before_id=None)` | `before_id` verilirse sayfa onun önüne girer ve kardeşlerin `pos` değeri yeniden yazılır; verilmezse bugünkü gibi sona gider | Ağaçta sıralama |
 
-| Yapılacak | Beklenen |
-|---|---|
-| Üç seviye iç içe sayfa ekle, programı kapat ve aç | Ağaç aynı |
-| Alt sayfası olan sayfayı sil, "Hayır" de | Hiçbir şey silinmez |
-| Aynısını "Evet" ile yap | Sayfa ve altındakiler gider, başka bir sayfa açılır |
-| Bütün sayfaları sil | Program çökmez, yeni sayfa eklenebilir |
-| Sayfa adını boş bırak | Ağaçta "Adsız" görünür |
+Sonra, yeni Store fonksiyonu gerekmeden: Ctrl+K ile hızlı geçiş (`search` sonucundan sayfa açma).
 
-Sonra A ile birlikte: `PLAN.md` bölüm 7, Aşama 1. Geçici metin kutusu yerine `Editor` bu aşamada takılır.
+## Şimdilik başlamayın
 
-## Aşama 2: Arama, sayfa taşıma, hatalar
-
-- [ ] `fold()`: `İ`, `I`, `ı` harflerini `i` yapar, kalanı küçültür. Python'un `lower()` metodu tek başına Türkçe aramada yetmez
-- [ ] `search`: `fold`'u `create_function` ile SQLite'a tanıtın, `instr` ile arayın. Hiç bloğu olmayan sayfada `text` NULL gelir ve `fold` hata verir; `coalesce(text, '')` kullanın
-- [ ] Aramadan önce bekleyen kaydı yazma
-- [ ] Sonuç listesi; tıklayınca sayfa açılır
-- [ ] Ağaçta sürükleyerek sayfa taşıma
-- [ ] Kayıt hatasında mesaj; yazı ekranda kalır ve yeniden denenir. Bağlantıyı `timeout=1` ile açın, yoksa kilitli dosyada pencere 5 saniye donar
-
-**Otomatik test**
-
-| Test | Beklenen |
-|---|---|
-| `test_search` | "ısı" → "ISI", "istanbul" → "İstanbul", "%50" düz yazı gibi aranır; boş arama sonuç vermez; bir sayfa bir kez çıkar; bloksuz sayfa hata vermez |
-
-**Elle test**
-
-| Yapılacak | Beklenen |
-|---|---|
-| Sayfayı kendi alt sayfasının üstüne sürükle | Açıklayıcı mesaj, ağaç değişmez |
-| Arama kutusunu temizle | Ağaç geri gelir |
-| Veri dosyasını başka bir programda kilitle ve yaz | Mesaj çıkar, yazı kaybolmaz; kilit kalkınca kaydedilir |
-
-Sonra A ile birlikte: Aşama 2 birleştirme testleri.
-
-## Aşama 3: Sağlamlaştırma ve ilk paket
-
-- [ ] Menüler: yeni sayfa, ara, geri al / yinele (`Editor.undo()` / `redo()`)
-- [ ] Sunum için örnek içerik üreten küçük bir Python betiği
-- [ ] README: kurulum ve çalıştırma
-- [ ] PyInstaller ile ilk `.exe`. Paket sorunları sona kalmasın
-
-**Otomatik test:** `test_document` ve `test_store` birlikte geçiyor.
-
-**Elle test**
-
-| Yapılacak | Beklenen |
-|---|---|
-| Menüdeki her komutu bir kez çalıştır | Hepsi çalışır |
-| 100 sayfalık dosyayı aç | Ağaç ve arama takılmaz |
-| Pencereyi küçült ve büyüt | Hiçbir parça kaybolmaz |
-| README'yi boş bir klasörde adım adım uygula | Program açılır |
-
-Sonra A ile birlikte: Aşama 3 birleştirme testleri. **Bundan sonrası ek özellik.**
-
-## Aşama 4: Pano ve çöp kutusu
-
-- [ ] Pano: açık sayfanın alt sayfaları üç sütunda kart olur. Yeni tablo gerekmez, sütun bilgisi `status` alanındadır
-- [ ] `Store.set_status(page_id, status)`; kartı sürükleyince çağrılır
-- [ ] Çöp kutusu: silme artık `trash_page` çağırır ve `deleted = 1` yapar; sayfayla birlikte **bütün alt sayfaları** işaretler
-- [ ] Geri yükleme ve onaylı kalıcı silme
-
-**Otomatik test**
-
-| Test | Beklenen |
-|---|---|
-| `test_status` | Durum kaydedilir, kapatıp açınca aynı |
-| `test_trash` | Silinen sayfa ve altındakiler listede ve aramada çıkmaz; geri yüklenince hepsi içeriğiyle döner; üst sayfası çöpteyse en üste gelir |
-| `test_tree` | Kalıcı silmede alt sayfalar ve bloklar da gider |
-
-**Elle test**
-
-| Yapılacak | Beklenen |
-|---|---|
-| Kartı her sütuna sürükle, kapat ve aç | Son sütunda duruyor |
-| Kartı sütunların dışına bırak | Eski yerinde kalır |
-| Alt sayfası olmayan sayfada panoyu aç | Boş sütunlar ve "kart ekle" görünür |
-
-Önce panoyu bitirin; süre kalırsa çöp kutusuna geçin.
+Notion tarzı veritabanı (tablo görünümü, özellikler, filtre) ve sayfalar arası bağlantı iki kısmı da etkiler. `main` dalında çalışan bir sürüm olunca birlikte planlayacağız: `KAPSAM.md` bölüm 4-5.
 
 ## Sunumda size gelebilecek sorular
 
@@ -159,3 +58,4 @@ Sonra A ile birlikte: Aşama 3 birleştirme testleri. **Bundan sonrası ek özel
 - SQL sorgularında neden `?` kullandınız?
 - İç içe sayfalar tabloda nasıl tutuluyor?
 - Arama "ISI" ile "ısı"yı nasıl eşleştiriyor?
+- `extra` neden ayrı sütunlar değil de tek metin? Eski dosyalar nasıl açılıyor?
