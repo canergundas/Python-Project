@@ -267,6 +267,19 @@ class PopupTest(FrameCase):
         pages.GetEventHandler().ProcessEvent(event)
         self.assertEqual(list(self.frame.page_titles()), [self.alfa, self.ic])
 
+    def test_question_keeps_popup_open(self):
+        dialog = TrashDialog(self.frame, self.store)
+        self.addCleanup(dialog.Destroy)
+        closed = []
+        dialog.close = lambda: closed.append(True)
+        dialog.IsActive = lambda: False
+        dialog.Disable()    # soru kutusu açıkken wx böyle yapar
+        dialog.close_if_left()
+        self.assertEqual(closed, [])
+        dialog.Enable()
+        dialog.close_if_left()
+        self.assertEqual(closed, [True])
+
     def test_trash(self):
         self.frame.sidebar.delete_page(self.beta)
         self.frame.sidebar.delete_page(self.alfa)

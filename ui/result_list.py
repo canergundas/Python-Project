@@ -139,9 +139,13 @@ class SearchPopup(wx.Dialog):
 
     def on_activate(self, event):
         event.Skip()
-        # Kendi açtığı soru kutusu da pencereyi pasif yapar; o zaman kapanmamalı
-        if not event.GetActive() and self.IsEnabled():
-            wx.CallAfter(lambda: self and self.close())
+        if not event.GetActive():
+            wx.CallAfter(self.close_if_left)
+
+    def close_if_left(self):
+        # Kendi açtığı soru kutusu da pencereyi pasif yapar; o açıkken bu pencere kilitlidir (IsEnabled False)
+        if self and self.IsEnabled() and not self.IsActive():
+            self.close()
 
     def on_key(self, event):
         key = event.GetKeyCode()
