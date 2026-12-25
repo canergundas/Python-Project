@@ -23,7 +23,8 @@ SCHEMA = (
         title     TEXT    NOT NULL DEFAULT '',
         pos       INTEGER NOT NULL DEFAULT 0,
         status    TEXT,
-        deleted   INTEGER NOT NULL DEFAULT 0
+        deleted   INTEGER NOT NULL DEFAULT 0,
+        favorite  INTEGER NOT NULL DEFAULT 0
     )
     """,
     """
@@ -33,9 +34,15 @@ SCHEMA = (
         type    TEXT    NOT NULL,
         text    TEXT    NOT NULL DEFAULT '',
         checked INTEGER NOT NULL DEFAULT 0,
-        pos     INTEGER NOT NULL
+        pos     INTEGER NOT NULL,
+        extra   TEXT    NOT NULL DEFAULT '{}'
     )
     """,
+)
+# (tablo, sütun, tanım): eski dosyalarda olmayan sütunlar
+NEW_COLUMNS = (
+    ("block", "extra", "TEXT NOT NULL DEFAULT '{}'"),
+    ("page", "favorite", "INTEGER NOT NULL DEFAULT 0"),
 )
 
 
@@ -47,6 +54,11 @@ class Store:
         with self.db:
             for sql in SCHEMA:
                 self.db.execute(sql)
+            for table, column, definition in NEW_COLUMNS:
+                # CREATE TABLE IF NOT EXISTS var olan tabloya sütun eklemez
+                names = [row[1] for row in self.db.execute(f"PRAGMA table_info({table})")]
+                if column not in names:
+                    self.db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
     def _next_pos(self, parent_id):
         row = self.db.execute(
@@ -97,28 +109,42 @@ class Store:
                 (parent_id, pos, page_id),
             )
 
+    def favorites(self):
+        return self.db.execute(
+            "SELECT id, title FROM page "
+            "WHERE favorite = 1 AND deleted = 0 "
+            "ORDER BY pos, id"
+        ).fetchall()
+
+    def set_favorite(self, page_id, value):
+        with self.db:
+            self.db.execute(
+                "UPDATE page SET favorite = ? WHERE id = ?",
+                (int(value), page_id),
+            )
+
     def delete_page(self, page_id):
         with self.db:
             self.db.execute("DELETE FROM page WHERE id = ?", (page_id,))
 
     def load_blocks(self, page_id):
         rows = self.db.execute(
-            "SELECT type, text, checked "
+            "SELECT type, text, checked, extra "
             "FROM block "
             "WHERE page_id = ? "
             "ORDER BY pos",
             (page_id,),
         ).fetchall()
-        return [Block(type=t, text=txt, checked=bool(chk)) for t, txt, chk in rows]
+        return [Block.load(*row) for row in rows]
 
     def save_blocks(self, page_id, blocks):
         with self.db:
             self.db.execute("DELETE FROM block WHERE page_id = ?", (page_id,))
             for pos, block in enumerate(blocks):
                 self.db.execute(
-                    "INSERT INTO block (page_id, type, text, checked, pos) "
-                    "VALUES (?, ?, ?, ?, ?)",
-                    (page_id, block.type, block.text, int(block.checked), pos),
+                    "INSERT INTO block (page_id, type, text, checked, pos, extra) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (page_id, block.type, block.text, int(block.checked), pos, block.extra()),
                 )
 
     def search(self, text):

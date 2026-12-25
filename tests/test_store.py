@@ -24,6 +24,7 @@ class TestStore(unittest.TestCase):
             Block(type="todo", text="Görev 1", checked=True),
             Block(type="todo", text="Görev 2", checked=False),
             Block(type="code", text="print('ığüşöçİ')"),
+            Block("todo", "iç", True, indent=1, color="red", styles="11"),
         ]
         self.store.save_blocks(page_id, blocks)
         self.store.close()
@@ -151,6 +152,41 @@ class TestStore(unittest.TestCase):
         self.store.restore_page(root)
         self.assertEqual(self.store.load_blocks(root), [Block(text="Proje özeti")])
         self.assertEqual(self.store.search("Proje"), [(root, "Proje")])
+
+    def test_favorites(self):
+        a, b = (self.store.add_page(None, title) for title in "ab")
+        self.store.set_favorite(b, True)
+        self.assertEqual(self.store.favorites(), [(b, "b")])
+        self.store.trash_page(b)
+        self.assertEqual(self.store.favorites(), [])
+        self.store.restore_page(b)
+        self.store.set_favorite(b, False)
+        self.assertEqual(self.store.favorites(), [])
+
+    def test_old_file(self):
+        """extra ve favorite sütunları yokken yazılmış dosya açılır, notlar durur."""
+        path = os.path.join(self.tmpdir.name, "old.db")
+        db = sqlite3.connect(path)
+        db.executescript("""
+            CREATE TABLE page (id INTEGER PRIMARY KEY, parent_id INTEGER REFERENCES page(id) ON DELETE CASCADE,
+                title TEXT NOT NULL DEFAULT '', pos INTEGER NOT NULL DEFAULT 0, status TEXT,
+                deleted INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE block (id INTEGER PRIMARY KEY, page_id INTEGER NOT NULL REFERENCES page(id) ON DELETE CASCADE,
+                type TEXT NOT NULL, text TEXT NOT NULL DEFAULT '', checked INTEGER NOT NULL DEFAULT 0, pos INTEGER NOT NULL);
+            INSERT INTO page (id, title) VALUES (1, 'Eski');
+            INSERT INTO page (id, title, deleted) VALUES (2, 'Çöpteki', 1);
+            INSERT INTO block (page_id, type, text, checked, pos) VALUES (1, 'todo', 'not', 1, 0);
+        """)
+        db.close()
+        for _ in range(2):    # ikinci açılışta sütunlar zaten var
+            old = Store(path)
+            self.assertEqual(old.load_blocks(1), [Block("todo", "not", True)])
+            old.close()
+        old = Store(path)
+        self.assertEqual(old.favorites(), [])
+        old.restore_page(2)
+        self.assertEqual(len(old.pages()), 2)
+        old.close()
 
 
 if __name__ == "__main__":
