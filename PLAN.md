@@ -25,7 +25,7 @@ Web'in tek belirgin üstünlüğü görünüm. Karşılığında projenin en ön
 
 ## 2. Kapsam
 
-Notion'un özelliklerinin tam listesi, hangilerini yaptığımız ve yapmayacaklarımız: [KAPSAM.md](KAPSAM.md). Bölüm 1-3 A'nın, Bölüm 4 B'nin işi. Bölüm 5'i (veritabanı) A yazdı, pencereye B bağlar.
+Bundan sonrası için: [GELISTIRME.md](GELISTIRME.md). Notion'un özelliklerinin tam listesi, hangilerini yaptığımız ve yapmayacaklarımız: [KAPSAM.md](KAPSAM.md). Bölüm 1-3 A'nın, Bölüm 4 B'nin işi. Bölüm 5'i (veritabanı) A yazdı, pencereye B bağlar.
 
 ## 3. Kullanılan araçlar
 

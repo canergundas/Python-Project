@@ -29,6 +29,9 @@ Geliştirme Linux'ta, Wine içinde yapılıyor. Aşağıdakiler orada görüleme
 - [ ] Menü ya da biçim çubuğu açıkken yazı kutusunun odağı ve seçimi kaybolmuyor
 - [ ] Ekran görüntüsü alıp Ctrl+V ile yapıştırma; görselin kenarından boyutlandırma
 - [ ] Takvimde kartı başka güne sürükleme
+- [ ] 200 bloklu sayfanın açılış ve Enter süresi (Wine'da 5 ve 0,7 saniye)
+- [ ] Tabloya AltGr ile `@ # { €` yazma; tablo varken Ctrl+Z
+- [ ] Tarih seçici ve satır sayfasındaki özelliklere tıklama
 - [ ] Yüzde 125 ve 150 ekran ölçeğinde görünüş
 
 ## Elle deneme

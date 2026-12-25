@@ -31,13 +31,14 @@ Bu bölüm A'nın her gönderiminde yenilenir. Eski kayıtlar `gunluk/` klasör�
 | `ui/menu.py` | Bütün menülerin tek sınıfı |
 | `main.py` | Yedek ve kullanılmayan görselleri silme burada, pencere açılmadan önce |
 | `KAPSAM.md` | Notion'dan kalan farklar |
+| `GELISTIRME.md` | Bundan sonra yapılabilecekler, sırasıyla |
 
 **Sana düşen**
 
 - Yeni işe `a/notion-kapsam` dalından başla. `main_frame.py` ve `sidebar.py` içinde büyük değişiklik yapma; görünüşü A sürdürüyor, yoksa yine çakışır
 - `Store.is_favorite` ve `Store.page_path` pencerede kullanılmıyor (`PageList.favorites` ve `PageList.path` aynı işi bellekten yapıyor). Kalabilir ya da silinebilir
 
-**Denenmeyen:** Mac. Gerçek fare ve klavyeyle uzun kullanım.
+**Denenmeyen:** Mac. `.exe` paketi. Windows'ta görünüş (liste `GOREV-A.md` içinde). Gerçek fare ve klavyeyle uzun kullanım.
 
 ## Pencere nasıl işliyor
 

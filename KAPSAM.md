@@ -72,6 +72,15 @@ Markdown'da karşılığı olmayanlar dışa aktarınca kaybolur: altı çizili,
 
 İçindekiler `/` menüsünde ✔. Basit tablo ve görsel (dosyadan ya da panodan) ✔.
 
+## Kalan farklar
+
+- Görünüm ayarları (filtre, sıralama) bütün görünümlerde ortak; Notion'da her görünümün kendi ayarı var.
+- Tablo sütunlarının yeri ve genişliği saklanmaz, altta toplam satırı yok.
+- Özellik ve satır değişiklikleri Ctrl+Z ile geri alınmaz.
+- Satır yan panelde değil, tam sayfada açılır.
+- Basit tablonun hücrelerinde kalın, italik gibi biçimler yok.
+- Çok büyük basit tablolar (yaklaşık 200 hücreden sonra) yavaşlar.
+
 ## Yapılmayacaklar
 
 | Özellik | Neden |
