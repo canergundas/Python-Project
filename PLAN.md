@@ -148,6 +148,7 @@ Herkes kendi dosyalarını bölüm 5'teki imzalarla oluşturur. `Block` hazır.
 ### Git düzeni
 
 - Dallar: `a/asama-1`, `b/asama-1` gibi. `main` her zaman çalışır.
+- A her gönderimde `GOREV-B.md` başındaki "Son güncelleme" bölümünü yeniler: ne değişti, B neye bakmalı, B'ye ne düşüyor.
 - Aşama testleri geçince birleştirin. Birleştirmeden önce diğeri kodu okur ve kendi cümleleriyle anlatır.
 
 ## 7. Birleştirme testleri

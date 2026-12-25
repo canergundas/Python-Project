@@ -38,6 +38,7 @@ Aşama 0-4 bitti (`b/asama-4`). Sıradaki işler `GOREV-B.md` içinde: önce blo
 
 ## Çalışma kuralları
 
+- Her oturumun başında `git fetch` çalıştır, `origin/a/notion-kapsam` içindeki `GOREV-B.md` dosyasının "Son güncelleme" bölümünü oku ve bana özetle. Yeni bir şey varsa dalıma birleştirmeyi öner.
 - Her seferinde tek iş yap. Başlamadan önce ne yapacağını kısaca anlat.
 - `GOREV-B.md`'deki testleri yaz ve çalıştır, sonucu göster. Testler geçmeden işi bitmiş sayma.
 - Sonra ekranda denenecekleri bana sırayla yaptır ve sonuçlarımı bekle. Ben onaylamadan sonraki işe geçme.

@@ -1,13 +1,29 @@
 # B kısmı: Veri ve pencere
 
-## Caner'e not (25 Aralık 2026)
+## Son güncelleme: 25 Aralık 2026
 
-Eline sağlık, `b/asama-4` ile editör sorunsuz birleşti. Sıradaki işler aşağıda, ilk iş `extra` sütunu.
+Bu bölüm A'nın her gönderiminde yenilenir. Eski kayıtlar `gunluk/` klasöründe.
 
-Başlamadan iki şeyi yaz:
+**Eklenen ve değişen**
 
-1. **Aşağıdaki kararlar sana uyuyor mu?** Bunlar şimdilik öneri; itirazın ya da eklemek istediğin varsa başlamadan konuşalım.
-2. **Mac mi Windows mu kullanıyorsun?** Editör yalnızca Windows'ta denendi. Mac kullanıyorsan orada da denememiz gerekir.
+- **Bloklar:** başlık 3, ayraç, açılır liste, bilgi kutusu, Tab ile iç içe bloklar
+- **Düzenleme:** blok seçme, kopyala/yapıştır, çoğaltma, renk, ⋮⋮ menüsü
+- **Yazı:** kalın, italik, altı ve üstü çizili, kod, tıklanabilir web adresi
+- **Markdown:** `from_markdown(text)` eklendi, artık içe aktarma da yapılabilir
+- **Sözleşme:** `Block.extra()` ve `Block.load(...)` eklendi (`PLAN.md` bölüm 5)
+
+**Bakman gerekenler**
+
+| Dosya | Neye bak |
+|---|---|
+| `core/document.py` | Yalnızca `Block` sınıfı: `extra()` ve `load()`. Kaydederken bunları kullanacaksın |
+| `core/markdown.py` | `to_markdown` ve `from_markdown`; menüye bağlayacaksın |
+| `ui/theme.py` | `LIGHT` ve `DARK` renkleri. Çini tasarımı uygulanıyor, renkler değişecek |
+| `KAPSAM.md` | Notion'un hangi özelliklerini yapıyoruz, hangilerini yapmıyoruz |
+
+**Sana düşen:** 1. iş (`extra` sütunu). O bitene kadar girinti, renk ve kalın/italik sayfa yeniden açılınca kayboluyor.
+
+**Denenmeyen:** Editör yalnızca Windows'ta çalıştırıldı. Mac'te açarsan gördüğün farkları yaz.
 
 **Dosyalar:** `main.py`, `core/store.py`, `ui/main_frame.py`, `ui/sidebar.py`, `ui/board.py`, `demo_data.py`, `tests/test_store.py`
 
@@ -22,7 +38,7 @@ git merge origin/a/notion-kapsam
 .venv\Scripts\python -m unittest
 ```
 
-## Önerilen kararlar
+## Kararlar
 
 - **Tasarım: Çini.** Lacivert kenar çubuğu, turkuaz işaretler, kırmızı alıntı çizgisi, tırnaklı başlıklar. Renkleri A `ui/theme.py` içinde hazırlıyor; kenar çubuğu, pano ve pencere bunları kullanacak. Kendi renginizi yazmayın, dosya gelene kadar 1. ve 3. işle ilerleyin.
 - **Masaüstü, internetsiz, tek kullanıcı.** Hesap, paylaşım, yorum ve yapay zekâ yok. Tam liste: `KAPSAM.md`.
