@@ -214,7 +214,7 @@ class TableTest(ViewCase):
             self.check_screen()
         self.assertEqual(self.view.data.rows(self.page)[0].values,
                          {1: "Bitti", 2: "2026-12-31", 3: "3.5", 4: "İğne", 5: "1"})
-        self.assertEqual(self.cells(), [["Yeni ad", "Bitti", "31.12.2026", "3,5", "İğne", "1"]])
+        self.assertEqual(self.cells(), [["Yeni ad", "Bitti", "31 Aralık 2026", "3,5", "İğne", "1"]])
         self.assertEqual(self.changes, 1)
         self.edit(0, 5, "")
         self.edit(0, 1, "")
@@ -226,7 +226,7 @@ class TableTest(ViewCase):
         self.edit(0, 2, "1.1.2026")
         self.edit(0, 2, "yarın")
         self.assertEqual(len(self.errors), 1)
-        self.assertEqual(self.cells()[0][2], "01.01.2026")
+        self.assertEqual(self.cells()[0][2], "1 Ocak 2026")
         self.check_screen()
 
     def test_open_edit_saved_on_page_change(self):
@@ -439,9 +439,9 @@ class ListBoardTest(ViewCase):
         self.edit(0, 1, "Bitti")
         self.edit(0, 2, "31.12.2026")
         self.choose_view("list")
-        self.assertEqual(self.view.lists[0][0].cards, [("a", [("Bitti", "green_back"), ("31.12.2026", "")]), (UNTITLED, [])])
+        self.assertEqual(self.view.lists[0][0].cards, [("a", [("Bitti", "green_back"), ("31 Aralık 2026", "")]), (UNTITLED, [])])
         self.choose_view("board")
-        self.assertEqual(self.view.lists[2][0].cards, [("a", [("31.12.2026", "")])])    # sütunun değeri yinelenmez
+        self.assertEqual(self.view.lists[2][0].cards, [("a", [("31 Aralık 2026", "")])])    # sütunun değeri yinelenmez
         durum = self.database().properties[0]
         self.assertEqual([tag_color(durum, value) for value in ("Yapılacak", "Bitti", "silinmiş")],
                          ["red_back", "green_back", "gray_back"])

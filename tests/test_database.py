@@ -31,6 +31,7 @@ class ValueTest(unittest.TestCase):
         for property, text, stored in (
                 (TEXT, "  a  ", "a"), (NUMBER, "3,5", "3.5"), (NUMBER, "3.5", "3.5"), (NUMBER, "-10", "-10"),
                 (NUMBER, " ", ""), (DATE, "31.12.2026", "2026-12-31"), (DATE, "2026-12-31", "2026-12-31"),
+                (DATE, "5 Ocak 2027", "2027-01-05"), (DATE, "31 ARALIK 2026", "2026-12-31"), (DATE, "1 mayıs 2026", "2026-05-01"),
                 (DATE, "1.2.2026", "2026-02-01"), (DATE, "", ""), (CHECK, "1", "1"), (CHECK, "0", ""), (CHECK, "", ""),
                 (SELECT, "Açık", "Açık"), (SELECT, "", "")):
             self.assertEqual(parse_value(property, text), stored, (property.type, text))
@@ -43,7 +44,7 @@ class ValueTest(unittest.TestCase):
             self.assertTrue(str(caught.exception).endswith((".", "2026")))
 
     def test_show(self):
-        self.assertEqual(show_value(DATE, "2026-12-31"), "31.12.2026")
+        self.assertEqual(show_value(DATE, "2026-12-31"), "31 Aralık 2026")
         self.assertEqual(show_value(DATE, ""), "")
         self.assertEqual(show_value(NUMBER, "3.5"), "3,5")
         self.assertEqual((show_value(CHECK, "1"), show_value(CHECK, "")), ("✓", ""))
@@ -90,7 +91,7 @@ class ViewTest(unittest.TestCase):
         dates = ["2026-01-01", "2026-12-31", ""]
         self.check_filter(3, dates, "<", "2026-06-01", [0])
         self.check_filter(3, dates, ">", "2026-06-01", [1])
-        self.check_filter(3, dates, "contains", "31.12", [1])
+        self.check_filter(3, dates, "contains", "31 ara", [1])
         self.check_filter(4, ["1", ""], "is", "1", [0])
         self.check_filter(4, ["1", ""], "is", "", [1])
         self.check_filter(5, ["Açık", "Eski"], "is", "Açık", [0])

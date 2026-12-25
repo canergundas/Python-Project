@@ -12,6 +12,7 @@ from core.links import fold
 TYPES = ("text", "number", "select", "date", "checkbox")
 VIEWS = ("table", "list", "board")
 TITLE = 0    # filtre ve sıralamada başlığın özellik numarası
+MONTHS = ("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
 ALPHABET = "abcçdefgğhıijklmnoöpqrsştuüvwxyz"
 
 SCHEMA = (
@@ -64,9 +65,12 @@ def parse_value(property, text):
             raise ValueError(f"'{text}' bir sayı değil.")
         return text.replace(",", ".")
     if property.type == "date":
+        digits = fold(text)
+        for number, month in enumerate(MONTHS, 1):    # "5 Ocak 2027" -> "5.1.2027"
+            digits = re.sub(rf"\s+{fold(month)}\s+", f".{number}.", digits)
         for pattern in ("%d.%m.%Y", "%Y-%m-%d"):
             try:
-                return datetime.strptime(text, pattern).date().isoformat()
+                return datetime.strptime(digits, pattern).date().isoformat()
             except ValueError:
                 pass
         raise ValueError(f"'{text}' bir tarih değil. Örnek: 31.12.2026")
@@ -83,7 +87,7 @@ def show_value(property, stored):
         return stored.replace(".", ",")
     if property.type == "date" and stored:
         year, month, day = stored.split("-")
-        return f"{day}.{month}.{year}"
+        return f"{int(day)} {MONTHS[int(month) - 1]} {year}"
     return stored
 
 
@@ -203,6 +207,16 @@ class DatabaseStore:
         with self.db:
             self.db.execute("DELETE FROM value WHERE database_id = ?", (page_id,))
             self.db.execute("DELETE FROM database WHERE page_id = ?", (page_id,))
+
+    def copy(self, source, target):
+        """Çoğaltılan sayfaya veritabanı ayarlarını ve değerleri de verir. İki sayfanın alt sayfaları aynı sıradadır."""
+        database = self.load(source)
+        if database:
+            self.save(target, database)
+        for old, new in zip(self.rows(source), self.rows(target)):
+            for property_id, value in old.values.items():
+                self.set_value(target, new.id, property_id, value)
+            self.copy(old.id, new.id)
 
     def rows(self, page_id):
         found = {}
