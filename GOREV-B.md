@@ -1,54 +1,56 @@
 # B kısmı: Veri ve pencere
 
-## Son güncelleme: 25 Aralık 2026
+## Son güncelleme: 26 Aralık 2026
 
 Bu bölüm A'nın her gönderiminde yenilenir. Eski kayıtlar `gunluk/` klasöründe.
 
 **Eklenen ve değişen**
 
+- **Pencere (yeni):** kenar çubuğu, üst çubuk, Ctrl+K, çöp kutusu ve favoriler Notion görünüşünde; veritabanı, sürüm geçmişi ve sayfa bağlantıları pencereye bağlandı. Senin `b/asama-4` kodun da artık bu dalda
 - **Görünüş (yeni):** Çini kalktı, editör Notion'un koyu temasıyla açılıyor. Çizilmiş onay kutuları, sayfa adı, `+` düğmesi, boş satır ipuçları, bölümlü `/` menüsü
 - **Bloklar:** başlık 3, ayraç, açılır liste, bilgi kutusu, Tab ile iç içe bloklar
 - **Düzenleme:** blok seçme, kopyala/yapıştır, çoğaltma, renk, ⋮⋮ menüsü
 - **Yazı:** kalın, italik, altı ve üstü çizili, kod, tıklanabilir web adresi
 - **Markdown:** `from_markdown(text)` eklendi, artık içe aktarma da yapılabilir
-- **Sayfa bağlantıları (yeni):** `[[` ile bağlantı, `/` menüsünden alt sayfa ve içindekiler. Pencereye bağlanması 6. iş
-- **Veritabanı (yeni):** bir sayfa tablo, liste ya da pano olabiliyor; alt sayfaları satır oluyor. Pencereye bağlanması 5. iş
-- **Sürüm geçmişi (yeni):** sayfanın eski hâllerini saklar, eskisine döner. Pencereye bağlanması 4. iş
+- **Sayfa bağlantıları (yeni):** `[[` ile bağlantı, `/` menüsünden alt sayfa ve içindekiler.
+- **Veritabanı (yeni):** bir sayfa tablo, liste ya da pano olabiliyor; alt sayfaları satır oluyor.
+- **Sürüm geçmişi (yeni):** sayfanın eski hâllerini saklar, eskisine döner.
 - **Sözleşme:** `Block.extra()` ve `Block.load(...)` eklendi (`PLAN.md` bölüm 5)
 
 **Bakman gerekenler**
 
 | Dosya | Neye bak |
 |---|---|
-| `core/document.py` | Yalnızca `Block` sınıfı: `extra()` ve `load()`. Kaydederken bunları kullanacaksın |
-| `core/markdown.py` | `to_markdown` ve `from_markdown`; menüye bağlayacaksın |
-| `core/history.py`, `ui/history_dialog.py` | Kaç dakikada bir sürüm açıldığı ve `HistoryDialog`; menüye bağlayacaksın |
+| `core/document.py` | Yalnızca `Block` sınıfı: `extra()` ve `load()`. `Store` kaydederken bunları kullanıyor |
+| `core/markdown.py` | `to_markdown` ve `from_markdown`; "⋯" menüsünden çağrılıyor |
+| `core/history.py`, `ui/history_dialog.py` | Kaç dakikada bir sürüm açıldığı ve `HistoryDialog`; "⋯" menüsünden açılıyor |
 | `ui/database_view.py` | `DatabaseView(parent, store, on_open, on_change)`, `show(page_id)` ve `commit()`. `Store`'dan yalnızca `add_page`, `rename_page`, `trash_page` ve `db` kullanır |
 | `ui/theme.py` | `LIGHT` ve `DARK` renkleri. Notion'un koyu teması. `icon()` ince çizgili simgeleri verir |
+| `ui/main_frame.py`, `ui/sidebar.py` | Senin dosyaların, büyük ölçüde değişti. Hocaya anlatacağın için baştan oku |
+| `ui/page_list.py`, `ui/top_bar.py`, `ui/page_menu.py`, `ui/quick_find.py`, `ui/trash_dialog.py` | Pencerenin yeni parçaları |
 | `KAPSAM.md` | Notion'un hangi özelliklerini yapıyoruz, hangilerini yapmıyoruz |
-
-**Pencere hazır (yeni):** Notion görünüşlü pencere, 1, 4, 5 ve 6. işler, favoriler, Ctrl+K, geri/ileri ve geri yükleme dışındaki hatalar `claude/notion-pencere-93bb9b` dalında; işaretli maddeler orada bitti. Yeni dosyalar: `ui/page_list.py`, `ui/top_bar.py`, `ui/page_menu.py`, `ui/result_list.py`, `ui/quick_find.py`, `ui/trash_dialog.py`, `ui/dialogs.py`. `ui/board.py` artık bağlı değil: pano, veritabanı görünümü oldu.
 
 **Sana düşen:** `core/store.py` içinde üçü, testleriyle: `duplicate_page`, `move_page(..., before_id=None)` ve üst sayfayı geri yükleme hatası. `before_id` bitince `ui/page_list.py` içindeki `CAN_ORDER` değerini `True` yapın; sürükleyerek sıralama arayüzde hazır.
 
-**Denenmeyen:** Editör yalnızca Windows'ta çalıştırıldı. Mac'te açarsan gördüğün farkları yaz.
+**Bilmen gereken:** `ui/board.py` duruyor ama bağlı değil, çünkü pano artık veritabanı görünümü. `SimpleEditor` kalktı.
+
+**Denenmeyen:** Gerçek fare ve klavyeyle uzun kullanım. Program yalnızca Windows'ta çalıştırıldı. Mac'te açarsan gördüğün farkları yaz.
 
 **Dosyalar:** `main.py`, `core/store.py`, `ui/main_frame.py`, `ui/sidebar.py`, `ui/board.py`, `demo_data.py`, `tests/test_store.py`
 
-Aşama 0-4 `b/asama-4` dalında bitti. İki dal geçici bir kopyada birleştirilip denendi (25 Aralık 2026): çakışma yok, gerçek editör pencereye kendiliğinden takılıyor, kayıt, arama ve pano çalışıyor. **Tek eksik:** girinti, renk ve kalın/italik kaydedilmiyor (1. iş).
+Aşama 0-4 `b/asama-4` dalında bitti ve `a/notion-kapsam` dalına alındı. Yeni işe oradan başlayın.
 
 ## Başlamadan
 
 ```powershell
 git fetch
-git switch -c b/asama-5 origin/b/asama-4
-git merge origin/a/notion-kapsam
+git switch -c b/asama-5 --no-track origin/a/notion-kapsam
 .venv\Scripts\python -m unittest
 ```
 
 ## Kararlar
 
-- **Tasarım: Notion'un koyu teması.** Çini'den vazgeçildi. Renkleri ve ölçüleri A `ui/theme.py` içinde hazırlıyor; pencere ve kenar çubuğunun Notion görünüşü de A'da hazırlanıyor. **`main_frame.py` ve `sidebar.py` içinde büyük değişikliğe başlamayın**, yoksa aynı yeri ikimiz birden yazarız. O gelene kadarki işiniz "Son güncelleme" bölümünde.
+- **Tasarım: Notion'un koyu teması.** Çini'den vazgeçildi. Renkleri ve ölçüleri A `ui/theme.py` içinde hazırlıyor; pencerenin görünüşünü de A sürdürüyor. **`main_frame.py` ve `sidebar.py` içinde büyük değişikliğe başlamayın**, yoksa aynı yeri ikimiz birden yazarız. İşiniz "Son güncelleme" bölümünde.
 - **Masaüstü, internetsiz, tek kullanıcı.** Hesap, paylaşım, yorum ve yapay zekâ yok. Tam liste: `KAPSAM.md`.
 - **Yazı biçimi ve renk A'nın verisi.** `Store` bunları okumadan `extra` sütununda saklar.
 - **Veritabanı, sürüm geçmişi ve sayfa bağlantıları A'da.** Kendi tablolarını kendileri kurar, `Store` değişmez.
