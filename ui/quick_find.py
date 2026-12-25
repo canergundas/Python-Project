@@ -9,10 +9,10 @@ HEIGHT = 460
 
 
 class QuickFind(SearchPopup):
-    def __init__(self, parent, store, page_list, recent):
-        """page_list: sayfaların adını, üst sayfasını ve simgesini bilen PageList; recent: son açılan sayfaların id'leri."""
+    def __init__(self, parent, store, page_list):
+        """page_list: sayfaların üst sayfasını ve simgesini bilen PageList."""
         super().__init__(parent, "Ara", "Sayfalarda ara…", (QUICK_WIDTH, HEIGHT), font_size=13.5)
-        self.store, self.page_list, self.recent = store, page_list, recent
+        self.store, self.page_list = store, page_list
         self.page_id = None    # seçilen sayfa
         area = parent.GetScreenRect()
         self.SetPosition((area.x + (area.width - QUICK_WIDTH) // 2, area.y + area.height // 8))
@@ -21,14 +21,16 @@ class QuickFind(SearchPopup):
     def search(self):
         query = self.box.GetValue().strip()
         try:
-            ids = [id for id, title in self.store.search(query)] if query else self.recent
+            found = self.store.find(query) if query else [(id, title, "", "") for id, title in self.store.recent()]
         except StoreError as err:
             self.show_pages([], f"Arama yapılamadı: {err}")
             return
-        titles, parents = self.page_list.titles, self.page_list.parents
-        pages = [(id, titles[id], (titles[parents[id]].strip() or "Adsız") if parents[id] else "",
-                  self.page_list.icon(id)) for id in ids]
+        pages = [(id, title, line or self.parent_title(id), self.page_list.icon(id)) for id, title, line, edited in found]
         self.show_pages(pages, "Sonuç yok" if not pages else "" if query else "Son açılanlar")
+
+    def parent_title(self, id):
+        parent = self.page_list.parents[id]
+        return (self.page_list.titles[parent].strip() or "Adsız") if parent else ""
 
     def pick(self, page_id):
         self.page_id = page_id

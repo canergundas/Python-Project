@@ -21,10 +21,10 @@ class TrashDialog(SearchPopup):
         self.search()
 
     def search(self):
-        rows = self.store.trashed_pages()
+        rows, icons = self.store.trashed_pages(), self.store.icons()
         titles = {id: title.strip() or "Adsız" for id, parent, title in rows + [row[:3] for row in self.store.pages()]}
         query = fold(self.box.GetValue().strip())
-        pages = [(id, title, titles.get(parent, ""), "page") for id, parent, title in rows if query in fold(titles[id])]
+        pages = [(id, title, titles.get(parent, ""), icons.get(id, "page")) for id, parent, title in rows if query in fold(titles[id])]
         self.show_pages(pages, "Enter geri yükler, Delete kalıcı siler" if pages else "Sonuç yok" if query else "Çöp kutusu boş")
 
     def pick(self, page_id):

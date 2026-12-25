@@ -359,11 +359,11 @@ class TestStore(unittest.TestCase):
         page = self.store.add_page(None, "Sayfa")
         self.store.save_blocks(page, [Block(text="eski")])
         other = sqlite3.connect(self.db_path, isolation_level=None)
-        self.addCleanup(other.close)
         other.execute("BEGIN IMMEDIATE")
         with self.assertRaises(sqlite3.OperationalError):
             self.store.save_blocks(page, [Block(text="yeni")])
         other.execute("ROLLBACK")
+        other.close()    # Windows açık dosyayı sildirmez; tearDown klasörü siliyor
         self.assertEqual(self.store.load_blocks(page), [Block(text="eski")])
         self.store.save_blocks(page, [Block(text="yeni")])
         self.assertEqual(self.store.load_blocks(page), [Block(text="yeni")])

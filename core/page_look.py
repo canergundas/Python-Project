@@ -1,5 +1,5 @@
-"""Sayfanın görünüşü: simgesi, kapağı, yazı tipi ve genişliği. Kendi tablosunda durur, Store değişmez."""
-from dataclasses import astuple, dataclass
+"""Sayfanın görünüşü: kapağı, yazı tipi ve genişliği kendi tablosunda, simgesi Store'un page tablosunda durur."""
+from dataclasses import dataclass
 
 
 @dataclass
@@ -12,22 +12,22 @@ class Look:
 
 
 class LookStore:
-    def __init__(self, db):
-        self.db = db
-        with db:
-            db.execute("CREATE TABLE IF NOT EXISTS page_look (page_id INTEGER PRIMARY KEY REFERENCES page(id) "
-                       "ON DELETE CASCADE, icon TEXT, cover TEXT, font TEXT, small INTEGER, wide INTEGER)")
+    def __init__(self, store):
+        self.store, self.db = store, store.db
+        with self.db:
+            self.db.execute("CREATE TABLE IF NOT EXISTS page_look (page_id INTEGER PRIMARY KEY REFERENCES page(id) "
+                            "ON DELETE CASCADE, cover TEXT, font TEXT, small INTEGER, wide INTEGER)")
 
     def load(self, page_id):
-        row = self.db.execute("SELECT icon, cover, font, small, wide FROM page_look WHERE page_id = ?", (page_id,)).fetchone()
-        return Look(*row[:3], bool(row[3]), bool(row[4])) if row else Look()
+        icon = self.store.icons().get(page_id, "")
+        row = self.db.execute("SELECT cover, font, small, wide FROM page_look WHERE page_id = ?", (page_id,)).fetchone()
+        return Look(icon, row[0], row[1], bool(row[2]), bool(row[3])) if row else Look(icon)
 
     def save(self, page_id, look):
+        self.store.set_icon(page_id, look.icon)
         with self.db:
-            self.db.execute("INSERT OR REPLACE INTO page_look VALUES (?, ?, ?, ?, ?, ?)", (page_id, *astuple(look)))
-
-    def icons(self):
-        return dict(self.db.execute("SELECT page_id, icon FROM page_look WHERE icon != ''"))
+            self.db.execute("INSERT OR REPLACE INTO page_look VALUES (?, ?, ?, ?, ?)",
+                            (page_id, look.cover, look.font, look.small, look.wide))
 
     def copy(self, source, target):
         """Çoğaltılan sayfanın ve iç sayfalarının görünüşü. İki sayfanın alt sayfaları aynı sıradadır."""

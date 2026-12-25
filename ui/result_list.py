@@ -10,13 +10,13 @@ BUTTON = 28
 
 
 class ResultList(wx.VListBox):
-    """Satırda simge, sayfa adı, soluk üst sayfa adı ve varsa sağda düğmeler."""
+    """Satırda simge, sayfa adı, soluk not (üst sayfa ya da bulunan satır) ve varsa sağda düğmeler."""
 
     def __init__(self, parent, on_pick, buttons=()):
         """on_pick(id): satıra tıklanınca. buttons: (simge, işlev(id)) listesi, soldan sağa."""
         super().__init__(parent, style=wx.BORDER_NONE)
         self.on_pick, self.buttons = on_pick, buttons
-        self.pages = []    # (id, ad, üst sayfa adı, simge)
+        self.pages = []    # (id, ad, soluk not, simge)
         self.SetBackgroundColour(theme["popup"])
         color_scrollbar(self, theme)
         self.Bind(wx.EVT_MOTION, self.on_motion)
@@ -59,7 +59,7 @@ class ResultList(wx.VListBox):
         pass    # zemini OnDrawItem çizer
 
     def OnDrawItem(self, dc, rect, n):
-        id, title, parent, icon = self.pages[n]
+        id, title, note, icon = self.pages[n]
         box = wx.Rect(rect.x + GAP, rect.y, rect.width - 2 * GAP, rect.height)
         right = box.x + box.width - GAP
         if self.IsSelected(n):
@@ -75,10 +75,10 @@ class ResultList(wx.VListBox):
         title = title.strip() or "Adsız"
         draw_text(dc, title, wx.Rect(x, box.y, right - x, box.height))
         x += min(dc.GetTextExtent(title).width, right - x)
-        if parent and right - x > 40:
+        if note and right - x > 40:
             dc.SetFont(ui_font(9))
             dc.SetTextForeground(theme["faint"])
-            draw_text(dc, " — " + parent, wx.Rect(x, box.y, right - x, box.height))
+            draw_text(dc, " — " + note.replace("\n", " "), wx.Rect(x, box.y, right - x, box.height))
 
 
 class SearchPopup(wx.Dialog):

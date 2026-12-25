@@ -35,7 +35,7 @@ class MainFrame(wx.Frame):
 
         self.store = store
         self.history = History(store.db)
-        self.looks, self.images = LookStore(store.db), ImageStore(store.db)
+        self.looks, self.images = LookStore(store), ImageStore(store.db)
         self.look = Look()         # açık sayfanın simgesi, kapağı ve yazı tipi
         self.current_page_id = None
         self.document = None
@@ -250,6 +250,7 @@ class MainFrame(wx.Frame):
             self.place += 1
             self.visited[self.place:] = [page_id]
             self.settings.set("page", page_id)
+            self.store.mark_opened(page_id)
         self.sidebar.list.show_current(page_id)
         self._show_path()
         return True
@@ -344,9 +345,7 @@ class MainFrame(wx.Frame):
     def open_search(self):
         if not self.save_now():    # son yazılanlar da aransın
             return
-        titles = self.page_titles()
-        recent = [id for id in dict.fromkeys(reversed(self.visited)) if id in titles]
-        with QuickFind(self, self.store, self.sidebar.list, recent) as dialog:
+        with QuickFind(self, self.store, self.sidebar.list) as dialog:
             dialog.ShowModal()
             page_id = dialog.page_id
         if page_id is not None:

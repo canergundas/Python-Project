@@ -301,15 +301,16 @@ class PopupTest(FrameCase):
         dialog.on_key(event)
 
     def test_quick_find(self):
-        dialog = QuickFind(self.frame, self.store, self.frame.sidebar.list, [self.alfa])
+        dialog = QuickFind(self.frame, self.store, self.frame.sidebar.list)
         self.addCleanup(dialog.Destroy)
         dialog.EndModal = lambda code: None    # pencere testte modal açılmaz
         self.assertEqual([page[0] for page in dialog.list.pages], [self.alfa])
         dialog.box.SetValue("YAZI")
-        self.assertEqual([page[1:3] for page in dialog.list.pages], [("Alfa", ""), ("İç", "Alfa"), ("Beta", "")])
+        self.assertEqual({page[1:3] for page in dialog.list.pages},
+                         {("Alfa", "alfa yazısı"), ("İç", "iç yazı"), ("Beta", "beta yazısı")})
         self.press(dialog, wx.WXK_DOWN)
         self.press(dialog, wx.WXK_RETURN)
-        self.assertEqual(dialog.page_id, self.ic)
+        self.assertEqual(dialog.page_id, dialog.list.pages[1][0])
         dialog.box.SetValue("olmayan")
         self.assertEqual(dialog.message.GetLabel(), "Sonuç yok")
 

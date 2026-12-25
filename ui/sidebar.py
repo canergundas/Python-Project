@@ -109,7 +109,7 @@ class Sidebar(wx.Panel):
     def refresh(self):
         pages = self.store.pages()
         databases = {row[0] for row in pages if self.frame.is_database(row[0])}
-        self.list.show_pages(pages, self.store.favorites(), databases, self.frame.looks.icons())
+        self.list.show_pages(pages, self.store.favorites(), databases, self.store.icons())
 
     def change(self, action, *values):
         """Açık sayfayı kaydeder, Store işlemini yapar ve listeyi yeniler. Hata olursa söyler ve None döndürür."""

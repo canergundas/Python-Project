@@ -28,17 +28,17 @@ class LookStoreTest(unittest.TestCase):
     def setUp(self):
         self.store = Store(":memory:")
         self.addCleanup(self.store.close)
-        self.looks = LookStore(self.store.db)
+        self.looks = LookStore(self.store)
 
     def test_save_and_load(self):
         page = self.store.add_page(None, "A")
         self.assertEqual(self.looks.load(page), Look())
         look = Look("📚", "blue-purple", "serif", True, True)
         self.looks.save(page, look)
-        self.assertEqual(LookStore(self.store.db).load(page), look)
-        self.assertEqual(self.looks.icons(), {page: "📚"})
+        self.assertEqual(LookStore(self.store).load(page), look)
+        self.assertEqual(self.store.icons(), {page: "📚"})
         self.looks.save(page, Look())
-        self.assertEqual(self.looks.icons(), {})
+        self.assertEqual(self.store.icons(), {})
 
     def test_duplicated_page_keeps_looks(self):
         page = self.store.add_page(None, "A")
