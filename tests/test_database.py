@@ -3,6 +3,8 @@ import sqlite3
 import unittest
 
 from core.database import TITLE, Database, DatabaseStore, Property, Row, parse_value, show_value
+from core.document import Block
+from core.store import Store
 
 PAGE = ("CREATE TABLE page (id INTEGER PRIMARY KEY, parent_id INTEGER REFERENCES page(id) ON DELETE CASCADE, "
         "title TEXT NOT NULL DEFAULT '', pos INTEGER NOT NULL DEFAULT 0, status TEXT, deleted INTEGER NOT NULL DEFAULT 0)")
@@ -12,10 +14,11 @@ NUMBER = Property(2, "Sayı", "number")
 DATE = Property(3, "Tarih", "date")
 CHECK = Property(4, "Tamam", "checkbox")
 SELECT = Property(5, "Durum", "select", ["Açık", "Kapalı"])
+MULTI = Property(6, "Etiket", "multi_select", ["Ev", "Ev işi", "Okul"])
 
 
 def database(**settings):
-    return Database([TEXT, NUMBER, DATE, CHECK, SELECT], **settings)
+    return Database([TEXT, NUMBER, DATE, CHECK, SELECT, MULTI], **settings)
 
 
 def rows(property_id, *values):
@@ -33,12 +36,12 @@ class ValueTest(unittest.TestCase):
                 (NUMBER, " ", ""), (DATE, "31.12.2026", "2026-12-31"), (DATE, "2026-12-31", "2026-12-31"),
                 (DATE, "5 Ocak 2027", "2027-01-05"), (DATE, "31 ARALIK 2026", "2026-12-31"), (DATE, "1 mayıs 2026", "2026-05-01"),
                 (DATE, "1.2.2026", "2026-02-01"), (DATE, "", ""), (CHECK, "1", "1"), (CHECK, "0", ""), (CHECK, "", ""),
-                (SELECT, "Açık", "Açık"), (SELECT, "", "")):
+                (SELECT, "Açık", "Açık"), (SELECT, "", ""), (MULTI, "Okul\nEv", "Ev\nOkul"), (MULTI, "", "")):
             self.assertEqual(parse_value(property, text), stored, (property.type, text))
 
     def test_invalid(self):
         for property, text in ((NUMBER, "abc"), (NUMBER, "nan"), (NUMBER, "1.2.3"), (DATE, "31.02.2026"),
-                               (DATE, "dün"), (CHECK, "evet"), (SELECT, "Yok")):
+                               (DATE, "dün"), (CHECK, "evet"), (SELECT, "Yok"), (MULTI, "Ev\nYok")):
             with self.assertRaises(ValueError, msg=text) as caught:
                 parse_value(property, text)
             self.assertTrue(str(caught.exception).endswith((".", "2026")))
@@ -49,13 +52,14 @@ class ValueTest(unittest.TestCase):
         self.assertEqual(show_value(NUMBER, "3.5"), "3,5")
         self.assertEqual((show_value(CHECK, "1"), show_value(CHECK, "")), ("✓", ""))
         self.assertEqual(show_value(TEXT, "a.b"), "a.b")
+        self.assertEqual(show_value(MULTI, "Ev\nOkul"), "Ev, Okul")
 
 
 class ViewTest(unittest.TestCase):
     def check_sort(self, property_id, values, ascending):
         found = rows(property_id, *values)
         for descending in (False, True):
-            result = database(sort=(property_id, descending)).visible_rows(found)
+            result = database(sorts=[(property_id, descending)]).visible_rows(found)
             filled = [row.values[property_id] for row in result if property_id in row.values]
             self.assertEqual(filled, ascending[::-1] if descending else ascending)
             self.assertEqual([row.values for row in result[len(filled):]], [{}] * (len(values) - len(ascending)))
@@ -69,13 +73,13 @@ class ViewTest(unittest.TestCase):
 
     def test_sort_checkbox_and_title(self):
         found = rows(4, "1", "", "1")
-        self.assertEqual(ids(database(sort=(4, False)).visible_rows(found)), [1, 0, 2])
-        self.assertEqual(ids(database(sort=(4, True)).visible_rows(found)), [0, 2, 1])
+        self.assertEqual(ids(database(sorts=[(4, False)]).visible_rows(found)), [1, 0, 2])
+        self.assertEqual(ids(database(sorts=[(4, True)]).visible_rows(found)), [0, 2, 1])
         found = [Row(1, "", {}), Row(2, "b", {}), Row(3, "a", {})]
-        self.assertEqual(ids(database(sort=(TITLE, False)).visible_rows(found)), [3, 2, 1])
+        self.assertEqual(ids(database(sorts=[(TITLE, False)]).visible_rows(found)), [3, 2, 1])
 
     def check_filter(self, property_id, values, operator, wanted, expected):
-        found = database(filter=(property_id, operator, wanted)).visible_rows(rows(property_id, *values))
+        found = database(filters=[(property_id, operator, wanted)]).visible_rows(rows(property_id, *values))
         self.assertEqual(ids(found), expected, (operator, wanted))
 
     def test_filters(self):
@@ -96,10 +100,41 @@ class ViewTest(unittest.TestCase):
         self.check_filter(4, ["1", ""], "is", "", [1])
         self.check_filter(5, ["Açık", "Eski"], "is", "Açık", [0])
 
+    def test_opposite_and_multi_filters(self):
+        self.check_filter(1, ["kara", "ak", ""], "is not", "ak", [0, 2])
+        self.check_filter(1, ["kara", "ak", ""], "does not contain", "ar", [1, 2])
+        tags = ["Ev işi", "Ev\nOkul", ""]
+        self.check_filter(6, tags, "contains", "Ev", [1])    # "Ev işi" başka bir seçenek
+        self.check_filter(6, tags, "does not contain", "Ev", [0, 2])
+
+    def test_many_filters_and_sorts(self):
+        found = [Row(1, "b", {2: "1"}), Row(2, "a", {2: "2"}), Row(3, "a", {2: "1"}), Row(4, "c", {}), Row(5, "a", {2: "3"})]
+        self.assertEqual(ids(database(sorts=[(2, True), (TITLE, False)]).visible_rows(found)), [5, 2, 3, 1, 4])
+        self.assertEqual(ids(database(sorts=[(TITLE, False), (2, True)]).visible_rows(found)), [5, 2, 3, 1, 4])
+        both = database(filters=[(TITLE, "is", "a"), (2, "<", "3"), (99, "is", "x")])
+        self.assertEqual(ids(both.visible_rows(found)), [2, 3])
+
+    def test_month(self):
+        found = rows(3, "2027-02-01", "2027-02-28", "2027-02-01", "", "2027-03-01")
+        weeks = database().month(found, 2027, 2)
+        self.assertEqual([len(week) for week in weeks], [7] * 4)
+        self.assertEqual((weeks[0][0][0].isoformat(), ids(weeks[0][0][1])), ("2027-02-01", [0, 2]))
+        self.assertEqual((weeks[3][6][0].isoformat(), ids(weeks[3][6][1])), ("2027-02-28", [1]))
+        march = database().month(found, 2027, 3)
+        self.assertEqual(ids(march[0][0][1]), [4])
+        other = Property(7, "Bitiş", "date")
+        self.assertEqual(Database([DATE, other], date=7).date_property(), other)
+        self.assertEqual(Database([TEXT]).month(found, 2027, 2)[0][0][1], [])    # tarih özelliği yok
+
+    def test_old_config(self):
+        """Tek filtre ve tek sıralamalı eski kayıt açılıyor."""
+        old = '{"properties": [], "view": "list", "filter": [1, "is", "x"], "sort": null, "group": 1}'
+        self.assertEqual(Database.from_json(old), Database([], "list", [(1, "is", "x")], [], 1))
+
     def test_filter_title_and_deleted_property(self):
         found = [Row(1, "Elma", {}), Row(2, "armut", {})]
-        self.assertEqual(ids(database(filter=(TITLE, "contains", "EL")).visible_rows(found)), [1])
-        lost = database(filter=(99, "is", "x"), sort=(99, True))
+        self.assertEqual(ids(database(filters=[(TITLE, "contains", "EL")]).visible_rows(found)), [1])
+        lost = database(filters=[(99, "is", "x")], sorts=[(99, True)])
         self.assertEqual(ids(lost.visible_rows(found)), [1, 2])
         self.assertEqual(database().visible_rows([]), [])
 
@@ -112,7 +147,7 @@ class ViewTest(unittest.TestCase):
         self.assertIsNone(Database([TEXT], group=1).group_property())
 
     def test_json_and_new(self):
-        made = database(view="board", filter=(1, "is", "ç"), sort=(2, True), group=5)
+        made = database(view="board", filters=[(1, "is", "ç"), (2, ">", "3")], sorts=[(2, True), (1, False)], group=5, date=3)
         self.assertEqual(Database.from_json(made.to_json()), made)
         new = Database.new()
         self.assertEqual([(p.name, p.type, p.options) for p in new.properties],
@@ -124,7 +159,7 @@ class ViewTest(unittest.TestCase):
 
 class StoreTest(unittest.TestCase):
     def test_row_moved_to_other_database(self):
-        other = Database([Property(1, "Fiyat", "number")], sort=(1, False))
+        other = Database([Property(1, "Fiyat", "number")], sorts=[(1, False)])
         self.store.save(5, other)
         self.store.set_value(1, 2, 1, "Bitti")
         self.db.execute("UPDATE page SET parent_id = 5 WHERE id = 2")
@@ -214,6 +249,48 @@ class StoreTest(unittest.TestCase):
         self.db.execute("DELETE FROM page WHERE id = 5")
         self.assertEqual(self.values(), [])
         self.assertIsNone(self.store.load(5))
+
+    def test_rename_multi_option(self):
+        tags = Property(3, "Etiket", "multi_select", ["Ev", "Ev işi", "Okul"])
+        self.database.properties.append(tags)
+        self.database.filters = [(3, "contains", "Ev"), (1, "is", "Ev")]
+        self.store.set_value(1, 2, 3, "Ev\nOkul")
+        self.store.set_value(1, 3, 3, "Ev işi")
+        self.store.rename_option(1, self.database, 3, "Ev", "Okul")    # iki seçenek birleşir
+        values = {row.id: row.values.get(3) for row in self.store.rows(1)}
+        self.assertEqual((values[2], values[3]), ("Okul", "Ev işi"))
+        self.assertEqual(tags.options, ["Okul", "Ev işi"])
+        self.assertEqual(self.store.load(1).filters, [(3, "contains", "Okul"), (1, "is", "Ev")])
+
+
+class RealStoreTest(unittest.TestCase):
+    """page ve block tablolarının gerçeği gereken işler."""
+
+    def setUp(self):
+        self.pages = Store(":memory:")
+        self.addCleanup(self.pages.close)
+        self.store = DatabaseStore(self.pages.db)
+        self.page = self.pages.add_page(None, "Liste")
+        self.store.save(self.page, database())
+
+    def test_add_rows(self):
+        first = self.pages.add_page(self.page, "ilk")
+        self.store.add_rows(self.page, [("a", {2: "5", 1: ""}), ("b", {})])
+        found = self.store.rows(self.page)
+        self.assertEqual([(row.title, row.values) for row in found], [("ilk", {}), ("a", {2: "5"}), ("b", {})])
+        self.assertEqual(found[0].id, first)
+
+    def test_add_rows_all_or_nothing(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.store.add_rows(self.page, [("a", {}), (None, {})])
+        self.assertEqual(self.store.rows(self.page), [])
+
+    def test_previews(self):
+        a, b, gone = (self.pages.add_page(self.page, title) for title in "abc")
+        self.pages.save_blocks(a, [Block("h1", "Baş"), Block(), Block("page", "bağlantı"), Block(text="y" * 300)])
+        self.pages.save_blocks(gone, [Block(text="z")])
+        self.pages.trash_page(gone)
+        self.assertEqual(self.store.previews(self.page), {a: "Baş\n" + "y" * 196})
 
 
 if __name__ == "__main__":
