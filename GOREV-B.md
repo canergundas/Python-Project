@@ -13,6 +13,13 @@ git merge origin/a/notion-kapsam
 .venv\Scripts\python -m unittest
 ```
 
+## Alınan kararlar
+
+- **Tasarım: Çini.** Lacivert kenar çubuğu, turkuaz işaretler, kırmızı alıntı çizgisi, tırnaklı başlıklar. Renkleri A `ui/theme.py` içinde hazırlıyor; kenar çubuğu, pano ve pencere bunları kullanacak. Kendi renginizi yazmayın, dosya gelene kadar 1. ve 3. işle ilerleyin.
+- **Masaüstü, internetsiz, tek kullanıcı.** Hesap, paylaşım, yorum ve yapay zekâ yok. Tam liste: `KAPSAM.md`.
+- **Yazı biçimi ve renk A'nın verisi.** `Store` bunları okumadan `extra` sütununda saklar.
+- **Veritabanı görünümleri ve sayfa bağlantıları ertelendi.** Önce `main` dalında çalışan bir sürüm.
+
 ## 1. Blokların bütün bilgisini kaydetme (önce bu)
 
 Blokların artık girintisi, rengi ve yazı biçimi var. Hepsi tek sütunda durur; içine bakmanız gerekmez.
@@ -31,7 +38,8 @@ Blokların artık girintisi, rengi ve yazı biçimi var. Hepsi tek sütunda duru
 
 - [ ] **Markdown dışa aktar:** `to_markdown(title, blocks)` metin döndürür; `wx.FileDialog` ile `.md` olarak UTF-8 kaydedin
 - [ ] **Markdown içe aktar:** `from_markdown(text)` blok listesi döndürür; yeni sayfa açıp `save_blocks` ile yazın
-- [ ] **Koyu tema:** `editor.set_theme(DARK)` ya da `LIGHT` (`ui/theme.py`). Pencerenin geri kalanı da renklerini buradan alsın; tasarım seçilince renkler değişebilir
+- [ ] **Koyu tema:** `editor.set_theme(DARK)` ya da `LIGHT` (`ui/theme.py`). Pencerenin geri kalanı da renklerini buradan alır
+- [ ] **Çini tasarımı:** A'nın renkleri gelince kenar çubuğu, arama kutusu, düğmeler ve panoya uygulayın
 - [ ] `SimpleEditor` ve `try / except ImportError` kalksın. Editörde bir hata olursa bunu gizler, düz metin kutusu açılır
 
 ## 3. Sayfalar için yeni Store fonksiyonları
