@@ -100,6 +100,22 @@ class Sidebar(wx.Panel):
     def move_page(self, page_id, parent_id, *before):
         self.change(self.store.move_page, page_id, parent_id, *before)
 
+    def duplicate_page(self, page_id):
+        copy = self.change(self.copy_page, page_id)
+        if copy is not None:
+            self.frame.open_page(copy)
+
+    def copy_page(self, page_id):
+        """Kopyayı aslının hemen altına koyar."""
+        parent = self.list.parents[page_id]
+        siblings = self.list.children[parent]
+        copy = self.store.duplicate_page(page_id)
+        self.frame.database_view.data.copy(page_id, copy)
+        below = siblings[siblings.index(page_id) + 1:]
+        if below:
+            self.store.move_page(copy, parent, below[0])
+        return copy
+
     def toggle_favorite(self, page_id):
         self.change(self.store.set_favorite, page_id, page_id not in self.list.favorites)
 
@@ -116,6 +132,7 @@ class Sidebar(wx.Panel):
             ("Favorilerden çıkar" if favorite else "Favorilere ekle", lambda: self.toggle_favorite(page_id)),
             None,
             ("İç sayfa ekle", lambda: self.add_page(page_id)),
+            ("Çoğalt", lambda: self.duplicate_page(page_id)),
             ("Yeniden adlandır\tF2", lambda: self.list.edit_title(page_id)),
             None,
             ("Çöp kutusuna taşı\tDel", lambda: self.delete_page(page_id)),

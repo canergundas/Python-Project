@@ -1,6 +1,5 @@
 """Sayfa listesini ekran dışındaki gerçek bir pencerede, fare ve tuş olayları göndererek sınar."""
 import unittest
-from unittest.mock import patch
 
 import wx
 
@@ -97,15 +96,22 @@ class PageListTest(unittest.TestCase):
         self.assertIn("Beta", self.titles())
         self.click(1, arrow)
         self.assertNotIn("Beta", self.titles())
-        self.click(2, arrow)
+        self.click(3, arrow)
         self.assertIn("İç sayfa yok", self.titles())
         self.click(0)
         self.assertEqual(self.titles(), [PRIVATE])
 
+    def test_database_rows_are_hidden(self):
+        self.list.show_pages(PAGES + [(6, 4, "Satır", None), (7, 6, "Satırın içi", None)], [], {4})
+        self.open(4)
+        self.assertNotIn("Satır", self.titles())
+        self.assertEqual(self.list.part_at(2, self.list.arrow_x(self.list.rows[2])), "")    # açma oku yok
+        self.list.show_current(7)
+        self.assertEqual(self.list.rows[self.list.GetSelection()].id, 4)
+
     def test_drag(self):
         self.drag(3, 1)          # Epsilon, Alfa'nın içine
-        with patch("ui.page_list.CAN_ORDER", True):
-            self.drag(3, 1, y=3)     # Alfa'nın önüne
+        self.drag(3, 1, y=3)     # Alfa'nın önüne
         self.assertEqual(self.actions.calls[0], ("move_page", 5, 1))
         self.assertEqual(self.actions.calls[1], ("move_page", 5, None, 1))
         self.drag(1, 10)         # listenin altındaki boşluğa

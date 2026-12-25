@@ -11,8 +11,6 @@ FAVORITES, PRIVATE = "Favoriler", "Özel"
 INDENT = 12          # her iç sayfa bu kadar sağdan başlar
 BUTTON = 24          # "⋯", "+" ve açma okunun genişliği
 DRAG_START = 5       # fare bu kadar piksel oynayınca tıklama sürüklemeye döner
-# shortcut: Store.move_page henüz before_id almıyor, sayfa yalnızca başka sayfanın içine taşınır; alınca True yapın
-CAN_ORDER = False
 ENTER = (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
 
 
@@ -88,7 +86,7 @@ class PageList(wx.VListBox):
         for id in ids:
             icon = "database" if id in self.databases else "page"
             self.rows.append(Row("page", section, id, self.titles[id], depth, icon))
-            if (section, id) in self.open:
+            if (section, id) in self.open and id not in self.databases:    # veritabanının satırları listede durmaz
                 if id in self.children:
                     self.add_rows(section, self.children[id], depth + 1)
                 else:
@@ -106,7 +104,8 @@ class PageList(wx.VListBox):
         return found
 
     def show_current(self, id):
-        """Açık sayfayı işaretler; kapalı dalların içindeyse üst sayfaları açar."""
+        """Açık sayfayı işaretler; kapalı dalların içindeyse üst sayfaları açar. Satırsa veritabanı işaretlenir."""
+        id = next((parent for parent in self.path(id) if parent in self.databases), id)
         self.current = id
         self.open.update((PRIVATE, parent) for parent in self.path(id)[:-1])
         self.build()
@@ -151,7 +150,7 @@ class PageList(wx.VListBox):
                 right -= BUTTON
                 draw_icon(dc, name, wx.Rect(right, box.y, BUTTON, box.height), theme["faint"])
         if row.kind == "page":
-            name = row.icon if not lit else "down" if row.key in self.open else "right"
+            name = row.icon if not lit or row.id in self.databases else "down" if row.key in self.open else "right"
             draw_icon(dc, name, wx.Rect(x, box.y, BUTTON, box.height), theme["faint"])
         if row.kind != "section":
             x += BUTTON + 4
@@ -174,7 +173,7 @@ class PageList(wx.VListBox):
         i = (self.GetClientSize().width - GAP - x) // BUTTON
         if 0 <= i < len(self.buttons(row)):
             return self.buttons(row)[i]
-        if row.kind == "page" and 0 <= x - self.arrow_x(row) < BUTTON:
+        if row.kind == "page" and row.id not in self.databases and 0 <= x - self.arrow_x(row) < BUTTON:
             return "arrow"
         return ""
 
@@ -213,7 +212,7 @@ class PageList(wx.VListBox):
             self.Refresh()
 
     def drop_at(self, point):
-        """Satır "içine" demektir (CAN_ORDER açıksa üst üçte biri "önüne"); bırakılamayan yerde None."""
+        """Satır "içine", satırın üst üçte biri "önüne" demektir; bırakılamayan yerde None."""
         n = self.VirtualHitTest(point.y)
         if not self.GetClientRect().Contains(point):
             return None
@@ -223,7 +222,7 @@ class PageList(wx.VListBox):
         if row.section != PRIVATE or self.rows[self.pressed[0]].id in self.path(row.id):
             return None        # sayfa kendisinin ya da kendi iç sayfasının altına giremez
         top = sum(self.OnGetRowHeight(i) for i in range(self.GetVisibleRowsBegin(), n))
-        return n, CAN_ORDER and row.kind == "page" and point.y - top < ROW_HEIGHT // 3
+        return n, row.kind == "page" and point.y - top < ROW_HEIGHT // 3
 
     def on_release(self, event):
         event.Skip()

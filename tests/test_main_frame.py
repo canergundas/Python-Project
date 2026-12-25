@@ -134,6 +134,16 @@ class PageTest(FrameCase):
         self.assertEqual(len(self.questions), 1)
         self.assertIn(self.beta, self.frame.page_titles())
 
+    def test_duplicate(self):
+        data = self.frame.database_view.data
+        data.save(self.alfa, Database.new())
+        data.set_value(self.alfa, self.ic, 1, "Bitti")
+        self.frame.sidebar.duplicate_page(self.alfa)
+        copy = self.frame.current_page_id
+        self.assertEqual(self.title(copy), "Alfa (kopya)")
+        self.assertEqual(self.frame.sidebar.list.children[None], [self.alfa, copy, self.beta])
+        self.assertEqual([(row.title, row.values) for row in data.rows(copy)], [("İç", {1: "Bitti"})])
+
     def test_empty(self):
         for page_id in (self.alfa, self.beta):
             self.frame.sidebar.delete_page(page_id)
