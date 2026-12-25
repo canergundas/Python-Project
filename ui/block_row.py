@@ -3,6 +3,7 @@ from dataclasses import replace
 
 import wx
 
+from core.markdown import CALLOUT
 from core.page_look import Look
 from ui.picture import Picture
 from ui.simple_table import SimpleTable
@@ -200,6 +201,7 @@ class BlockRow(wx.Panel):
         self.marker.accent = theme["accent"]
         self.marker.SetForegroundColour(theme["soft"] if block.type in ("page", "todo") else text)
         self.marker.SetBackgroundColour(self.card)
+        self.marker.SetCursor(wx.Cursor(wx.CURSOR_HAND if block.type in ("todo", "toggle", "callout") else wx.CURSOR_ARROW))
         self.line.SetBackgroundColour(theme["line"])
         self.box.SetBackgroundColour(self.card)
         self.box.SetForegroundColour(wx.NullColour)    # SetFont harfleri siyaha döndürür; aynı renk yeniden verilince wx yok sayar
@@ -236,7 +238,7 @@ class BlockRow(wx.Panel):
             "number": f"{number}.",
             "todo": "☑" if block.checked else "☐",
             "toggle": "▾" if block.open else "▸",
-            "callout": "💡",
+            "callout": block.icon or CALLOUT,
             "page": page_icon or PAGE,
         }.get(block.type, "")
         if label != self.marker.GetLabel():

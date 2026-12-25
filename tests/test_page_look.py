@@ -1,5 +1,6 @@
 import io
 import unittest
+from datetime import date
 from unittest.mock import patch
 
 import wx
@@ -12,6 +13,7 @@ from core.page_look import Look, LookStore
 from core.store import Store
 from tests.test_menu import choose, labels
 from ui.block_row import PAGE
+from ui.date_picker import CELL, DatePicker
 from ui.emoji_picker import EmojiPicker
 from ui.main_frame import MainFrame
 from ui.pictures import fill_area, read_image
@@ -159,6 +161,34 @@ class PickerTest(unittest.TestCase):
         expected = picker.list.emojis[10]
         wx.Yield()
         self.assertEqual(picked, [expected])
+
+
+class DatePickerTest(unittest.TestCase):
+    def open(self, stored):
+        parent = wx.Frame(None)
+        self.addCleanup(parent.Destroy)
+        self.picked = []
+        return DatePicker(parent, stored, self.picked.append)
+
+    def test_write_and_step(self):
+        picker = self.open("2026-12-31")
+        self.assertEqual((picker.box.GetValue(), picker.name.GetLabel()), ("31 Aralık 2026", "Aralık 2026"))
+        picker.box.SetValue("5.2.2027")
+        self.assertEqual(picker.name.GetLabel(), "Şubat 2027")
+        picker.on_key(wx.WXK_DOWN)
+        self.assertEqual(picker.written(), "2027-02-12")
+        picker.step_month(-2)
+        self.assertEqual(picker.name.GetLabel(), "Aralık 2026")
+        picker.box.SetValue("yarın")
+        self.assertIsNone(picker.written())
+
+    def test_click(self):
+        picker = self.open("2027-01-05")
+        self.assertEqual(picker.month.at(wx.Point(CELL * 4 + 5, CELL + 5)), date(2027, 1, 1))
+        self.assertIsNone(picker.month.at(wx.Point(5, 5)))
+        picker.month.on_pick(date(2027, 1, 1))
+        wx.Yield()
+        self.assertEqual(self.picked, ["2027-01-01"])
 
 
 class PicturesTest(unittest.TestCase):

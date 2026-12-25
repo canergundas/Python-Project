@@ -295,6 +295,68 @@ class MenuTest(FrameCase):
             self.assertEqual(len(self.frame.page_titles()), count)
 
 
+class PropertyTest(FrameCase):
+    def setUp(self):
+        super().setUp()
+        data = self.frame.database_view.data
+        self.base = self.add("Ödevler")
+        database = Database.new()
+        for name, type in (("Puan", "number"), ("Tamam", "checkbox"), ("Etiket", "multi_select")):
+            database.add_property(name, type, ["a", "b"] if type == "multi_select" else None)
+        data.save(self.base, database)
+        self.row = self.add("Rapor", Block(text="içerik"), parent=self.base)
+        self.frame.pages_changed()
+        self.frame.open_page(self.row)
+        self.panel = self.frame.editor.properties
+        self.panel.popup = lambda items, point: setattr(self, "menu", items)
+        self.panel.pick_date = lambda stored, on_pick, point: on_pick("2027-01-05")
+        self.panel.show_error = self.errors.append
+
+    def values(self):
+        return self.frame.database_view.data.rows(self.base)[0].values
+
+    def write(self, n, text):
+        self.panel.edit(n)
+        self.panel.box.SetValue(text)
+
+    def test_change_values(self):
+        self.assertTrue(self.panel.IsShown())
+        self.panel.edit(0)
+        test_menu.choose(self.menu, "Bitti")
+        self.panel.edit(1)
+        self.write(2, "7,5")
+        self.panel.commit()
+        self.panel.edit(3)
+        self.panel.edit(4)
+        test_menu.choose(self.menu, "b")
+        self.panel.ask_text = lambda title: "c"
+        self.panel.edit(4)
+        test_menu.choose(self.menu, "Yeni seçenek…")
+        self.assertEqual(self.values(), {1: "Bitti", 2: "2027-01-05", 3: "7.5", 4: "1", 5: "b\nc"})
+        self.panel.edit(3)
+        self.assertNotIn(4, self.values())
+
+    def test_half_written_value_is_kept(self):
+        self.write(2, "12")
+        self.frame.open_page(self.base)
+        self.assertEqual(self.values(), {3: "12"})
+        self.assertEqual(self.frame.database_view.rows[0].values, {3: "12"})
+        self.frame.open_page(self.alfa)
+        self.assertFalse(self.panel.IsShown())
+
+    def test_wrong_value(self):
+        self.write(2, "on")
+        self.panel.commit()
+        wx.Yield()
+        self.assertEqual((self.values(), len(self.errors)), ({}, 1))
+
+    def test_late_menu_does_not_touch_other_page(self):
+        self.panel.edit(0)
+        self.frame.open_page(self.alfa)
+        test_menu.choose(self.menu, "Bitti")
+        self.assertEqual(self.values(), {})
+
+
 class CsvTest(FrameCase):
     def test_round_trip(self):
         with tempfile.TemporaryDirectory() as folder:

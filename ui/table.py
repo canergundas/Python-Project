@@ -8,6 +8,7 @@ from ui.widgets import FlatButton, draw_check, draw_icon, draw_round, draw_tag, 
 
 ROW_HEIGHT = 34
 MARGIN = 44    # sağda "+", altta "+ Yeni sayfa" düğmesinin yeri
+CHOSEN = ("select", "multi_select", "date")    # değeri açılan pencereden seçilen türler
 TAG_COLORS = ("red_back", "yellow_back", "green_back", "blue_back", "purple_back", "orange_back", "pink_back", "brown_back")
 
 
@@ -16,6 +17,15 @@ def tag_color(property, value):
     if value not in property.options:
         return "gray_back"
     return TAG_COLORS[property.options.index(value) % len(TAG_COLORS)]
+
+
+def draw_tags(dc, property, stored, rect, theme):
+    """Seçilen seçenekler, yan yana etiketler olarak; sığmayanlar görünmez."""
+    for option in stored.split("\n"):
+        used = draw_tag(dc, option, rect, theme[tag_color(property, option)], theme["text"]) + 5
+        rect = wx.Rect(rect.x + used, rect.y, rect.width - used, rect.height)
+        if rect.width < 24:
+            break
 
 
 def open_button(cell):
@@ -42,14 +52,8 @@ class CellRenderer(wx.grid.GridCellRenderer):
             self.draw_title(grid, dc, rect, inner, value, grid.icons[row], row == grid.hovered)
         elif type == "checkbox":
             draw_check(dc, inner.x, rect.y + (rect.height - 16) // 2, bool(value), theme)
-        elif type == "select" and value:
-            draw_tag(dc, value, inner, theme[tag_color(self.property, value)], theme["text"])
-        elif type == "multi_select" and value:
-            for option in value.split("\n"):
-                used = draw_tag(dc, option, inner, theme[tag_color(self.property, option)], theme["text"]) + 5
-                inner = wx.Rect(inner.x + used, inner.y, inner.width - used, inner.height)
-                if inner.width < 24:    # sığmayanlar görünmez
-                    break
+        elif type in ("select", "multi_select") and value:
+            draw_tags(dc, self.property, value, inner, theme)
         else:
             draw_text(dc, value, inner, wx.ALIGN_RIGHT if type == "number" else wx.ALIGN_LEFT)
 
@@ -77,7 +81,7 @@ class Table(wx.grid.Grid):
     def __init__(self, parent, on_open, on_choose):
         super().__init__(parent, style=wx.WANTS_CHARS | wx.BORDER_NONE)
         self.on_open = on_open        # satırın sırasıyla çağrılır
-        self.on_choose = on_choose    # seçim hücresinde (satır, sütun) ile çağrılır
+        self.on_choose = on_choose    # seçim ya da tarih hücresinde (satır, sütun) ile çağrılır
         self.theme = THEME
         self.icons = []           # her satırın sayfa simgesi
         self.columns = []         # sütunlardaki özellikler
@@ -118,7 +122,7 @@ class Table(wx.grid.Grid):
             if property.type == "checkbox":
                 attr.SetEditor(wx.grid.GridCellBoolEditor())
             self.SetColAttr(c, attr)
-            if property.type in ("select", "multi_select"):    # yazılarak değil, menüden değişir
+            if property.type in CHOSEN:    # yazılarak değil, açılan pencereden değişir
                 attr.SetReadOnly()
             for r, row in enumerate(rows):
                 stored = row.value(property.id)
@@ -186,10 +190,10 @@ class Table(wx.grid.Grid):
             wx.CallAfter(self.on_choose, row, column)    # önce hücre seçilsin
 
     def is_choice(self, column):
-        return self.columns[column].type in ("select", "multi_select")
+        return self.columns[column].type in CHOSEN
 
     def on_key(self, event):
-        """Seçim hücresinde Enter, boşluk ve F2 menüyü açar."""
+        """Seçim ve tarih hücresinde Enter, boşluk ve F2 menüyü açar."""
         row, column = self.GetGridCursorRow(), self.GetGridCursorCol()
         keys = (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER, wx.WXK_SPACE, wx.WXK_F2)
         if event.GetKeyCode() in keys and row >= 0 and column >= 0 and self.is_choice(column):

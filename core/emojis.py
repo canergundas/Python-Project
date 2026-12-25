@@ -27,6 +27,11 @@ SECTIONS = {
 }
 
 
+def is_emoji(text):
+    """Simge seçicideki emojilerden biri mi?"""
+    return any(text in emojis for _, emojis in find_emojis(""))
+
+
 def find_emojis(query):
     """Adında query geçenler, bölümleriyle: [(bölüm, [emoji])]. Boş bölümler yoktur."""
     found = []

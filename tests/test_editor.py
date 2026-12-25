@@ -674,6 +674,8 @@ class FakePages:
     def set_look(self, look):
         self.look = look
 
+    def property_row(self):
+        return None
 
     def create_page(self, title):
         self.titles[max(self.titles) + 1] = title
@@ -816,6 +818,18 @@ class FormatBarTest(EditorCase):
         self.editor.undo()
         self.check(("text", "renkli yazı"))
         self.assertEqual(self.editor.document.blocks[0].styles, "")
+
+
+class CalloutTest(EditorCase):
+    def test_change_icon(self):
+        self.open(("callout", "dikkat"), ("text", ""))
+        marker = self.editor.rows[0].marker
+        self.assertEqual(marker.GetLabel(), "💡")
+        with patch("ui.editor.pick_emoji", lambda window, on_pick, point: on_pick("🔥")):
+            self.mouse(wx.wxEVT_LEFT_DOWN, marker)
+        self.assertEqual((marker.GetLabel(), self.editor.document.blocks[0].icon), ("🔥", "🔥"))
+        self.editor.undo()
+        self.assertEqual(marker.GetLabel(), "💡")
 
 
 class SimpleTableTest(EditorCase):

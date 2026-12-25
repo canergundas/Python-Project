@@ -6,7 +6,7 @@ from datetime import date
 import wx
 import wx.grid
 
-from core.database import TITLE, Database, show_value
+from core.database import TITLE, Database, parse_value, show_value
 from core.store import Store
 from tests import test_menu
 from ui.database_view import TYPE_NAMES, UNTITLED, VIEW_NAMES, DatabaseView, split_options
@@ -30,6 +30,7 @@ class ViewCase(unittest.TestCase):
         self.view.confirm = lambda message: self.yes
         self.view.show_error = self.errors.append
         self.view.popup = lambda items, point=None: setattr(self, "menu", items)
+        self.view.pick_date = lambda stored, on_pick, point: on_pick(self.answers.pop(0))
         self.frame.ShowWithoutActivating()
 
     def count_change(self):
@@ -67,8 +68,12 @@ class ViewCase(unittest.TestCase):
         """Hücrenin kendi düzenleyicisini açıp değeri yazar; seçim hücresinde menüden seçer."""
         grid = self.view.grid
         if grid.is_choice(c):
-            if value or grid.GetCellValue(r, c):
-                self.view.option_menu(r, c)
+            if grid.columns[c].type == "date":
+                self.answers = [parse_value(grid.columns[c], value)]
+                self.view.choose_value(r, c)
+                self.run_later()
+            elif value or grid.GetCellValue(r, c):
+                self.view.choose_value(r, c)
                 self.choose(value or "Temizle")
             return
         grid.SetGridCursor(r, c)
@@ -210,10 +215,13 @@ class TableTest(ViewCase):
 
     def test_invalid_input_keeps_old_value(self):
         self.open("a")
-        self.edit(0, 2, "1.1.2026")
-        self.edit(0, 2, "yarın")
+        self.view.database.add_property("Puan", "number")
+        self.view.save()
+        self.run_later()
+        self.edit(0, 3, "5")
+        self.edit(0, 3, "beş")
         self.assertEqual(len(self.errors), 1)
-        self.assertEqual(self.cells()[0][2], "1 Ocak 2026")
+        self.assertEqual(self.cells()[0][3], "5")
         self.check_screen()
 
     def test_open_edit_saved_on_page_change(self):
@@ -316,7 +324,7 @@ class TableTest(ViewCase):
         self.assertEqual(self.cells()[0][3], "kırmızı\nmavi")
         self.edit(0, 3, "mavi")    # ikinci tıklama çıkarır
         self.assertEqual(self.cells()[0][3], "kırmızı")
-        self.view.option_menu(1, 3)
+        self.view.choose_value(1, 3)
         self.answers = ["yeşil"]
         self.choose("Yeni seçenek…")
         self.assertEqual((self.cells()[1][3], self.database().properties[2].options), ("yeşil", ["kırmızı", "mavi", "yeşil"]))
@@ -685,7 +693,7 @@ class RandomTest(ViewCase):
             r, c = random.randrange(len(rows)), random.randrange(len(columns))
             property, stored = columns[c], rows[r].value(columns[c].id)
             values = {"text": ["", "ışık", "İz", "abc"], "number": ["", "3,5", "10", "x"],
-                      "date": ["", "31.12.2026", "2025-01-02", "x"], "checkbox": ["", "1"],
+                      "date": ["", "31.12.2026", "2025-01-02"], "checkbox": ["", "1"],
                       "select": [""] + property.options, "multi_select": [""] + property.options}[property.type]
             self.edit(r, c, random.choice(values or [stored]))
         elif operation == "header" and len(columns) > 1:

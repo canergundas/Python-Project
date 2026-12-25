@@ -14,10 +14,12 @@ from core.styles import BOLD, CODE, DIGITS, ITALIC, STRIKE, UNDERLINE, fill, let
 from core.table import NEW
 from ui.block_menu import block_items, color_items, type_items
 from ui.block_row import EDGE, BlockRow
+from ui.emoji_picker import pick_emoji
 from ui.format_bar import FormatBar
 from ui.menu import show_menu
 from ui.page_head import PageHead
 from ui.pictures import pick_image
+from ui.properties import PropertyPanel
 from ui.slash_menu import ITEMS, PAGE_ITEMS, SlashMenu, find_items
 from ui.text_box import TextBox
 from ui.theme import BODY_FONT, HANDLES_WIDTH, PAGE_FONTS, PAGE_TOP, PAGE_WIDTH, SMALL, THEME, TITLE_SIZE, color_scrollbar, face
@@ -34,7 +36,7 @@ STYLE_KEYS = {"B": BOLD, "I": ITALIC, "U": UNDERLINE, "E": CODE}    # Ctrl ile; 
 class Editor(ScrolledPanel):
     def __init__(self, parent, on_change, pages=None, readonly=False):
         """pages: page_titles(), page_icons(), open_page(id), create_page(title) -> id, set_title(title),
-        backlinks() -> [(id, ad)] ve sayfanın görünüşü (look, set_look, images). Yoksa sayfa bağlantısı ve simge olmaz.
+        property_row(), backlinks() -> [(id, ad)] ve sayfanın görünüşü (look, set_look, images). Yoksa sayfa bağlantısı ve simge olmaz.
         readonly: yalnızca gösterir (sürüm geçmişinin önizlemesi)."""
         super().__init__(parent, style=wx.WANTS_CHARS)
         self.on_change = on_change
@@ -65,10 +67,13 @@ class Editor(ScrolledPanel):
         self.links = FlatButton(self, icon="link")    # bu sayfaya bağlantı verenler
         self.links.Bind(wx.EVT_BUTTON, lambda event: self.open_backlinks())
         self.links.Hide()
+        self.properties = PropertyPanel(self, pages) if pages and not readonly else None    # sayfa veritabanı satırıysa
         self.page = wx.BoxSizer(wx.VERTICAL)    # satırlar burada dizilir
         column = wx.BoxSizer(wx.VERTICAL)
         column.Add(self.title, 0, wx.EXPAND | wx.LEFT, HANDLES_WIDTH + EDGE)
         column.Add(self.links, 0, wx.LEFT, HANDLES_WIDTH + EDGE - 6)
+        if self.properties:
+            column.Add(self.properties, 0, wx.EXPAND | wx.LEFT, HANDLES_WIDTH + EDGE)
         column.AddSpacer(12)
         column.Add(self.page, 0, wx.EXPAND)
         center = wx.BoxSizer(wx.HORIZONTAL)    # yanlardaki boşluklar sayfayı ortalar
@@ -109,8 +114,15 @@ class Editor(ScrolledPanel):
         links = self.pages.backlinks() if self.pages and not self.readonly else []
         self.links.set_label(f"{len(links)} geri bağlantı")
         self.links.Show(bool(links))
+        if self.properties:
+            self.properties.show()
         self.sync()
         self.Scroll(0, 0)
+
+    def commit(self):
+        """Yarım yazılmış özellik değerini saklar."""
+        if self.properties:
+            self.properties.commit()
 
     def set_look(self, look):
         """Sayfanın simgesi, kapağı, yazı tipi, yazı boyu ve genişliği."""
@@ -153,6 +165,7 @@ class Editor(ScrolledPanel):
         self.title.set_hint("Adsız", True, theme["faint"])
         if self.head:
             self.head.set_theme(theme)
+            self.properties.set_theme(theme)
         self.menu.set_theme(theme)
         self.bar.theme = theme
         self.links.set_theme(theme)
@@ -810,6 +823,15 @@ class Editor(ScrolledPanel):
         if self.document.blocks[i].type in ("todo", "toggle"):
             self.document.toggle(i)
             self.apply((i, len(self.document.blocks[i].text)))
+        elif self.document.blocks[i].type == "callout":
+            block, marker = self.document.blocks[i], event.GetEventObject()
+
+            def change(icon):
+                if self.document.blocks[i:i + 1] == [block]:    # pencere açıkken silinmiş olabilir
+                    self.document.set_icon(i, icon)
+                    self.apply((i, len(block.text)))
+
+            pick_emoji(self, change, marker.ClientToScreen((0, marker.GetSize().height)))
 
     def on_link(self, event):
         if event.GetMouseEvent().LeftUp():

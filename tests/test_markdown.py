@@ -69,6 +69,10 @@ class FromMarkdownTest(unittest.TestCase):
             ("divider", "", 0), ("quote", "e", 0), ("text", "#etiket", 0), ("text", "-f", 0)])
         self.assertTrue(blocks[2].checked)
 
+    def test_callout_icon(self):
+        blocks = [Block("callout", "yangın", icon="🔥"), Block("quote", "alıntı")]
+        self.assertEqual(from_markdown(blocks_to_markdown(blocks)), blocks)
+
     def test_code(self):
         self.assertEqual(from_markdown("```python\ndef f():\n    # yorum\n\n    return 1\n```\nson"),
                          [Block("code", "def f():\n    # yorum\n\n    return 1"), Block(text="son")])

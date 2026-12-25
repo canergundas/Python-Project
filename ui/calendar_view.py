@@ -13,6 +13,12 @@ CARD = 26
 DRAG_START = 5
 
 
+def other_month(day, amount):
+    """amount ay sonrasının (eksiyse öncesinin) ilk günü."""
+    months = day.year * 12 + day.month - 1 + amount
+    return date(months // 12, months % 12 + 1, 1)
+
+
 class CalendarView(wx.Panel):
     def __init__(self, parent, on_open, on_new, on_move, on_menu):
         """on_open(satır), on_new(gün), on_move(satır, gün), on_menu(satır). Günler date nesnesidir."""
@@ -60,8 +66,7 @@ class CalendarView(wx.Panel):
         self.fill(self.find, self.icons)
 
     def step(self, amount):
-        months = self.month.year * 12 + self.month.month - 1 + amount
-        self.go(date(months // 12, months % 12 + 1, 1))
+        self.go(other_month(self.month, amount))
 
     # --- Yerler ---
 

@@ -62,6 +62,7 @@ Markdown'da karşılığı olmayanlar dışa aktarınca kaybolur: altı çizili,
 | Takvim ve galeri görünümü | Aynı | ✔ |
 | Özellikler: metin, sayı, seçim, tarih, kutu | Bu beşi | ✔ |
 | Çoklu seçim | Aynı | ✔ |
+| Satır sayfasında özellikler, tarih seçici | Aynı | ✔ |
 | Filtre, sıralama, gruplama | Aynı | ✔ |
 | Birden çok filtre ve sıralama | Hepsi birden sağlanır ("ve"); "veya" yok | ✔ |
 | CSV içe ve dışa aktarma | "⋯" menüsünde | ✔ |

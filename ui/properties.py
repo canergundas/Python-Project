@@ -1,0 +1,179 @@
+"""Veritabanı satırı sayfa olarak açılınca adının altında duran özellikler. Değere tıklayınca değişir."""
+import wx
+
+from core.database import parse_value, show_value
+from ui.date_picker import pick_date
+from ui.dialogs import ask_text, show_error
+from ui.menu import show_menu
+from ui.options import option_items
+from ui.table import draw_tags
+from ui.theme import THEME
+from ui.widgets import draw_check, draw_icon, draw_round, draw_text, ui_font
+
+LINE = 34
+NAMES = 170    # özellik adlarının genişliği
+ENTER = (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
+
+
+class PropertyPanel(wx.Panel):
+    def __init__(self, parent, frame):
+        """frame: property_row() -> (veritabanının id'si, ayarları, satır) ya da None, ve database_view.data."""
+        super().__init__(parent, style=wx.FULL_REPAINT_ON_RESIZE)
+        self.frame = frame
+        self.theme = THEME
+        self.database_id = self.database = self.row = None
+        self.hovered = -1
+        self.editing = None    # kutuda yazılan özellik
+        self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
+        self.box = wx.TextCtrl(self, style=wx.BORDER_NONE | wx.TE_PROCESS_ENTER)
+        self.box.SetFont(ui_font())
+        self.box.Hide()
+        self.box.Bind(wx.EVT_KEY_DOWN, self.on_box_key)
+        self.box.Bind(wx.EVT_KILL_FOCUS, lambda event: (event.Skip(), self.commit()))
+        self.Bind(wx.EVT_PAINT, self.on_paint)
+        self.Bind(wx.EVT_MOTION, self.on_motion)
+        self.Bind(wx.EVT_LEAVE_WINDOW, lambda event: self.set_hovered(-1))
+        self.Bind(wx.EVT_LEFT_DOWN, lambda event: self.edit(self.hovered))
+
+    # --- Testlerin yerine geçtiği pencereler ---
+
+    def ask_text(self, title, value=""):
+        return ask_text(self, title, value)
+
+    def show_error(self, message):
+        show_error(self, message)
+
+    def popup(self, items, point):
+        show_menu(self, items, point)
+
+    def pick_date(self, stored, on_pick, point):
+        pick_date(self, stored, on_pick, point)
+
+    # --- Gösterme ---
+
+    def show(self):
+        """Açık sayfanın özelliklerini okur; sayfa bir veritabanının satırı değilse gizlenir."""
+        self.commit()
+        found = self.frame.property_row()
+        self.database_id, self.database, self.row = found or (None, None, None)
+        self.Show(bool(found and self.database.properties))
+        if self.IsShown():
+            self.SetMinSize((-1, LINE * len(self.database.properties) + 14))
+        self.Refresh()
+
+    def set_theme(self, theme):
+        self.theme = theme
+        self.box.SetBackgroundColour(theme["hover"])
+        self.box.SetForegroundColour(theme["text"])
+        self.Refresh()
+
+    def value_rect(self, n):
+        return wx.Rect(NAMES, n * LINE, max(self.GetClientSize().width - NAMES, 40), LINE)
+
+    # --- Değiştirme ---
+
+    def set_value(self, property, stored):
+        self.frame.database_view.data.set_value(self.database_id, self.row.id, property.id, stored)
+        self.show()
+
+    def edit(self, n):
+        if n < 0:
+            return
+        self.commit()
+        property = self.database.properties[n]
+        stored = self.row.value(property.id)
+        row = self.row
+
+        def on_set(value):
+            if self.row and self.row.id == row.id:    # menü açıkken başka sayfaya geçilmiş olabilir
+                self.set_value(property, value)
+
+        point = self.ClientToScreen(self.value_rect(n).GetBottomLeft())
+        if property.type == "checkbox":
+            on_set("" if stored else "1")
+        elif property.type == "date":
+            self.pick_date(stored, on_set, point)
+        elif property.type in ("select", "multi_select"):
+            save = lambda: self.frame.database_view.data.save(self.database_id, self.database)
+            self.popup(option_items(self, property, stored, on_set, save), point)
+        else:
+            self.editing = property
+            rect = self.value_rect(n)
+            height = self.box.GetCharHeight() + 4
+            self.box.SetSize(rect.x + 8, rect.y + (LINE - height) // 2, rect.width - 16, height)
+            self.box.ChangeValue(show_value(property, stored))
+            self.box.Show()
+            self.box.SetFocus()
+            self.box.SelectAll()
+
+    def commit(self):
+        """Kutudaki yazıyı saklar; geçersizse eski değer kalır."""
+        property, self.editing = self.editing, None
+        if not property:
+            return
+        self.box.Hide()
+        try:
+            stored = parse_value(property, self.box.GetValue())
+        except ValueError as error:
+            wx.CallAfter(self.show_error, str(error))    # odak olayının içinde pencere açılmaz
+            return
+        self.frame.database_view.data.set_value(self.database_id, self.row.id, property.id, stored)
+        self.row.values[property.id] = stored
+        self.Refresh()
+
+    def on_box_key(self, event):
+        if event.GetKeyCode() in ENTER:
+            self.commit()
+        elif event.GetKeyCode() == wx.WXK_ESCAPE:
+            self.editing = None
+            self.box.Hide()
+        else:
+            event.Skip()
+
+    # --- Fare ve çizim ---
+
+    def set_hovered(self, n):
+        if n != self.hovered:
+            self.hovered = n
+            self.Refresh()
+
+    def on_motion(self, event):
+        n = event.GetPosition().y // LINE
+        inside = 0 <= n < len(self.database.properties) and event.GetPosition().x >= NAMES
+        self.set_hovered(n if inside else -1)
+        self.SetCursor(wx.Cursor(wx.CURSOR_HAND if inside else wx.CURSOR_ARROW))
+
+    def on_paint(self, event):
+        theme = self.theme
+        dc = wx.AutoBufferedPaintDC(self)
+        dc.SetBackground(wx.Brush(theme["back"]))
+        dc.Clear()
+        if not self.database:
+            return
+        for n, property in enumerate(self.database.properties):
+            y = n * LINE
+            draw_icon(dc, property.type, wx.Rect(0, y, 18, LINE), theme["faint"])
+            dc.SetFont(ui_font())
+            dc.SetTextForeground(theme["faint"])
+            draw_text(dc, property.name, wx.Rect(26, y, NAMES - 34, LINE))
+            rect = self.value_rect(n)
+            if n == self.hovered or property is self.editing:
+                draw_round(dc, wx.Rect(rect.x, y + 1, rect.width - 1, LINE - 3), 5, theme["hover"])
+            self.draw_value(dc, property, wx.Rect(rect.x + 8, y, rect.width - 16, LINE))
+        dc.SetPen(wx.Pen(theme["line"]))
+        y = self.GetClientSize().height - 1
+        dc.DrawLine(0, y, self.GetClientSize().width, y)
+
+    def draw_value(self, dc, property, rect):
+        stored = self.row.value(property.id)
+        dc.SetFont(ui_font())
+        if property.type == "checkbox":
+            draw_check(dc, rect.x, rect.y + (LINE - 16) // 2, bool(stored), self.theme)
+        elif not stored:
+            dc.SetTextForeground(self.theme["faint"])
+            draw_text(dc, "Boş", rect)
+        elif property.type in ("select", "multi_select"):
+            draw_tags(dc, property, stored, rect, self.theme)
+        else:
+            dc.SetTextForeground(self.theme["text"])
+            draw_text(dc, show_value(property, stored), rect)

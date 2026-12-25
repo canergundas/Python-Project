@@ -151,6 +151,20 @@ class MainFrame(wx.Frame):
         self.sidebar.refresh()
         return page_id
 
+    def property_row(self):
+        """Açık sayfa bir veritabanının satırıysa (veritabanının id'si, ayarları, satır); değilse None."""
+        data = self.database_view.data
+        parent = next((parent for id, parent, *_ in self.store.pages() if id == self.current_page_id), None)
+        database = data.load(parent)
+        if not database:
+            return None
+        return parent, database, next(row for row in data.rows(parent) if row.id == self.current_page_id)
+
+    def commit(self):
+        """Yarım yazılmış hücre ya da özellik kaybolmasın."""
+        self.database_view.commit()
+        self.editor.commit()
+
     def backlinks(self):
         return backlinks(self.store.db, self.current_page_id)
 
@@ -215,7 +229,7 @@ class MainFrame(wx.Frame):
 
     def open_page(self, page_id):
         """Sayfayı açar; açılamazsa eski sayfa ekranda kalır ve False döner."""
-        self.database_view.commit()    # yarım yazılmış hücre kaybolmasın
+        self.commit()
         if not self.save_now():
             return False
         try:
@@ -327,7 +341,7 @@ class MainFrame(wx.Frame):
 
     def toggle_theme(self):
         """Pencereyi öbür renklerle baştan kurar: her parça rengini kurulurken alır."""
-        self.database_view.commit()
+        self.commit()
         if not self.save_now():
             return
         self.settings.set("theme", "light" if self.settings.get("theme", "dark") == "dark" else "dark")
@@ -353,7 +367,7 @@ class MainFrame(wx.Frame):
             self.open_page(page_id)
 
     def _on_close(self, event):
-        self.database_view.commit()
+        self.commit()
         if not self.save_now() and event.CanVeto():
             question = "Son değişiklikler kaydedilemedi. Yine de çıkmak istiyor musunuz?"
             if not ask(self, question, "Yine de çık"):

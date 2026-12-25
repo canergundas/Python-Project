@@ -2,10 +2,11 @@
 import re
 
 from core.document import LIST_TYPES, Block, Document
+from core.emojis import is_emoji
 from core.styles import from_inline, to_inline
 from core.table import cells, to_text
 
-CALLOUT = "💡 "
+CALLOUT = "💡"    # bilgi kutusunun simgesi; değiştirilmemişse
 # Sıra önemli: "- [ ] " kalıbı "- " kalıbından önce denenmeli.
 LINE_TYPES = [
     (r"(-{3,}|\*{3,})\s*()$", "divider"),
@@ -63,7 +64,7 @@ def to_line(block, number):
         return "\n".join("| " + " | ".join(row) + " |" for row in rows)
     text = to_inline(block.text, block.styles)
     if block.type in ("quote", "callout"):
-        text = CALLOUT + text if block.type == "callout" else text
+        text = f"{block.icon or CALLOUT} {text}" if block.type == "callout" else text
         return "> " + text.replace("\n", "\n> ")
     if block.type == "text":    # "# " ile başlayan düz yazı başlık sanılmasın
         return "\\" + text if looks_special(text) else text
@@ -120,9 +121,10 @@ def from_markdown(text):
         if block.type == "quote" and not after_blank and blocks and blocks[-1].type in ("quote", "callout"):
             blocks[-1].text += "\n" + block.text
             continue
-        if block.type == "quote" and block.text.startswith(CALLOUT):
-            block.type = "callout"
-            block.text = block.text[len(CALLOUT):]
+        icon, _, rest = (block.text or "").partition(" ")
+        if block.type == "quote" and is_emoji(icon):    # "> 💡 yazı"
+            block.type, block.text = "callout", rest
+            block.icon = "" if icon == CALLOUT else icon
         if block.type in LIST_TYPES:
             parents.append(space)
         blocks.append(block)

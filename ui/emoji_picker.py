@@ -4,9 +4,10 @@ import random
 import wx
 
 from core.emojis import find_emojis
-from ui.theme import GAP, color_scrollbar, round_corners
+from ui.popup import Popup
+from ui.theme import GAP, color_scrollbar
 from ui.theme import THEME as theme
-from ui.widgets import FlatButton, draw_icon, draw_round, draw_text, ui_font
+from ui.widgets import draw_icon, draw_round, draw_text, ui_font
 
 COLUMNS, CELL = 10, 36
 HEIGHT = 380
@@ -73,57 +74,27 @@ class EmojiList(wx.VListBox):
             draw_icon(dc, emoji, cell, theme["text"], 16)
 
 
-class EmojiPicker(wx.Frame):
+class EmojiPicker(Popup):
     def __init__(self, parent, on_pick, removable):
         """on_pick(emoji): seçilince çağrılır; "Kaldır" düğmesi boş metin gönderir."""
-        super().__init__(parent, style=wx.BORDER_NONE | wx.FRAME_FLOAT_ON_PARENT | wx.FRAME_NO_TASKBAR)
+        super().__init__(parent, "Simge ara…")
         self.on_pick = on_pick
-        self.closed = False
-        self.SetBackgroundColour(theme["line"])    # 1 piksellik kenarlık
-        body = wx.Panel(self)
-        body.SetBackgroundColour(theme["popup"])
-        self.box = wx.TextCtrl(body, style=wx.BORDER_NONE | wx.TE_PROCESS_ENTER)
-        self.box.SetFont(ui_font())
-        self.box.SetBackgroundColour(theme["popup"])
-        self.box.SetForegroundColour(theme["text"])
-        self.box.SetHint("Simge ara…")
-        self.list = EmojiList(body)
+        self.list = EmojiList(self.body)
+        self.remove = self.button("Kaldır", lambda: self.pick(""))
+        self.remove.Show(removable)
         top = wx.BoxSizer(wx.HORIZONTAL)
         top.Add(self.box, 1, wx.ALIGN_CENTRE_VERTICAL | wx.LEFT, 6)
-        self.lucky = self.button(body, "Rastgele", lambda: self.pick(random.choice(self.list.emojis or [""])))
-        self.remove = self.button(body, "Kaldır", lambda: self.pick(""))
-        self.remove.Show(removable)
-        top.Add(self.lucky)
+        top.Add(self.button("Rastgele", lambda: self.pick(random.choice(self.list.emojis or [""]))))
         top.Add(self.remove)
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(top, 0, wx.EXPAND | wx.ALL, GAP)
         sizer.Add(self.list, 1, wx.EXPAND | wx.BOTTOM, GAP)
-        body.SetSizer(sizer)
-        outer = wx.BoxSizer()
-        outer.Add(body, 1, wx.EXPAND | wx.ALL, 1)
-        self.SetSizer(outer)
-        self.SetSize((COLUMNS * CELL + 2 * GAP + 20, HEIGHT))    # 20: kaydırma çubuğu
-        self.Layout()
-        round_corners(self)
+        self.body.SetSizer(sizer)
+        self.finish((COLUMNS * CELL + 2 * GAP + 20, HEIGHT))    # 20: kaydırma çubuğu
         self.search()
         self.box.Bind(wx.EVT_TEXT, lambda event: self.search())
         self.list.Bind(wx.EVT_MOTION, lambda event: self.list.choose(self.list.at(event.GetPosition())))
         self.list.Bind(wx.EVT_LEFT_UP, self.on_click)
-        self.Bind(wx.EVT_CHAR_HOOK, self.on_key)
-        self.Bind(wx.EVT_ACTIVATE, self.on_activate)
-
-    def button(self, parent, label, action):
-        button = FlatButton(parent, label)
-        button.set_theme(theme, "popup")
-        button.Bind(wx.EVT_BUTTON, lambda event: action())
-        return button
-
-    def open(self, point):
-        area = wx.Display(max(wx.Display.GetFromPoint(point), 0)).GetClientArea()
-        width, height = self.GetSize()
-        self.SetPosition((max(min(point.x, area.right - width), area.x), max(min(point.y, area.bottom - height), area.y)))
-        self.Show()
-        self.box.SetFocus()
 
     def search(self):
         self.list.fill(find_emojis(self.box.GetValue().strip()) or [("Sonuç yok", [])])
@@ -132,32 +103,19 @@ class EmojiPicker(wx.Frame):
         self.close()
         wx.CallAfter(self.on_pick, emoji)
 
-    def close(self):
-        if not self.closed:
-            self.closed = True
-            self.Hide()
-            wx.CallAfter(self.Destroy)    # şu an kendi olayının içinde olabilir
-
-    def on_activate(self, event):
-        event.Skip()
-        if not event.GetActive():    # dışarıya tıklandı
-            wx.CallAfter(lambda: self and self.close())
-
     def on_click(self, event):
         n = self.list.at(event.GetPosition())
         if n >= 0:
             self.pick(self.list.emojis[n])
 
-    def on_key(self, event):
-        key = event.GetKeyCode()
+    def on_key(self, key):
         if key in STEPS and (key in (wx.WXK_UP, wx.WXK_DOWN) or not self.box.GetValue()):    # yazı varken yan oklar imleci oynatır
             self.list.step(STEPS[key])
         elif key in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and self.list.emojis:
             self.pick(self.list.emojis[self.list.chosen])
-        elif key == wx.WXK_ESCAPE:
-            self.close()
         else:
-            event.Skip()
+            return False
+        return True
 
 
 def pick_emoji(window, on_pick, point, removable=False):

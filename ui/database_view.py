@@ -5,10 +5,12 @@ import wx.grid
 from core.database import TITLE, DatabaseStore, parse_value, show_value
 from ui.calendar_view import CalendarView
 from ui.card_list import CardList, ColumnHeading
+from ui.date_picker import pick_date
 from ui.dialogs import ask, ask_text, show_error
 from ui.filter_bar import FilterBar
 from ui.gallery import Gallery
 from ui.menu import show_menu
+from ui.options import option_items
 from ui.table import Table, tag_color
 from ui.theme import GAP, THEME, color_scrollbar
 from ui.widgets import FlatButton, ui_font
@@ -47,7 +49,7 @@ class DatabaseView(wx.Panel):
         self.line = wx.Panel(self, size=(-1, 1))
         self.filter_bar = FilterBar(self)    # açık olan sıralama ve filtreler
 
-        self.grid = Table(self, lambda r: self.open_row(self.rows[r].id), self.option_menu)
+        self.grid = Table(self, lambda r: self.open_row(self.rows[r].id), self.choose_value)
         self.property_button = self.grid.add_property
         self.property_button.Bind(wx.EVT_BUTTON, lambda e: self.property_menu())
         self.grid.add_row.Bind(wx.EVT_BUTTON, lambda e: self.new_row())
@@ -95,6 +97,9 @@ class DatabaseView(wx.Panel):
 
     def popup(self, items, point=None):
         show_menu(self, items, point)
+
+    def pick_date(self, stored, on_pick, point):
+        pick_date(self, stored, on_pick, point)
 
     # --- Gösterme ---
 
@@ -372,37 +377,23 @@ class DatabaseView(wx.Panel):
             self.data.set_value(self.page_id, row.id, property.id, value)
         self.changed()
 
-    def option_menu(self, r, c):
-        """Seçim hücresinin menüsü. Çoklu seçimde her seçenek ayrı açılıp kapanır."""
+    def choose_value(self, r, c):
+        """Seçim ya da tarih hücresinin penceresini hücrenin altında açar."""
         self.commit()
         row, property = self.rows[r], self.grid.columns[c]
-        chosen = [option for option in row.value(property.id).split("\n") if option]
+        stored = row.value(property.id)
 
-        def choose(option):
-            if property.type == "select" or not option:
-                value = option
-            else:
-                value = "\n".join(o for o in property.options if (o in chosen) != (o == option))    # varsa çıkar, yoksa ekler
+        def on_set(value):
             self.data.set_value(self.page_id, row.id, property.id, value)
             self.changed()
 
-        def add():
-            option = (self.ask_text("Yeni seçenek") or "").strip()
-            if "," in option:
-                self.show_error("Seçenek adında virgül olamaz.")
-            elif option:
-                property.options = list(dict.fromkeys(property.options + [option]))
-                self.data.save(self.page_id, self.database)
-                if option not in chosen:
-                    choose(option)
-
-        items = [(option + "\t✓" * (option in chosen), lambda option=option: choose(option), ("tag", tag_color(property, option)))
-                 for option in property.options]
-        items += [None] * bool(items) + [("Yeni seçenek…", add, "add")]
-        if chosen:
-            items.append(("Temizle", lambda: choose(""), "close"))
-        cell = self.grid.CellToRect(r, c)    # klavyeden de açıldığı için farenin yeri değil, hücrenin altı
-        self.popup(items, self.grid.GetGridWindow().ClientToScreen(self.grid.CalcScrolledPosition(cell.GetBottomLeft())))
+        corner = self.grid.CalcScrolledPosition(self.grid.CellToRect(r, c).GetBottomLeft())
+        point = self.grid.GetGridWindow().ClientToScreen(corner)
+        if property.type == "date":
+            self.pick_date(stored, on_set, point)
+        else:
+            save = lambda: self.data.save(self.page_id, self.database)
+            self.popup(option_items(self, property, stored, on_set, save), point)
 
     def on_label_click(self, event):
         c = event.GetCol()

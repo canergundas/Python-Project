@@ -30,14 +30,14 @@ class Block:
     styles: str = ""        # her harfin biçimi (core/styles.py)
     page: int = 0           # yalnızca page: bağlantının açtığı sayfa; yazısı o sayfanın adıdır
     image: str = ""         # yalnızca image: görselin core/images.py içindeki adı; yazısı görselin açıklamasıdır
-
     size: int = 0           # yalnızca image: genişliği, sayfanın yüzdesi; 0 kendi boyu
     header: bool = False    # yalnızca table: ilk satır başlık mı
+    icon: str = ""          # yalnızca callout: değiştirilmiş simgesi
 
     def extra(self):
         """Veritabanındaki extra sütunu: type, text ve checked dışındaki alanlar."""
         return json.dumps({"indent": self.indent, "color": self.color, "open": self.open, "styles": self.styles,
-                           "page": self.page, "image": self.image, "size": self.size, "header": self.header})
+                           "page": self.page, "image": self.image, "size": self.size, "header": self.header, "icon": self.icon})
 
     @classmethod
     def load(cls, type, text, checked, extra="{}"):
@@ -338,6 +338,10 @@ class Document:
     def set_table(self, i, text, header):
         self.remember()
         self.blocks[i].text, self.blocks[i].header = text, header
+
+    def set_icon(self, i, icon):
+        self.remember()
+        self.blocks[i].icon = icon
 
     def set_size(self, i, size):
         self.remember()

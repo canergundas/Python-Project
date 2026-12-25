@@ -66,12 +66,16 @@ ui/pictures.py       A    görsel dosyası seçme ve okuma
 ui/block_menu.py     A    ⋮⋮ menüsü
 ui/format_bar.py     A    yazı seçilince çıkan biçim çubuğu
 ui/menu.py           A    bütün menülerin sınıfı
+ui/popup.py          A    küçük açılır pencerelerin kabuğu
 ui/emoji_picker.py   A    simge seçme penceresi
+ui/date_picker.py    A    tarih seçme penceresi
 ui/page_head.py      A    sayfanın simgesi ve kapağı
 ui/database_view.py  A    veritabanı ekranı: sekmeler, menüler, pano ve liste
 ui/table.py          A    veritabanının tablo görünümü
 ui/calendar_view.py  A    takvim görünümü
 ui/gallery.py        A    galeri görünümü
+ui/properties.py     A    satır sayfasında ad altındaki özellikler
+ui/options.py        A    seçim değerlerinin menüsü
 ui/filter_bar.py     A    filtre ve sıralama menüleri, etiketleri
 ui/history_dialog.py A    sürüm geçmişi penceresi
 ui/card_list.py      A    kart çizen liste; veritabanı ve geçmiş kullanır

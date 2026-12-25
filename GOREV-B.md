@@ -14,6 +14,8 @@ Bu bölüm A'nın her gönderiminde yenilenir. Eski kayıtlar `gunluk/` klasör�
 - **Açık ve koyu tema**, genişliği değişen kenar çubuğu; program kaldığı sayfayı ve ayarları hatırlıyor (`core/settings.py`)
 - **Yeni bloklar:** basit tablo ve görsel. Görsel yapıştırılabiliyor, kenarından boyutlandırılıyor
 - **Veritabanı:** takvim ve galeri görünümü, çoklu seçim, birden çok filtre ve sıralama, CSV alma ve verme
+- **Satır sayfası:** veritabanı satırı açılınca özellikleri adının altında görünür ve oradan değişir (`ui/properties.py`). `MainFrame.property_row` hangi veritabanı olduğunu bulur
+- **Tarih seçici** ve bilgi kutusunun değiştirilebilen simgesi
 - **Sürüm geçmişi:** eski sürüm düz yazı değil, sayfanın kendi görünüşüyle gösteriliyor
 - **Günlük yedek:** not dosyasının yanındaki `notlar-yedek` klasöründe son 7 gün
 - **Menüler:** Windows menüsü yerine kendi çizdiğimiz `ui/menu.py`. `show_menu(pencere, satırlar)` ile açılır
