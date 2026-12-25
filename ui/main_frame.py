@@ -261,6 +261,8 @@ class MainFrame(wx.Frame):
             return
         with HistoryDialog(self, self.history, self.current_page_id) as dialog:
             if dialog.ShowModal() == wx.ID_OK:
+                if self._board_mode:
+                    self._set_view("editor")
                 self.editor.restore(dialog.chosen_blocks())
 
     def _on_convert_to_db(self, event):
@@ -412,6 +414,8 @@ class MainFrame(wx.Frame):
 
     def save_now(self):
         self.timer.Stop()
+        if self._db_mode:
+            self.database_view.commit()
         if not self.dirty or self.current_page_id is None or self.document is None:
             return True
         try:
@@ -440,6 +444,8 @@ class MainFrame(wx.Frame):
     def open_page(self, page_id, keep_board_back=False):
         self.database_view.commit()
         if not self.save_now():
+            if self.current_page_id is not None:
+                self.sidebar.select_page(self.current_page_id)
             return
         if page_id is None:
             if not keep_board_back:
@@ -458,6 +464,8 @@ class MainFrame(wx.Frame):
             blocks = None if db_obj is not None else self.store.load_blocks(page_id)
         except StoreError as err:
             wx.MessageBox(f"Sayfa okunamadı: {err}", "Veritabanı Hatası", wx.OK | wx.ICON_ERROR, self)
+            if self.current_page_id is not None:
+                self.sidebar.select_page(self.current_page_id)
             return
 
         if not keep_board_back:

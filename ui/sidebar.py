@@ -334,9 +334,7 @@ class Sidebar(wx.Panel):
     def _on_result_select(self, event):
         idx = self.results.GetSelection()
         if idx != wx.NOT_FOUND and idx < len(self._result_ids):
-            page_id = self._result_ids[idx]
-            self.select_page(page_id)
-            self._open(page_id)
+            self._open(self._result_ids[idx])
 
     def _on_begin_drag(self, event):
         item = event.GetItem()
