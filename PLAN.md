@@ -45,18 +45,20 @@ main.py              B    uygulamayı başlatır
 core/document.py     A    blok işlemleri, geri al
 core/styles.py       A    yazı biçimleri (kalın, italik...)
 core/markdown.py     A    Markdown'a ve Markdown'dan çevirme
+core/history.py      A    sayfanın eski sürümleri
 core/store.py        B    veritabanı, arama
 ui/editor.py         A    blokları dizer, klavye ve odak
 ui/block_row.py      A    tek bloğun görünümü
 ui/slash_menu.py     A    "/" menüsü
 ui/block_menu.py     A    ⋮⋮ menüsü
+ui/history_dialog.py A    sürüm geçmişi penceresi
 ui/theme.py          A    açık ve koyu renkler; bütün pencereler buradan alır
 ui/main_frame.py     B    ana pencere, otomatik kayıt
 ui/sidebar.py        B    sayfa ağacı, arama kutusu
 ui/board.py          B    pano (Aşama 4)
 gunluk/                   yapılanların günlük kaydı
 tests/__init__.py         boş dosya, testlerin bulunması için gerekli
-tests/test_document.py  test_styles.py  test_markdown.py  test_editor.py   A
+tests/test_document.py  test_styles.py  test_markdown.py  test_editor.py  test_history.py   A
 tests/test_store.py                              B
 ```
 

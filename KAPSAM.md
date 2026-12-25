@@ -48,6 +48,7 @@ Markdown'da karşılığı olmayanlar dışa aktarınca kaybolur: altı çizili,
 | Hızlı geçiş (Ctrl+K), ileri/geri, üst sayfa yolu | Sonra | ◐ |
 | `[[` ile sayfa bağlantısı ve geri bağlantılar | Sonra | ◐ |
 | Markdown içe/dışa aktarma | Dönüştürücü A'da, menü B'de | ◐ |
+| Sürüm geçmişi | Son 100 sürüm, süre sınırı yok; menüye bağlaması B'de | ◐ |
 
 ## Bölüm 5: Veritabanı (birleştirmeden sonra)
 

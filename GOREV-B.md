@@ -10,6 +10,7 @@ Bu bölüm A'nın her gönderiminde yenilenir. Eski kayıtlar `gunluk/` klasör�
 - **Düzenleme:** blok seçme, kopyala/yapıştır, çoğaltma, renk, ⋮⋮ menüsü
 - **Yazı:** kalın, italik, altı ve üstü çizili, kod, tıklanabilir web adresi
 - **Markdown:** `from_markdown(text)` eklendi, artık içe aktarma da yapılabilir
+- **Sürüm geçmişi (yeni):** sayfanın eski hâllerini saklar, eskisine döner. Pencereye bağlanması 4. iş
 - **Sözleşme:** `Block.extra()` ve `Block.load(...)` eklendi (`PLAN.md` bölüm 5)
 
 **Bakman gerekenler**
@@ -18,12 +19,13 @@ Bu bölüm A'nın her gönderiminde yenilenir. Eski kayıtlar `gunluk/` klasör�
 |---|---|
 | `core/document.py` | Yalnızca `Block` sınıfı: `extra()` ve `load()`. Kaydederken bunları kullanacaksın |
 | `core/markdown.py` | `to_markdown` ve `from_markdown`; menüye bağlayacaksın |
+| `core/history.py`, `ui/history_dialog.py` | Kaç dakikada bir sürüm açıldığı ve `HistoryDialog`; menüye bağlayacaksın |
 | `ui/theme.py` | `LIGHT` ve `DARK` renkleri. Çini tasarımı uygulanıyor, renkler değişecek |
 | `KAPSAM.md` | Notion'un hangi özelliklerini yapıyoruz, hangilerini yapmıyoruz |
 
 **Sana düşen:** Önce 1. iş (`extra` sütunu); o bitene kadar girinti, renk ve kalın/italik sayfa yeniden açılınca kayboluyor. Hemen ardından "Düzeltilecek hatalar", ilk ikisi yanlış sayfayı silebiliyor ya da yazıyı ezebiliyor.
 
-**A'da yapılıyor (sen başlama):** veritabanı görünümleri, sürüm geçmişi, sayfa bağlantıları (`[[`) ve geri bağlantılar. Kendi dosyalarında yazılıyor; pencereye nasıl bağlanacağı bitince burada yazacak.
+**A'da yapılıyor (sen başlama):** veritabanı görünümleri, sayfa bağlantıları (`[[`) ve geri bağlantılar. Kendi dosyalarında yazılıyor; pencereye nasıl bağlanacağı bitince burada yazacak.
 
 **Denenmeyen:** Editör yalnızca Windows'ta çalıştırıldı. Mac'te açarsan gördüğün farkları yaz.
 
@@ -99,6 +101,22 @@ Sonra, yeni Store fonksiyonu gerekmeden:
 - [ ] Sayfa adını editörün üstünde tıklayıp değiştirme; yeni sayfa pencere sormadan "Adsız" açılsın
 - [ ] Geri / ileri (Alt+Sol, Alt+Sağ)
 - [ ] Son açılan sayfa ve kapalı dallar hatırlansın; şu an her işlemde bütün ağaç açılıyor
+
+## 4. Sürüm geçmişini bağlama
+
+1. iş bittikten sonra. Tabloyu `History` kendisi kurar, `Store` değişmez.
+
+- [ ] Açılışta: `self.history = History(self.store.db)`
+- [ ] Sayfa açılınca ve her başarılı kayıttan sonra: `self.history.add(page_id, blocks)`. Son sürüm 10 dakikadan yeniyse kendisi bir şey yapmaz
+- [ ] Sayfa menüsüne "Sürüm geçmişi…":
+
+```python
+with HistoryDialog(self, self.history, self.current_page_id) as dialog:
+    if dialog.ShowModal() == wx.ID_OK:
+        self.editor.restore(dialog.chosen_blocks())    # Ctrl+Z ile vazgeçilebilir
+```
+
+Deneme: bir sayfaya yazın, hepsini silin, eski sürüme dönün, programı kapatıp açın; yazı durmalı.
 
 ## Sunumda size gelebilecek sorular
 
