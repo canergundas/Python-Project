@@ -414,6 +414,11 @@ class Document:
         self.redo_steps.clear()
         self.typing = None
 
+    def replace_all(self, blocks):
+        """Eski sürüme dönüş: bütün blokları değiştirir; geri alınabilir."""
+        self.remember()
+        self.blocks = blocks or [Block()]
+
     def undo(self):
         return self.go_back(self.undo_steps, self.redo_steps)
 

@@ -65,6 +65,13 @@ class Editor(ScrolledPanel):
     def redo(self):
         self.go_back(self.document.redo)
 
+    def restore(self, blocks):
+        """Sürüm geçmişinden seçilen eski hâle döner; Ctrl+Z ile vazgeçilebilir."""
+        self.menu.Hide()
+        self.end_drag()
+        self.document.replace_all(blocks)
+        self.apply((0, 0))
+
     def set_theme(self, theme):
         self.theme = theme
         self.SetBackgroundColour(theme["back"])

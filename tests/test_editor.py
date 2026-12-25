@@ -639,6 +639,17 @@ class SlashMenuTest(EditorCase):
         self.assertFalse(self.editor.menu.IsShown())
 
 
+class RestoreTest(EditorCase):
+    def test_restore(self):
+        self.open(("text", "yeni"), ("text", "b"))
+        self.editor.restore([Block("h1", "eski")])
+        self.check(("h1", "eski"))
+        self.editor.undo()
+        self.check(("text", "yeni"), ("text", "b"))
+        self.editor.restore([])
+        self.check(("text", ""))
+
+
 class ClipboardTest(EditorCase):
     def test_copy_and_paste_blocks(self):
         self.open(Block("text", "a"), Block("toggle", "b", color="red", open=False), Block("bullet", "c", indent=1), Block())
