@@ -40,19 +40,22 @@ def change_style(text, styles, start, end, style, on):
     return clean(styles[:start] + "".join(DIGITS[value] for value in values) + styles[end:])
 
 
-def follow_text(old, styles, new):
-    """Yazı old iken new olduysa biçimi uydurur; araya yazılanlar solundaki harfin biçimini alır."""
+def follow_text(old, styles, new, cursor):
+    """Yazı old iken new olduysa biçimi uydurur. cursor, değişiklikten sonraki imleç yeridir.
+
+    Araya yazılanlar solundaki harfin, seçili yazının yerine yazılanlar onun biçimini alır.
+    """
     if not styles:
         return ""
-    shorter = min(len(old), len(new))
-    start = 0
-    while start < shorter and old[start] == new[start]:
-        start += 1
-    end = 0
-    while end < shorter - start and old[-1 - end] == new[-1 - end]:
+    end = 0                                      # imleçten sonra değişmeden kalan harf sayısı
+    while end < min(len(old), len(new) - cursor) and old[-1 - end] == new[-1 - end]:
         end += 1
-    left = styles[start - 1] if start else "0"
-    return clean(styles[:start] + left * (len(new) - start - end) + styles[len(old) - end:])
+    start = 0                                    # baştan değişmeden kalan harf sayısı
+    while start < min(len(old), len(new)) - end and old[start] == new[start]:
+        start += 1
+    replaced = len(old) - end > start
+    model = styles[start] if replaced else styles[start - 1] if start else "0"
+    return clean(styles[:start] + model * (len(new) - start - end) + styles[len(old) - end:])
 
 
 def runs(styles):
@@ -78,27 +81,52 @@ def find_mark(text, cursor):
 
 def to_inline(text, styles):
     """Biçimli yazıyı Markdown'a çevirir. Altı çizili Markdown'da yoktur, atlanır."""
-    styles = clean("".join(DIGITS[DIGITS.index(digit) & ~UNDERLINE] for digit in styles))
-    escaped = re.sub(r"([\\*~`])", r"\\\1", text)
-    # Yazıdaki * gibi harfler yalnızca biçim sanılacaksa \ ile korunur. İç içe geçip
-    # Markdown'da yazılamayan biçimler bırakılır; yazı hiçbir durumda bozulmaz.
-    for result in (add_marks(text, styles, False), add_marks(text, styles, True)):
-        if from_inline(result) == (text, styles):
-            return result
-    return escaped
+    for style in (BOLD, ITALIC, STRIKE):
+        styles = trim_spaces(text, styles, style)
+    # Yan yana gelen bazı biçimler Markdown'da yazılamaz; o zaman önce italik, sonra üstü çizili bırakılır.
+    for dropped in (UNDERLINE, UNDERLINE | ITALIC, UNDERLINE | ITALIC | STRIKE):
+        kept = change_style(text, styles, 0, len(text), dropped, False)
+        for escape in (False, True):    # yazıdaki * gibi harfler yalnızca biçim sanılacaksa \ ile korunur
+            result = add_marks(text, kept, escape)
+            if from_inline(result) == (text, kept):
+                return result
+    return re.sub(r"([\\*~`])", r"\\\1", text)
+
+
+def trim_spaces(text, styles, style):
+    """Biçimli parçanın iki ucundaki boşluklardan biçimi kaldırır: Markdown'da "**a **" kalın olmaz."""
+    for order, neighbor in ((range(len(text)), -1), (reversed(range(len(text))), 1)):
+        for i in order:
+            beside = i + neighbor
+            outside = not 0 <= beside < len(text) or not has_style(text, styles, beside, beside + 1, style)
+            if text[i].isspace() and outside:
+                styles = change_style(text, styles, i, i + 1, style, False)
+    return styles
 
 
 def add_marks(text, styles, escape):
+    marks = {BOLD: "**", ITALIC: "*", STRIKE: "~~", CODE: "`"}
+    parts = list(runs(fill(text, styles)))
     result = ""
-    for start, end, value in runs(fill(text, styles)):
-        part = text[start:end]
-        if escape and not value & CODE:
-            part = re.sub(r"([\\*~`])", r"\\\1", part)
-        for mark, style in (("`", CODE), ("*", ITALIC), ("~~", STRIKE), ("**", BOLD)):
+    active = []    # açık biçimler, dıştan içe
+    for n, (start, end, value) in enumerate(parts):
+        def length(style):
+            """Biçimin buradan sonra kaç parça sürdüğü; uzun süren dışta açılır, kod hep en içtedir."""
+            following = [bool(part[2] & style) for part in parts[n:]] + [False]
+            return -1 if style == CODE else following.index(False)
+
+        new = [style for style in marks if value & style and style not in active]
+        while active and (any(not value & style for style in active) or (new and active[-1] == CODE)):
+            style = active.pop()
+            result += marks[style]
             if value & style:
-                part = mark + part + mark
-        result += part
-    return result
+                new.append(style)
+        for style in sorted(new, key=length, reverse=True):
+            active.append(style)
+            result += marks[style]
+        part = text[start:end]
+        result += part if value & CODE or not escape else re.sub(r"([\\*~`])", r"\\\1", part)
+    return result + "".join(marks[style] for style in reversed(active))
 
 
 def from_inline(line):

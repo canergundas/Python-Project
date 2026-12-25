@@ -262,7 +262,7 @@ class Editor(ScrolledPanel):
             return
         typed = len(text) == len(block.text) + 1
         cursor = row.box.get_selected_range()[0]
-        self.document.set_text(i, text)
+        self.document.set_text(i, text, cursor)
         if typed and self.next_style and self.next_style[:2] == (i, cursor - 1):
             self.document.set_letter_style(i, cursor - 1, self.next_style[2])
         self.next_style = None
@@ -304,6 +304,7 @@ class Editor(ScrolledPanel):
         start, end = box.get_selected_range()
         block = self.document.blocks[i]
         length = len(block.text)
+        control, shift = event.GetModifiers() == wx.MOD_CONTROL, event.GetModifiers() == wx.MOD_SHIFT
         if key == wx.WXK_TAB and block.type == "code" and not event.HasAnyModifiers():
             box.WriteText("    ")
         elif self.block_key(event, i, i, start):
@@ -311,9 +312,7 @@ class Editor(ScrolledPanel):
         elif key in ENTER and event.ShiftDown():
             box.WriteText("\n")    # Windows'un kendisi \n yerine \v koyar
         elif key in ENTER:
-            self.document.end_typing()    # seçili yazının silinmesi ayrı bir geri alma adımı olsun
-            self.remove_selected_text(i, start, end)
-            self.apply(self.document.split(i, start))
+            self.apply(self.document.split(i, start, end))
         elif key == wx.WXK_BACK and start == end == 0:
             self.apply_if(self.document.merge_up(i))
         elif key == wx.WXK_DELETE and start == end == length:
@@ -322,13 +321,14 @@ class Editor(ScrolledPanel):
             self.select(i, i)
         elif key in STEPS and not event.ControlDown() and self.on_edge_line(box, 0 if key == wx.WXK_UP else box.GetLastPosition()):
             self.leave_box(i, STEPS[key], event)
-        elif event.GetModifiers() == wx.MOD_CONTROL and key == ord("A") and (start, end) == (0, length):
-            self.select(0, len(self.rows) - 1)
-        elif event.GetModifiers() == wx.MOD_CONTROL and key == ord("V"):
+        elif control and key == ord("A"):    # önce bloğun yazısı, ikinci basışta bütün bloklar
+            box.SelectAll() if (start, end) != (0, length) else self.select(0, len(self.rows) - 1)
+        elif (control and key == ord("V")) or (shift and key == wx.WXK_INSERT):
             self.paste_into_text(i)
-        elif event.GetModifiers() == wx.MOD_CONTROL and key in (ord("C"), ord("X")):
-            part = block.part(start, end)    # yazıyı kutu kopyalar, biçimini biz saklarız
-            self.copied = (part.text, [Block(text=part.text, styles=part.styles)])
+        elif (control and key in (ord("C"), ord("X"), wx.WXK_INSERT)) or (shift and key == wx.WXK_DELETE):
+            if start != end:    # yazıyı kutu kopyalar, biçimini biz saklarız
+                part = block.part(start, end)
+                self.copied = (part.text, [Block(text=part.text, styles=part.styles)])
             event.Skip()
         elif self.style_of(event):
             self.change_style(i, start, end, self.style_of(event))
@@ -361,7 +361,7 @@ class Editor(ScrolledPanel):
         elif key in (wx.WXK_BACK, wx.WXK_DELETE):
             self.apply(self.document.delete(first, last))
         elif self.style_of(event):
-            self.document.set_style(first, last, self.style_of(event))
+            self.document.set_style(first, self.document.range_end(first, last) - 1, self.style_of(event))
             self.apply_to(first, last, None)
         elif control and key == ord("A"):
             self.select(0, len(self.rows) - 1)
@@ -434,10 +434,6 @@ class Editor(ScrolledPanel):
         if place:
             self.apply(place)
 
-    def remove_selected_text(self, i, start, end):
-        text = self.document.blocks[i].text
-        self.document.set_text(i, text[:start] + text[end:])
-
     def on_edge_line(self, box, edge):
         """İmleç, edge konumuyla aynı görünen satırda mı? (uzun yazı birkaç satıra taşabilir)"""
         return box.PositionToCoords(box.GetInsertionPoint()).y == box.PositionToCoords(edge).y
@@ -483,9 +479,7 @@ class Editor(ScrolledPanel):
             box.WriteText(text)
             return
         start, end = box.get_selected_range()
-        self.document.end_typing()
-        self.remove_selected_text(i, start, end)
-        self.apply(self.document.insert_blocks(i, start, self.to_blocks(text)))
+        self.apply(self.document.insert_blocks(i, start, self.to_blocks(text), end))
 
     # --- "/" menüsü ---
 
@@ -503,7 +497,8 @@ class Editor(ScrolledPanel):
 
     def pick_from_menu(self, kind, value):
         i, slash, end = self.menu_place
-        self.remove_selected_text(i, slash, end)    # "/başlık" yazısı silinir
+        text = self.document.blocks[i].text
+        self.document.set_text(i, text[:slash] + text[end:], slash)    # "/başlık" yazısı silinir
         if value == "divider":
             self.apply(self.document.insert_divider(i))
             return
@@ -524,6 +519,8 @@ class Editor(ScrolledPanel):
     def on_link(self, event):
         if event.GetMouseEvent().LeftUp():
             link = event.GetEventObject().GetRange(event.GetURLStart(), event.GetURLEnd())
+            if link.startswith("www."):
+                link = "https://" + link
             if link.startswith(("http://", "https://")):    # file: gibi bağlantılar program çalıştırabilir
                 wx.LaunchDefaultBrowser(link)
 
@@ -593,7 +590,7 @@ class Editor(ScrolledPanel):
             self.apply_to(first, last, None)
 
         def set_color(color):
-            self.document.set_color(first, last, color)
+            self.document.set_color(first, self.document.range_end(first, last) - 1, color)
             self.apply_to(first, last, None)
 
         return BlockMenu(self.document.count(first, last), set_type, set_color,

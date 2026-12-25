@@ -195,17 +195,40 @@ class TextStyleTest(EditorCase):
         self.assertEqual(self.editor.document.blocks[1], Block(text="bc", styles="11"))
         self.check_screen()
 
+    def test_copy_without_selection_keeps_last_copy(self):
+        self.open(Block("text", "abc", styles="111"), Block())
+        self.editor.rows[0].box.SetSelection(0, 3)
+        self.press(wx.WXK_INSERT, 0, ctrl=True)
+        self.clipboard = "abc"
+        self.press("C", 1, ctrl=True)
+        self.press(wx.WXK_INSERT, 1, shift=True)
+        self.assertEqual(self.editor.document.blocks[1], Block(text="abc", styles="111"))
+
+    def test_replace_styled_word(self):
+        self.open(Block("text", "ab cd", styles="00011"))
+        self.editor.rows[0].box.SetSelection(3, 5)
+        self.type(0, "xy")
+        self.assertEqual(self.editor.document.blocks[0], Block(text="ab xy", styles="00011"))
+        self.check_screen()
+
+    def test_children_get_style_and_color(self):
+        self.open(("bullet", "ana"), ("bullet", "alt", False, 1), ("text", "son"))
+        self.editor.select(0, 0)
+        self.press("B", ctrl=True)
+        SelectionTest.choose(self, self.editor.block_menu(0, 0), "Renk", "Mavi yazı")
+        self.assertEqual([(b.styles, b.color) for b in self.editor.document.blocks], [("111", "blue"), ("111", "blue"), ("", "")])
+
     def test_links(self):
-        self.open(("text", "x https://python.org file:///c:/a.exe"))
+        self.open(("text", "x https://python.org file:///c:/a.exe www.a.com"))
         opened = []
         with patch("wx.LaunchDefaultBrowser", opened.append):
-            for start, end in ((2, 20), (21, 37)):
+            for start, end in ((2, 20), (21, 37), (38, 47)):
                 for kind in (wx.wxEVT_LEFT_DOWN, wx.wxEVT_LEFT_UP):
                     box = self.editor.rows[0].box
                     event = wx.TextUrlEvent(box.GetId(), wx.MouseEvent(kind), start, end)
                     event.SetEventObject(box)
                     box.GetEventHandler().ProcessEvent(event)
-        self.assertEqual(opened, ["https://python.org"])
+        self.assertEqual(opened, ["https://python.org", "https://www.a.com"])
 
 
 class WritingTest(EditorCase):
@@ -379,7 +402,9 @@ class SelectionTest(EditorCase):
         self.assertEqual(self.editor.selected, (0, 2))
         self.editor.focus(1, 0)
         self.assertIsNone(self.editor.selected)
-        self.editor.rows[1].box.SetSelection(0, 1)
+        self.press("A", 1, ctrl=True)
+        self.assertEqual(self.editor.rows[1].box.get_selected_range(), (0, 1))
+        self.assertIsNone(self.editor.selected)
         self.press("A", 1, ctrl=True)
         self.assertEqual(self.editor.selected, (0, 2))
         self.check_screen()
@@ -646,7 +671,6 @@ class ClipboardTest(EditorCase):
         self.editor.rows[0].box.SetSelection(1, 2)
         self.press("V", 0, ctrl=True)
         self.check(("text", "a"), ("h1", "Başlık"), ("bullet", "madde"), ("text", "son"), ("text", "b"))
-        self.editor.undo()
         self.editor.undo()
         self.check(("text", "aXb"))
 

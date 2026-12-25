@@ -111,22 +111,31 @@ class Document:
 
     # --- Yazma ---
 
-    def set_text(self, i, text):
+    def set_text(self, i, text, cursor=None):
+        """cursor: değişiklikten sonraki imleç yeri; verilmezse yazının sonu."""
         if text == self.blocks[i].text:
             return
         if self.typing != i:    # aynı bloğa arka arkaya yazılan harfler tek adım sayılır
             self.remember()
             self.typing = i
         block = self.blocks[i]
-        block.styles = follow_text(block.text, block.styles, text)
+        block.styles = follow_text(block.text, block.styles, text, len(text) if cursor is None else cursor)
         block.text = text
 
     def end_typing(self):
         self.typing = None
 
-    def split(self, i, cursor):
-        """Enter."""
+    def cut(self, i, start, end):
+        """start-end arasındaki seçili yazıyı siler; hatırlamak çağıranın işidir."""
+        block = self.blocks[i]
+        self.blocks[i] = block.part(0, start)
+        self.blocks[i].add(block.part(end))
+
+    def split(self, i, cursor, end=None):
+        """Enter. cursor-end arası seçiliyse önce silinir."""
         self.remember()
+        if end is not None:
+            self.cut(i, cursor, end)
         block = self.blocks[i]
         if block.type == "code":
             block.text = block.text[:cursor] + "\n" + block.text[cursor:]    # kodda biçim yoktur
@@ -229,9 +238,11 @@ class Document:
         self.blocks.insert(i + 1, Block(indent=block.indent))
         return i + 1, 0
 
-    def insert_blocks(self, i, cursor, new):
-        """Yapıştırma. Boş metin bloğunun yerine, değilse imlecin olduğu yere girer."""
+    def insert_blocks(self, i, cursor, new, end=None):
+        """Yapıştırma. Boş metin bloğunun yerine, değilse imlecin olduğu yere girer; cursor-end arası silinir."""
         self.remember()
+        if end is not None:
+            self.cut(i, cursor, end)
         block = self.blocks[i]
         if len(new) == 1 and new[0].type == "text" and block.type != "divider":
             self.blocks[i] = block.part(0, cursor)

@@ -20,11 +20,16 @@ class StylesTest(unittest.TestCase):
 
     def test_follow_text(self):
         for old, styles, new, expected in (
-            ("abc", "011", "abXc", "0111"), ("abc", "110", "abXc", "1110"), ("abc", "100", "Xabc", "0100"),
-            ("abc", "011", "ac", "01"), ("abc", "010", "ac", ""), ("abc", "111", "", ""), ("abc", "", "abcd", ""),
-            ("abc", "001", "abcd", "0011"), ("abc", "010", "aXYc", ""),
+            ("abc", "011", "ab|Xc", "0111"), ("abc", "110", "abX|c", "1110"), ("abc", "100", "X|abc", "0100"),
+            ("abc", "011", "a|c", "01"), ("abc", "010", "a|c", ""), ("abc", "111", "|", ""), ("abc", "", "abcd|", ""),
+            ("abc", "001", "abcd|", "0011"), ("abc", "010", "aXY|c", "0110"),
+            ("abc def", "1110000", "abc x| def", "111110000"),    # yazılan, sağındaki harfle aynı
+            ("aa", "10", "|a", ""), ("aa", "10", "a|", "1"),       # iki aynı harften hangisi silindi?
+            ("ab cd", "00011", "ab x|", "0001"),
         ):
-            self.assertEqual(follow_text(old, styles, new), expected, (old, new))
+            cursor = new.index("|") if "|" in new else len(new)
+            new = new.replace("|", "")
+            self.assertEqual(follow_text(old, styles, new, cursor), expected, (old, new))
 
     def test_find_mark(self):
         for text, expected in (
@@ -48,6 +53,14 @@ class StylesTest(unittest.TestCase):
         self.assertEqual(to_inline("*a*", ""), r"\*a\*")
         self.assertEqual(to_inline("ab", change_style("ab", "", 0, 1, UNDERLINE, True)), "ab")
 
+    def test_to_inline(self):
+        for text, styles, expected in (
+            ("bu kalın yazı", "0001111110000", "bu **kalın** yazı"), ("ab", "13", "**a*b***"), ("abc", "131", "**a*b*c**"),
+            ("ab", "31", "***a*b**"), ("ab", "gh", "`a`**`b`**"), ("a b", "101", "**a** **b**"), ("  ", "11", "  "),
+            ("ab", "12", "**a**b"),    # yan yana kalın ve italik yazılamaz, italik bırakılır
+        ):
+            self.assertEqual(to_inline(text, styles), expected)
+
     def test_random_round_trip(self):
         kept = 0
         for seed in range(3000):
@@ -57,7 +70,8 @@ class StylesTest(unittest.TestCase):
             with self.subTest(seed=seed):
                 result, result_styles = from_inline(to_inline(text, styles))
                 self.assertEqual(result, text)
-                self.assertIn(result_styles, (styles, ""))
+                for was, now in zip(styles or "0" * len(text), result_styles or "0" * len(text)):
+                    self.assertEqual(DIGITS.index(now) & ~DIGITS.index(was), 0)    # olmayan biçim eklenmez
                 kept += result_styles == styles
         self.assertGreater(kept, 1000)
 
