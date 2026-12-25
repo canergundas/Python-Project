@@ -6,7 +6,6 @@ import wx
 
 from core.document import Block
 from core.history import LIMIT, MINUTES, History
-from core.markdown import blocks_to_markdown
 from core.styles import BOLD, change_style
 from ui.history_dialog import HistoryDialog
 
@@ -116,7 +115,7 @@ class HistoryDialogTest(unittest.TestCase):
     def test_no_versions(self):
         dialog = self.open(History(make_db()))
         self.assertEqual(dialog.list.GetItemCount(), 0)
-        self.assertEqual(dialog.preview.GetValue(), "Henüz kayıtlı sürüm yok.")
+        self.assertTrue(dialog.message.IsShown())
         self.assertFalse(dialog.restore.IsEnabled())
 
     def test_three_versions_show_newest_first(self):
@@ -128,7 +127,7 @@ class HistoryDialogTest(unittest.TestCase):
         self.assertEqual(dialog.list.GetItemCount(), 3)
         self.assertEqual(dialog.list.cards[0][0], "25.12.2026 14:50")
         self.assertEqual(dialog.list.GetSelection(), 0)
-        self.assertEqual(dialog.preview.GetValue(), blocks_to_markdown(text("yeni")))
+        self.assertEqual(dialog.preview.document.blocks, text("yeni"))
         self.assertTrue(dialog.restore.IsEnabled())
 
     def test_selection_changes_preview_and_chosen_blocks(self):
@@ -137,7 +136,7 @@ class HistoryDialogTest(unittest.TestCase):
         history.add(1, text("yeni"), T0 + timedelta(minutes=10))
         dialog = self.open(history)
         self.select(dialog, 1)
-        self.assertEqual(dialog.preview.GetValue(), blocks_to_markdown(text("eski")))
+        self.assertEqual(dialog.preview.document.blocks, text("eski"))
         self.assertEqual(dialog.chosen_blocks(), text("eski"))
 
     def test_escape_closes(self):

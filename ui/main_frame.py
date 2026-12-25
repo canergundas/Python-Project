@@ -2,7 +2,7 @@ import wx
 
 from core.document import Document
 from core.history import History
-from core.images import ImageStore
+from core.images import Images
 from core.links import backlinks
 from core.page_look import Look, LookStore
 from core.settings import Settings
@@ -15,6 +15,7 @@ from ui.page_head import PageHead
 from ui.page_menu import PageMenu
 from ui.quick_find import QuickFind
 from ui.sidebar import Sidebar
+from ui.simple_table import SimpleTable
 from ui.theme import THEME as theme
 from ui.theme import GAP, TITLE_SIZE, color_title_bar, use_theme
 from ui.top_bar import TopBar
@@ -35,7 +36,7 @@ class MainFrame(wx.Frame):
 
         self.store = store
         self.history = History(store.db)
-        self.looks, self.images = LookStore(store), ImageStore(store.db)
+        self.looks, self.images = LookStore(store), Images(store.db)
         self.look = Look()         # açık sayfanın simgesi, kapağı ve yazı tipi
         self.current_page_id = None
         self.document = None
@@ -310,7 +311,7 @@ class MainFrame(wx.Frame):
     def undo(self, name):
         """name: "Undo" ya da "Redo". Odak bir yazı kutusundaysa (sayfa adı, tablo hücresi) o kutunun yazısına uygulanır."""
         focus = wx.Window.FindFocus()
-        if isinstance(focus, wx.TextCtrl) and not isinstance(focus.GetParent(), BlockRow):
+        if isinstance(focus, wx.TextCtrl) and not isinstance(focus.GetParent(), (BlockRow, SimpleTable)):
             getattr(focus, name)()
         elif self.editor.IsShown():    # görünmeyen sayfa değişmesin
             getattr(self.editor, name.lower())()

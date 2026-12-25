@@ -15,13 +15,13 @@ SHORTCUTS = {
     "- ": "bullet", "* ": "bullet", "+ ": "bullet", "1. ": "number",
     "[] ": "todo", "> ": "toggle", '" ': "quote", "---": "divider",
 }
-ATOMIC = ("divider", "page")    # içine yazılamayan, yalnızca bütün olarak seçilen bloklar
+ATOMIC = ("divider", "page", "image", "table")    # içine yazılamayan, yalnızca bütün olarak seçilen bloklar
 MAX_INDENT = 8
 
 
 @dataclass
 class Block:
-    type: str = "text"      # text h1 h2 h3 bullet number todo toggle quote callout code divider page
+    type: str = "text"      # text h1 h2 h3 bullet number todo toggle quote callout code divider page image table
     text: str = ""
     checked: bool = False   # yalnızca todo
     indent: int = 0         # kaç kademe içeride
@@ -29,11 +29,15 @@ class Block:
     open: bool = True       # yalnızca toggle
     styles: str = ""        # her harfin biçimi (core/styles.py)
     page: int = 0           # yalnızca page: bağlantının açtığı sayfa; yazısı o sayfanın adıdır
+    image: str = ""         # yalnızca image: görselin core/images.py içindeki adı; yazısı görselin açıklamasıdır
+
+    size: int = 0           # yalnızca image: genişliği, sayfanın yüzdesi; 0 kendi boyu
+    header: bool = False    # yalnızca table: ilk satır başlık mı
 
     def extra(self):
         """Veritabanındaki extra sütunu: type, text ve checked dışındaki alanlar."""
         return json.dumps({"indent": self.indent, "color": self.color, "open": self.open, "styles": self.styles,
-                           "page": self.page})
+                           "page": self.page, "image": self.image, "size": self.size, "header": self.header})
 
     @classmethod
     def load(cls, type, text, checked, extra="{}"):
@@ -182,7 +186,7 @@ class Document:
         return place + len(new) - 1, len(new[-1].text)
 
     def insert_atomic(self, i, new):
-        """Ayraç ya da sayfa bağlantısı ekler: boş bloğun yerine, yazı varsa altına. Altında boş blok açılır."""
+        """Ayraç, sayfa bağlantısı, görsel ya da tablo ekler: boş bloğun yerine, yazı varsa altına. Altında boş blok açılır."""
         if self.blocks[i].text:
             i = self.insert_after(i)[0]
         else:
@@ -199,6 +203,7 @@ class Document:
             block.type = "text"
             block.checked = False
             block.page = 0
+            block.image = ""
             return i, 0
         if block.indent:
             self.remember()
@@ -284,6 +289,7 @@ class Document:
             block.type = type
             block.checked = False
             block.page = 0
+            block.image = ""
             if type == "code":
                 block.styles = ""
 
@@ -328,6 +334,14 @@ class Document:
         self.remember()
         for block in self.blocks[first:last + 1]:
             block.color = color
+
+    def set_table(self, i, text, header):
+        self.remember()
+        self.blocks[i].text, self.blocks[i].header = text, header
+
+    def set_size(self, i, size):
+        self.remember()
+        self.blocks[i].size = size
 
     def toggle(self, i):
         """Yapılacak kutusunu işaretler ya da açılır listeyi açıp kapatır."""

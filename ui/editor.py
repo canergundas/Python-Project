@@ -1,4 +1,5 @@
 """Bir sayfanın bloklarını gösterir; klavyeyi, odağı, seçimi ve sürüklemeyi yönetir."""
+import io
 import sys
 from dataclasses import replace
 
@@ -10,12 +11,15 @@ from core.links import fold
 from core.markdown import blocks_to_markdown, from_markdown
 from core.page_look import Look
 from core.styles import BOLD, CODE, DIGITS, ITALIC, STRIKE, UNDERLINE, fill, letter_color
+from core.table import NEW
 from ui.block_menu import block_items, color_items, type_items
-from ui.block_row import EDGE, BlockRow, TextBox
+from ui.block_row import EDGE, BlockRow
 from ui.format_bar import FormatBar
 from ui.menu import show_menu
 from ui.page_head import PageHead
+from ui.pictures import pick_image
 from ui.slash_menu import ITEMS, PAGE_ITEMS, SlashMenu, find_items
+from ui.text_box import TextBox
 from ui.theme import BODY_FONT, HANDLES_WIDTH, PAGE_FONTS, PAGE_TOP, PAGE_WIDTH, SMALL, THEME, TITLE_SIZE, color_scrollbar, face
 from ui.widgets import FlatButton
 
@@ -28,12 +32,14 @@ STYLE_KEYS = {"B": BOLD, "I": ITALIC, "U": UNDERLINE, "E": CODE}    # Ctrl ile; 
 
 
 class Editor(ScrolledPanel):
-    def __init__(self, parent, on_change, pages=None):
+    def __init__(self, parent, on_change, pages=None, readonly=False):
         """pages: page_titles(), page_icons(), open_page(id), create_page(title) -> id, set_title(title),
-        backlinks() -> [(id, ad)] ve sayfanın görünüşü (look, set_look, images). Yoksa sayfa bağlantısı ve simge olmaz."""
+        backlinks() -> [(id, ad)] ve sayfanın görünüşü (look, set_look, images). Yoksa sayfa bağlantısı ve simge olmaz.
+        readonly: yalnızca gösterir (sürüm geçmişinin önizlemesi)."""
         super().__init__(parent, style=wx.WANTS_CHARS)
         self.on_change = on_change
         self.pages = pages
+        self.readonly = readonly
         self.document = Document()
         self.theme = THEME
         self.rows = []             # her blok için bir satır, aynı sırada
@@ -55,7 +61,7 @@ class Editor(ScrolledPanel):
         self.title.Bind(wx.EVT_KEY_DOWN, self.on_title_key)
         self.title.Bind(wx.EVT_SET_FOCUS, self.on_title_focus)
         self.look = Look()
-        self.head = PageHead(self, pages, self.title) if pages else None    # kapak ve simge
+        self.head = PageHead(self, pages, self.title) if pages and not readonly else None    # kapak ve simge
         self.links = FlatButton(self, icon="link")    # bu sayfaya bağlantı verenler
         self.links.Bind(wx.EVT_BUTTON, lambda event: self.open_backlinks())
         self.links.Hide()
@@ -70,7 +76,7 @@ class Editor(ScrolledPanel):
         center.Add(column, 1)
         self.right_space = center.Add((0, 0))
         sizer = wx.BoxSizer(wx.VERTICAL)
-        sizer.Add(self.head, 0, wx.EXPAND) if pages else sizer.AddSpacer(PAGE_TOP)
+        sizer.Add(self.head, 0, wx.EXPAND) if self.head else sizer.AddSpacer(PAGE_TOP)
         sizer.Add(center, 0, wx.EXPAND)
         sizer.AddSpacer(PAGE_TOP)
         self.SetSizer(sizer)
@@ -79,11 +85,12 @@ class Editor(ScrolledPanel):
         self.ShowScrollbars(wx.SHOW_SB_NEVER, wx.SHOW_SB_ALWAYS)
         self.Bind(wx.EVT_SIZE, self.on_size)
         self.Bind(wx.EVT_SCROLLWIN, lambda event: (event.Skip(), self.bar.Hide()))
-        self.Bind(wx.EVT_KEY_DOWN, self.on_select_key)
-        self.Bind(wx.EVT_LEFT_DOWN, self.on_empty_click)
-        self.Bind(wx.EVT_MOTION, self.on_drag)
-        self.Bind(wx.EVT_LEFT_UP, self.on_drop)
-        self.Bind(wx.EVT_MOUSE_CAPTURE_LOST, lambda event: self.end_drag())
+        if not readonly:
+            self.Bind(wx.EVT_KEY_DOWN, self.on_select_key)
+            self.Bind(wx.EVT_LEFT_DOWN, self.on_empty_click)
+            self.Bind(wx.EVT_MOTION, self.on_drag)
+            self.Bind(wx.EVT_LEFT_UP, self.on_drop)
+            self.Bind(wx.EVT_MOUSE_CAPTURE_LOST, lambda event: self.end_drag())
         self.set_theme(THEME)
 
     # --- Dışarıdan çağrılanlar ---
@@ -99,7 +106,7 @@ class Editor(ScrolledPanel):
         self.title.ChangeValue(self.shown_title)
         self.apply_look(self.pages.look if self.pages else Look())
         self.title.show_hint(False)
-        links = self.pages.backlinks() if self.pages else []
+        links = self.pages.backlinks() if self.pages and not self.readonly else []
         self.links.set_label(f"{len(links)} geri bağlantı")
         self.links.Show(bool(links))
         self.sync()
@@ -187,7 +194,7 @@ class Editor(ScrolledPanel):
         self.Layout()                                # önce genişlikler belli olur
         for i in changed:
             self.rows[i].Layout()
-            self.rows[i].box.fit_height()            # satır sayısı genişliğe bağlı
+            self.rows[i].fit_height()                # satır sayısı genişliğe bağlı
         self.place_rows()
         self.Thaw()
         return min(start, len(new) - 1)
@@ -202,6 +209,10 @@ class Editor(ScrolledPanel):
 
     def add_row(self, i):
         row = BlockRow(self)
+        self.rows.insert(i, row)
+        self.page.Insert(i, row, 0, wx.EXPAND)
+        if self.readonly:
+            return
         row.box.Bind(wx.EVT_KEY_DOWN, self.on_key)
         row.box.Bind(wx.EVT_TEXT, self.on_text)
         row.box.Bind(wx.EVT_TEXT_PASTE, lambda event: self.paste_into_text(self.rows.index(row)))
@@ -215,8 +226,6 @@ class Editor(ScrolledPanel):
         row.handle.Bind(wx.EVT_LEFT_DOWN, self.on_drag_start)
         row.plus.Bind(wx.EVT_LEFT_DOWN, self.on_plus)
         row.marker.Bind(wx.EVT_LEFT_DOWN, self.on_marker_click)
-        self.rows.insert(i, row)
-        self.page.Insert(i, row, 0, wx.EXPAND)
 
     def remove_row(self, i):
         row = self.rows.pop(i)
@@ -248,7 +257,7 @@ class Editor(ScrolledPanel):
         self.Layout()
         self.title.fit_height()
         for row in self.rows:
-            row.box.fit_height()
+            row.fit_height()
         self.place_rows()
 
     # --- Odak ve seçim ---
@@ -313,7 +322,7 @@ class Editor(ScrolledPanel):
             return
         if self.document.blocks[i].type == "page":
             self.open_link(i)
-        elif self.document.blocks[i].type == "divider":
+        elif self.document.blocks[i].type in ATOMIC:
             self.select(i, i)
         else:
             self.clear_selection()
@@ -492,6 +501,8 @@ class Editor(ScrolledPanel):
                 self.select(self.anchor if event.ShiftDown() else target, target)
         elif key in ENTER and self.document.blocks[head].type == "page":
             self.open_link(head)
+        elif key in ENTER and self.document.blocks[head].type == "table":
+            self.rows[head].content.focus(0, 0)
         elif key in ENTER or key == wx.WXK_ESCAPE:
             self.focus(head, len(self.document.blocks[head].text))
         elif key in (wx.WXK_BACK, wx.WXK_DELETE):
@@ -507,7 +518,9 @@ class Editor(ScrolledPanel):
                 self.apply(self.document.delete(first, last))
         elif control and key == ord("V"):
             text = read_clipboard()
-            if text:
+            if not text:
+                self.paste_picture(last)
+            else:
                 self.apply(self.document.insert_after(last, self.to_blocks(text)))
         else:
             event.Skip()
@@ -612,6 +625,9 @@ class Editor(ScrolledPanel):
 
     def paste_into_text(self, i):
         text = read_clipboard()
+        if not text:
+            self.paste_picture(i)
+            return
         box = self.rows[i].box
         ours = self.copied[1] and text == self.copied[0]
         if self.document.blocks[i].type == "code" or ("\n" not in text and not ours):
@@ -619,6 +635,48 @@ class Editor(ScrolledPanel):
             return
         start, end = box.get_selected_range()
         self.apply(self.document.insert_blocks(i, start, self.to_blocks(text), end))
+
+    def paste_picture(self, i):
+        """Panoda ekran görüntüsü gibi bir görsel varsa blok olarak ekler."""
+        data = read_clipboard_picture() if self.pages else None
+        if data:
+            self.apply(self.document.insert_atomic(i, Block("image", image=self.pages.images.add(data))))
+
+    # --- Görsel ve tablo bloğu ---
+
+    def resize_picture(self, row, percent):
+        self.document.set_size(self.rows.index(row), percent)
+        self.sync()
+        self.on_change()
+
+    def type_in_table(self, row, text):
+        """Hücreye yazıldıkça çağrılır; arka arkaya yazılanlar tek geri alma adımıdır."""
+        i = self.rows.index(row)
+        self.document.set_text(i, text)
+        row.box.ChangeValue(text)
+        row.shown = replace(self.document.blocks[i])
+        row.content.block = row.shown
+        self.on_change()
+
+    def edit_table(self, row, text, header):
+        """Satır ya da sütun ekleme, silme."""
+        self.document.set_table(self.rows.index(row), text, header)
+        self.sync()
+        self.on_change()
+
+    def paste_plain(self, box):
+        box.WriteText(" ".join(read_clipboard().split()))
+
+    def select_row(self, row):
+        self.select(self.rows.index(row), self.rows.index(row))
+
+    def leave_block(self, row, step):
+        """Tablonun üstünden ya da altından çıkınca komşu bloğa geçer."""
+        i = self.document.neighbor(self.rows.index(row), step)
+        if i is not None:
+            self.focus(i, 0 if step == 1 else len(self.document.blocks[i].text))
+        elif step == 1:
+            self.apply(self.document.insert_after(self.rows.index(row)))
 
     # --- "/" ve "[[" menüsü ---
 
@@ -665,9 +723,18 @@ class Editor(ScrolledPanel):
         self.document.set_text(i, text[:slash] + text[end:], slash)    # "/başlık" yazısı silinir
         if kind == "new_page":
             kind, value = "page", str(self.pages.create_page(value))
-        if kind == "page" or value == "divider":
-            new = Block("divider") if value == "divider" else Block("page", "Adsız", page=int(value))
-            self.apply(self.document.insert_atomic(i, new))
+        if value == "image":
+            picked = pick_image(self, self.pages.images) if self.pages else None
+            if picked is None:
+                self.apply((i, slash))
+                return
+        if kind in ("page", "insert") or value == "divider":
+            new = (Block("page", "Adsız", page=int(value)) if kind == "page" else Block("divider") if value == "divider"
+                   else Block("table", NEW) if value == "table" else Block("image", image=picked))
+            place = self.document.insert_atomic(i, new)
+            self.apply(place)
+            if value == "table":
+                self.rows[place[0] - 1].content.focus(0, 0)
             return
         if kind == "goto":
             self.document.reveal(int(value))
@@ -842,6 +909,17 @@ def read_clipboard():
         wx.TheClipboard.GetData(data)
         wx.TheClipboard.Close()
     return data.GetText().replace("\r\n", "\n")
+
+
+def read_clipboard_picture():
+    """Panodaki görselin PNG içeriği; yoksa None."""
+    data = wx.BitmapDataObject()
+    if not wx.TheClipboard.Open():
+        return None
+    found = wx.TheClipboard.IsSupported(wx.DataFormat(wx.DF_BITMAP)) and wx.TheClipboard.GetData(data)
+    wx.TheClipboard.Close()
+    stream = io.BytesIO()
+    return stream.getvalue() if found and data.GetBitmap().ConvertToImage().SaveFile(stream, wx.BITMAP_TYPE_PNG) else None
 
 
 def write_clipboard(text):

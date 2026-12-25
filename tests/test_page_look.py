@@ -6,7 +6,8 @@ import wx
 
 from core.document import Block
 from core.emojis import SECTIONS, find_emojis
-from core.images import ImageStore
+from core.history import History
+from core.images import Images
 from core.page_look import Look, LookStore
 from core.store import Store
 from tests.test_menu import choose, labels
@@ -50,10 +51,14 @@ class LookStoreTest(unittest.TestCase):
         inside = [id for id, parent, _, _ in self.store.pages() if parent == copy]
         self.assertEqual([self.looks.load(id).icon for id in [copy] + inside], ["📚", "🌱", "🌳"])
 
-    def test_images(self):
-        images = ImageStore(self.store.db)
-        self.assertEqual(images.load(images.add(b"\x00abc")), b"\x00abc")
-        self.assertIsNone(images.load(99))
+    def test_cover_images_are_kept(self):
+        History(self.store.db)
+        images = Images(self.store.db)
+        cover, unused = images.add(png()), images.add(png(9, 9))
+        self.looks.save(self.store.add_page(None, "A"), Look(cover="image:" + cover))
+        images.clean(self.looks.cover_images())
+        self.assertIsNotNone(images.load(cover))
+        self.assertIsNone(images.load(unused))
 
     def test_find_emojis(self):
         self.assertEqual(find_emojis("PYTHON"), [("Doğa ve hayvanlar", ["🐍"])])

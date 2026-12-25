@@ -27,11 +27,16 @@ Verisi ve testleri hazır, arayüze bağlanacak olanlar. Bağlananı işaretleyi
 - [ ] **Ayrıntılı arama:** `store.find(yazı)` → `(id, ad, bulunan satır, düzenlenme zamanı)`. Adında geçenler önce gelir. Zaman ISO yazısıdır, eski sayfalarda boştur
 - [ ] **Mac:** `ui/history_dialog.py` içindeki `ctypes.windll` yalnızca Windows'ta var; Linux'ta sürüm geçmişi açılırken hata veriyor, Caner'in Mac'inde de verir
 
-- [ ] **Çoklu seçim:** `"multi_select"` türü. Değer, seçeneklerin alt alta yazılmış hâlidir: `"\n".join(seçilenler)`; `show_value` virgülle gösterir
+- [ ] **Çoklu seçim:** `"multi_select"` türü. Değer, seçeneklerin alt alta yazılmış hâlidir: `"\n".join(seçilenler)`; `show_value` virgülle gösterir. Önce `ui/widgets.py` içindeki simge listesine eklenmeli, yoksa tablo başlığı `KeyError` veriyor
 - [ ] **Birden çok filtre ve sıralama:** `database.filters` ve `database.sorts` listeleri. Eski `filter` ve `sort` hâlâ çalışıyor ama listeyi tek öğeye indirir; arayüz listelere geçince `core/database.py` içinden silinecek. Yeni işlemler: `"is not"`, `"does not contain"`
 - [ ] **Takvim:** `database.month(satırlar, yıl, ay)` → haftalar, her gün `(tarih, satırlar)`. Tarih özelliği `database.date` ile seçilir. Görünüm adı `"calendar"`
 - [ ] **Galeri:** `data.previews(sayfa)` → `{satır id: yazının başı}`. Görünüm adı `"gallery"`
 - [ ] **CSV:** `to_csv(database, satırlar)` metin verir, `utf-8-sig` ile kaydedin. Alırken: `database, satırlar = from_csv(metin)`, `data.save(sayfa, database)`, `data.add_rows(sayfa, satırlar)`; boş dosyada `ValueError`
+- [ ] **Tablo bloğu:** `Block("table", core.table.NEW)`. Çizerken `cells(block.text)`; değişince `document.set_text(i, set_cell(...))`. Satır ve sütun işlemleri de `core/table.py` içinde; bunlardan önce `end_typing()` çağrılırsa ayrı geri alınır. Markdown tablosu yapıştırınca bu blok zaten geliyor, şimdilik düz yazı gibi görünür
+- [ ] **Görsel bloğu:** `Images(store.db)`; `add(baytlar)` adı verir → `Block("image", açıklama, image=ad)`; `load(ad)` baytları verir. Galeri kapağı: `covers(sayfa)`. Açılışta `History` kurulduktan sonra bir kez `clean()`. Markdown'a aktarırken görselleri `.md` dosyasının yanına `images/` klasörüne yazın
+- [ ] **Yedek:** açılışta `daily_backup(store.db, klasör)`; son 7 günü tutar
+
+`table` ve `image`, `divider` gibi `ATOMIC` türlerdir: bütün olarak seçilir ve silinirler.
 
 ## Elle deneme
 

@@ -58,7 +58,7 @@ class PageMenu:
     def open_history(self):
         if not self.frame.save_now():
             return
-        with HistoryDialog(self.frame, self.frame.history, self.frame.current_page_id) as dialog:
+        with HistoryDialog(self.frame, self.frame.history, self.frame.current_page_id, self.frame) as dialog:
             dialog.CentreOnParent()
             if dialog.ShowModal() == wx.ID_OK:
                 self.frame.editor.restore(dialog.chosen_blocks())    # Ctrl+Z ile vazgeçilebilir
@@ -98,6 +98,11 @@ class PageMenu:
     def write_file(self, path, text):
         try:
             Path(path).write_text(text, encoding="utf-8")
+            for block in self.frame.document.blocks:    # görseller yanındaki images klasörüne
+                data = self.frame.images.load(block.image)
+                if data:
+                    (Path(path).parent / "images").mkdir(exist_ok=True)
+                    (Path(path).parent / "images" / block.image).write_bytes(data)
         except OSError as err:
             show_error(self.frame, f"Dosya yazılamadı: {err}")
 
@@ -111,7 +116,11 @@ class PageMenu:
         """Dosyadan yeni bir sayfa açar. Baştaki "# Başlık" satırı sayfa adı olur, çünkü dışa aktarırken öyle yazılır."""
         try:
             blocks = from_markdown(Path(path).read_text(encoding="utf-8-sig"))
-        except (OSError, UnicodeDecodeError) as err:
+            for block in blocks:
+                file = Path(path).parent / "images" / block.image
+                if block.image and file.is_file():
+                    self.frame.images.add(file.read_bytes())    # adı içeriğinden geldiği için bağlantı bozulmaz
+        except (OSError, ValueError) as err:
             show_error(self.frame, f"Dosya okunamadı: {err}")
             return
         title = blocks.pop(0).text if blocks and blocks[0].type == "h1" else Path(path).stem

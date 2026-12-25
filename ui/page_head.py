@@ -61,8 +61,8 @@ class PageHead(wx.Panel):
     def show(self, look):
         if look.cover != self.look.cover or not look.cover:
             self.bitmap = None
-            kind, _, id = look.cover.partition(":")
-            self.image = read_image(self.frame.images.load(int(id))) if kind == "image" else None
+            kind, _, name = look.cover.partition(":")
+            self.image = read_image(self.frame.images.load(name)) if kind == "image" else None
         self.look = look
         height = self.icon_box().GetBottom() if look.icon else COVER if look.cover else self.top - BUTTONS
         self.SetMinSize((-1, height + BUTTONS))
@@ -129,9 +129,9 @@ class PageHead(wx.Panel):
         ], self.change_cover.ClientToScreen((0, 32)))
 
     def pick_cover(self):
-        id = pick_image(self, self.frame.images)
-        if id is not None:
-            self.change(cover=f"image:{id}")
+        name = pick_image(self, self.frame.images)
+        if name:
+            self.change(cover="image:" + name)
 
     # --- Çizim ---
 

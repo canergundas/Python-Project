@@ -3,6 +3,7 @@ from pathlib import Path
 
 import wx
 
+from core.backup import daily_backup
 from core.settings import Settings
 from core.store import Store
 from ui.main_frame import MainFrame
@@ -22,12 +23,14 @@ def main():
         db_path = default_db_path()
 
     store = Store(str(db_path))
+    daily_backup(store.db, db_path.parent / "yedekler")
     app = wx.App()
     app.SetAppName("Notion Klon")
     # Windows'un çizdiği parçalar (kaydırma çubuğu, dosya penceresi) için; pencere kurulmadan önce olmalı
     light = Settings(store.db).get("theme", "dark") == "light"
     app.SetAppearance(app.Appearance.Light if light else app.Appearance.Dark)
     frame = MainFrame(store)
+    frame.images.clean(frame.looks.cover_images())
     frame.Show()
     app.MainLoop()
 

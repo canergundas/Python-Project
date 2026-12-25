@@ -1,4 +1,5 @@
 """Editörü ekran dışındaki gerçek bir pencerede, tuş ve fare olayları göndererek sınar."""
+import io
 import random
 import unittest
 from unittest.mock import patch
@@ -7,6 +8,7 @@ import wx
 
 from core.document import SHORTCUTS, Block, Document
 from core.page_look import Look
+from core.table import cells
 from core.styles import ALL, BOLD, CODE, DIGITS, ITALIC, STRIKE, UNDERLINE, fill
 from tests.test_menu import choose, labels
 from ui.editor import TYPE_KEYS, Editor
@@ -22,6 +24,7 @@ class EditorCase(unittest.TestCase):
     def setUp(self):
         self.clipboard = ""    # testler kullanıcının gerçek panosuna dokunmaz
         for name, fake in (("read_clipboard", lambda: self.clipboard), ("write_clipboard", self.set_clipboard),
+                           ("read_clipboard_picture", lambda: None), ("pick_image", lambda parent, images: None),
                            ("show_menu", lambda *values, **named: None)):
             patcher = patch("ui.editor." + name, fake)
             patcher.start()
@@ -99,7 +102,11 @@ class EditorCase(unittest.TestCase):
             chosen = range(editor.selected[0], document.range_end(*editor.selected))
         self.assertEqual([i for i, row in enumerate(editor.rows) if row.look[-1]], list(chosen))
         for row, block in zip(editor.rows, document.blocks):
-            self.check_styles(row, block)
+            if block.type != "table":    # hücrelerin yazısı ayrı kutularda, kendi kutusu gizli
+                self.check_styles(row, block)
+            self.assertEqual(bool(row.content), block.type in ("image", "table"))
+            if block.type == "table":
+                self.assertEqual([[box.GetValue() for box in line] for line in row.content.cells], cells(block.text))
         bottom = None
         for i, row in enumerate(editor.rows):
             block = document.blocks[i]
@@ -569,7 +576,7 @@ class SlashMenuTest(EditorCase):
                 while self.names()[self.editor.menu.list.GetSelection()] != name:
                     self.press(DOWN, 0)
                 self.press(ENTER, 0)
-                if kind == "outline":    # test_outline
+                if kind in ("outline", "insert"):    # test_outline, SimpleTableTest ve ImageTest
                     continue
                 block = self.editor.document.blocks[0]
                 self.assertEqual((block.type, block.color)[kind == "color"], value)
@@ -809,6 +816,165 @@ class FormatBarTest(EditorCase):
         self.editor.undo()
         self.check(("text", "renkli yazı"))
         self.assertEqual(self.editor.document.blocks[0].styles, "")
+
+
+class SimpleTableTest(EditorCase):
+    def key(self, key, r, c, **keys):
+        """Hücrede tuşa basar."""
+        box = self.editor.rows[1].content.cells[r][c]
+        box.SetFocus()
+        event = wx.KeyEvent(wx.wxEVT_KEY_DOWN)
+        event.SetEventObject(box)
+        event.SetKeyCode(key)
+        event.SetShiftDown(keys.get("shift", False))
+        event.SetControlDown(keys.get("ctrl", False))
+        box.GetEventHandler().ProcessEvent(event)
+
+    def focused(self):
+        return [(r, c) for r, line in enumerate(self.editor.rows[1].content.cells) for c, box in enumerate(line) if box.HasFocus()]
+
+    def open_table(self):
+        self.open(("text", "üst"), ("table", "a\tb\nc\td"), ("text", "alt"))
+
+    def text(self):
+        return self.editor.document.blocks[1].text
+
+    def test_insert_from_menu(self):
+        self.open(("text", ""))
+        self.type(0, "/tablo")
+        self.press(ENTER, 0)
+        self.check(("table", "\t\n\t\n\t"), ("text", ""))
+        self.assertTrue(self.editor.rows[0].content.cells[0][0].HasFocus())
+
+    def test_typing_is_one_undo_step(self):
+        self.open_table()
+        box = self.editor.rows[1].content.cells[1][0]
+        for letter in "xyz":
+            box.WriteText(letter)
+        self.assertEqual(self.text(), "a\tb\nxyzc\td")
+        self.check_screen()
+        self.editor.undo()
+        self.check(("text", "üst"), ("table", "a\tb\nc\td"), ("text", "alt"))
+
+    def test_keys(self):
+        self.open_table()
+        self.key(TAB, 0, 1)
+        self.assertEqual(self.focused(), [(1, 0)])
+        self.key(TAB, 1, 0, shift=True)
+        self.assertEqual(self.focused(), [(0, 1)])
+        self.key(ENTER, 0, 1)
+        self.assertEqual(self.focused(), [(1, 1)])
+        self.key(TAB, 1, 1)    # son hücrede yeni satır
+        self.assertEqual((self.text(), self.focused()), ("a\tb\nc\td\n\t", [(2, 0)]))
+        self.check_screen()
+        self.key(DOWN, 2, 0)
+        self.assertTrue(self.editor.rows[2].box.HasFocus())
+        self.key(UP, 0, 0)
+        self.assertTrue(self.editor.rows[0].box.HasFocus())
+        self.key(ESC, 0, 0)
+        self.assertEqual(self.editor.selected, (1, 1))
+        self.press(ENTER)
+        self.assertEqual(self.focused(), [(0, 0)])
+
+    def test_menu(self):
+        self.open_table()
+        table = self.editor.rows[1].content
+        for path, expected in ((("Alta satır ekle",), "a\tb\n\t\nc\td"), (("Sola sütun ekle",), "\ta\tb\n\t\t\n\tc\td"),
+                               (("Sütunu sil",), "a\tb\n\t\nc\td"), (("Satırı sil",), "\t\nc\td")):
+            choose(table.menu_items(0, 0), *path)
+            self.assertEqual(self.text(), expected)
+            self.check_screen()
+        choose(table.menu_items(0, 0), "Başlık satırı")
+        self.assertTrue(self.editor.document.blocks[1].header)
+        self.assertEqual(table.cells[0][0].GetFont().GetWeight(), 700)
+
+    def test_paste_into_cell_keeps_shape(self):
+        self.open_table()
+        self.clipboard = "x\ty\nz"
+        self.key(ord("V"), 0, 0, ctrl=True)
+        self.assertEqual(self.text(), "ax y z\tb\nc\td".replace("ax y z", "x y za"))
+        self.check_screen()
+
+    def test_long_cell_makes_row_taller(self):
+        self.open_table()
+        table = self.editor.rows[1].content
+        before = table.GetSize().height
+        table.cells[0][0].WriteText("uzun yazı " * 20)
+        self.assertGreater(table.GetSize().height, before)
+        self.check_screen()
+
+    def test_type_change_removes_table(self):
+        self.open_table()
+        self.editor.select(1, 1)
+        self.press("0", ctrl=True, shift=True)
+        self.check(("text", "üst"), ("text", "a\tb\nc\td"), ("text", "alt"))
+        self.editor.undo()
+        self.check_screen()
+
+
+class ImageTest(EditorCase):
+    def setUp(self):
+        super().setUp()
+        self.pages = FakePages()
+        self.pages.images = self
+        stream = io.BytesIO()
+        wx.Image(400, 200).SaveFile(stream, wx.BITMAP_TYPE_PNG)
+        self.data = stream.getvalue()
+
+    def load(self, name):
+        return self.data if name == "var" else None
+
+    def add(self, data):
+        return "var"
+
+    def test_insert_and_resize(self):
+        self.open(("text", ""))
+        self.type(0, "/görsel")
+        with patch("ui.editor.pick_image", lambda parent, images: "var"):
+            self.press(ENTER, 0)
+        self.check(("image", ""), ("text", ""))
+        picture = self.editor.rows[0].content
+        self.assertEqual(picture.size(), (400, 200))
+        picture.on_edge(395)
+        with patch.object(picture, "CaptureMouse"), patch.object(picture, "HasCapture", lambda: True), \
+                patch.object(picture, "ReleaseMouse"):
+            self.mouse(wx.wxEVT_LEFT_DOWN, picture, x=395)
+            self.mouse(wx.wxEVT_MOTION, picture, x=self.editor.rows[0].content_width() // 2)
+            self.mouse(wx.wxEVT_LEFT_UP, picture, x=0)
+        self.assertEqual(self.editor.document.blocks[0].size, 50)
+        self.assertAlmostEqual(picture.size()[1], self.editor.rows[0].content_width() / 4, delta=2)
+        self.editor.undo()
+        self.assertEqual(picture.size(), (400, 200))
+        self.mouse(wx.wxEVT_LEFT_DOWN, picture, x=20)
+        self.assertEqual(self.editor.selected, (0, 0))
+
+    def test_cancelled_dialog(self):
+        self.open(("text", ""))
+        self.type(0, "/görsel")
+        self.press(ENTER, 0)
+        self.check(("text", ""))
+
+    def test_paste_picture(self):
+        self.open(("text", "yazı"))
+        with patch("ui.editor.read_clipboard_picture", lambda: self.data):
+            self.press("V", 0, cursor=4, ctrl=True)
+        self.check(("text", "yazı"), ("image", ""), ("text", ""))
+
+    def test_missing_image(self):
+        self.open(Block("image", image="yok"))
+        self.assertGreater(self.editor.rows[0].content.GetSize().height, 20)
+
+
+class ReadonlyTest(EditorCase):
+    def test_nothing_changes(self):
+        self.open(("text", ""))
+        editor = Editor(self.frame, self.count_change, readonly=True)
+        editor.show(Document([Block("todo", "iş"), Block("table", "a\tb"), Block()]))
+        self.assertFalse(editor.rows[0].box.IsEditable() or editor.rows[1].content.cells[0][0].IsEditable())
+        self.assertEqual(editor.rows[2].box.hint_text, "")
+        self.mouse(wx.wxEVT_LEFT_DOWN, editor.rows[0].marker)
+        self.assertFalse(editor.document.blocks[0].checked)
+        self.assertEqual(self.changes, 0)
 
 
 class RestoreTest(EditorCase):

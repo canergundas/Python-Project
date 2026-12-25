@@ -5,7 +5,7 @@ from dataclasses import dataclass
 @dataclass
 class Look:
     icon: str = ""       # emoji
-    cover: str = ""      # "blue", iki renk arası geçiş "blue-purple" ya da görsel "image:3"
+    cover: str = ""      # "blue", iki renk arası geçiş "blue-purple" ya da "image:" ve görselin adı
     font: str = ""       # "", "serif" ya da "mono"
     small: bool = False
     wide: bool = False
@@ -28,6 +28,11 @@ class LookStore:
         with self.db:
             self.db.execute("INSERT OR REPLACE INTO page_look VALUES (?, ?, ?, ?, ?)",
                             (page_id, look.cover, look.font, look.small, look.wide))
+
+    def cover_images(self):
+        """Kapak olarak kullanılan görsellerin adları."""
+        return [cover.removeprefix("image:")
+                for (cover,) in self.db.execute("SELECT cover FROM page_look WHERE cover LIKE 'image:%'")]
 
     def copy(self, source, target):
         """Çoğaltılan sayfanın ve iç sayfalarının görünüşü. İki sayfanın alt sayfaları aynı sıradadır."""

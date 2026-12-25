@@ -22,15 +22,16 @@ TYPES = [
 ]
 # (görünen ad, ne değişecek, yeni değer)
 ITEMS = [(name, "type", type) for name, type in TYPES]
+ITEMS += [("Tablo", "insert", "table"), ("Görsel", "insert", "image")]
 ITEMS += [("İçindekiler", "outline", "")]
 ITEMS += [("Varsayılan renk", "color", "")]
 ITEMS += [(name + " yazı", "color", color) for name, color in COLOR_NAMES]
 ITEMS += [(name + " arka plan", "color", color + "_back") for name, color in COLOR_NAMES]
 PAGE_ITEMS = [("Yeni alt sayfa", "new_page", ""), ("Sayfa bağlantısı", "link", "")]
-LINE_ICONS = {"page": "page", "link": "page", "new_page": "add"}    # ui/theme.py içindeki simgeler
+LINE_ICONS = {"page": "page", "link": "page", "new_page": "add", "table": "table", "image": "picture"}    # ui/theme.py içindeki simgeler
 KEYS = {"h1": "#", "h2": "##", "h3": "###", "bullet": "-", "number": "1.", "todo": "[]", "toggle": ">", "quote": '"',
         "code": "```", "divider": "---", "link": "[["}    # sağda görünen, menüsüz yazılışı
-SECTIONS = {"type": "Temel bloklar", "color": "Renk", "goto": "Başlıklar", "page": "Sayfalar"}
+SECTIONS = {"type": "Temel bloklar", "insert": "Temel bloklar", "color": "Renk", "goto": "Başlıklar", "page": "Sayfalar"}
 WIDTH = 324
 SECTION_HEIGHT = 30
 
@@ -82,8 +83,8 @@ class MenuList(wx.VListBox):
         dc.DrawLabel(KEYS.get(value or kind, ""), wx.Rect(row.x, row.y, row.width - 14, row.height), wx.ALIGN_CENTRE_VERTICAL | wx.ALIGN_RIGHT)
 
         place = wx.Rect(row.x + 12, row.y + 4, 22, 22)
-        if kind in LINE_ICONS:
-            draw_icon(dc, LINE_ICONS[kind], place, self.theme["text"])
+        if kind in LINE_ICONS or value in LINE_ICONS:
+            draw_icon(dc, LINE_ICONS.get(kind) or LINE_ICONS[value], place, self.theme["text"])
         else:
             draw_block_icon(dc, kind if kind in GLYPHS else value, place, self.theme)
         dc.SetFont(self.name_font)

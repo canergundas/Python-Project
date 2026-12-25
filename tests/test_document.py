@@ -388,7 +388,8 @@ class RandomTest(unittest.TestCase):
             lambda: d.delete(i, last) if r.random() < 0.3 else None,
             lambda: d.set_text(i, d.blocks[i].text + r.choice(("a", "# ", "\n"))) if d.blocks[i].type not in ATOMIC else None,
             lambda: d.set_type(i, r.choice(TYPES[:-1]), last),
-            lambda: d.insert_atomic(i, r.choice((Block("divider"), Block("page", "S", page=3)))),
+            lambda: d.insert_atomic(i, r.choice((Block("divider"), Block("page", "S", page=3), Block("image", "g", image="x"),
+                                                    Block("table", "a\tb\nc\td")))),
             lambda: d.toggle(i),
         ))()
         if place is None:
@@ -420,6 +421,8 @@ class RandomTest(unittest.TestCase):
                         self.assertFalse(block.type == "code" and block.styles)
                         self.assertEqual((block.text, block.page) if block.type == "page" else block.page,
                                          ("S", 3) if block.type == "page" else 0)
+                        self.assertEqual(block.image, "x" if block.type == "image" else "")
+                        self.assertTrue(block.type != "table" or block.text == "a\tb\nc\td" and not block.styles)
                     if place:
                         self.assertLess(place[0], len(d.blocks))
                         self.assertLessEqual(place[1], len(d.blocks[place[0]].text))
