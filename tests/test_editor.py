@@ -11,7 +11,7 @@ from ui.editor import TYPE_KEYS, Editor
 from ui.slash_menu import ITEMS, TYPES
 from ui.theme import COLOR_NAMES, DARK, LIGHT, PAGE_WIDTH, face
 
-app = wx.App()
+app = wx.GetApp() or wx.App()
 ENTER, BACK, DELETE, ESC, TAB, UP, DOWN = (
     wx.WXK_RETURN, wx.WXK_BACK, wx.WXK_DELETE, wx.WXK_ESCAPE, wx.WXK_TAB, wx.WXK_UP, wx.WXK_DOWN)
 
