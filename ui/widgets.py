@@ -64,6 +64,7 @@ class FlatButton(wx.Control):
         super().__init__(parent, id, style=wx.BORDER_NONE | wx.WANTS_CHARS)
         self.icon, self.kind = icon, kind
         self.active = False    # seçili sekme
+        self.color = "faint"   # yazı ve simgenin temadaki rengi
         self.hovered = self.pressed = False
         self.theme, self.back = DARK, "back"
         self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
@@ -118,7 +119,7 @@ class FlatButton(wx.Control):
         dc = wx.AutoBufferedPaintDC(self)
         dc.SetBackground(wx.Brush(theme[self.back]))
         dc.Clear()
-        color = theme["text" if self.active else "faint"]
+        color = theme["text" if self.active else self.color]
         fill = theme["hover"] if self.active or self.hovered else theme[self.back]
         if self.kind == "chip":
             color, fill = theme["accent"], theme["select"]
