@@ -6,6 +6,7 @@ Bu bölüm A'nın her gönderiminde yenilenir. Eski kayıtlar `gunluk/` klasör�
 
 **Eklenen ve değişen**
 
+- **Görünüş (yeni):** Çini kalktı, editör Notion'un koyu temasıyla açılıyor. Çizilmiş onay kutuları, sayfa adı, `+` düğmesi, boş satır ipuçları, bölümlü `/` menüsü
 - **Bloklar:** başlık 3, ayraç, açılır liste, bilgi kutusu, Tab ile iç içe bloklar
 - **Düzenleme:** blok seçme, kopyala/yapıştır, çoğaltma, renk, ⋮⋮ menüsü
 - **Yazı:** kalın, italik, altı ve üstü çizili, kod, tıklanabilir web adresi
@@ -23,10 +24,10 @@ Bu bölüm A'nın her gönderiminde yenilenir. Eski kayıtlar `gunluk/` klasör�
 | `core/markdown.py` | `to_markdown` ve `from_markdown`; menüye bağlayacaksın |
 | `core/history.py`, `ui/history_dialog.py` | Kaç dakikada bir sürüm açıldığı ve `HistoryDialog`; menüye bağlayacaksın |
 | `ui/database_view.py` | `DatabaseView(parent, store, on_open, on_change)`, `show(page_id)` ve `commit()`. `Store`'dan yalnızca `add_page`, `rename_page`, `trash_page` ve `db` kullanır |
-| `ui/theme.py` | `LIGHT` ve `DARK` renkleri. Şu an Çini renkleri var ama **değişecek**: görünüş Notion'un koyu temasına çevriliyor |
+| `ui/theme.py` | `LIGHT` ve `DARK` renkleri. Notion'un koyu teması. `icon()` ince çizgili simgeleri verir |
 | `KAPSAM.md` | Notion'un hangi özelliklerini yapıyoruz, hangilerini yapmıyoruz |
 
-**Sana düşen:** Önce 1. iş (`extra` sütunu); o bitene kadar girinti, renk ve kalın/italik sayfa yeniden açılınca kayboluyor. Hemen ardından "Düzeltilecek hatalar", ilk ikisi yanlış sayfayı silebiliyor ya da yazıyı ezebiliyor.
+**Sana düşen:** Şimdilik yalnızca `core/store.py`: 1. iş (`extra` sütunu), 3. iş ve üst sayfayı geri yükleme hatası. Pencere ve kenar çubuğu A'da Notion görünüşüne çevriliyor, gelince burada yazacak.
 
 **A'da yapılıyor (sen başlama):** Notion görünüşü. Bitince burada yazacak.
 
@@ -47,7 +48,7 @@ git merge origin/a/notion-kapsam
 
 ## Kararlar
 
-- **Tasarım: Notion'un koyu teması.** Çini'den vazgeçildi. Renkleri ve ölçüleri A `ui/theme.py` içinde hazırlıyor; kenar çubuğu, pano ve pencere bunları kullanacak. Kendi renginizi yazmayın ve görünüşe başlamayın; dosya gelene kadar 1. işle ve hatalarla ilerleyin.
+- **Tasarım: Notion'un koyu teması.** Çini'den vazgeçildi. Renkleri ve ölçüleri A `ui/theme.py` içinde hazırlıyor; pencere ve kenar çubuğunun Notion görünüşü de A'da hazırlanıyor. **`main_frame.py` ve `sidebar.py` içinde büyük değişikliğe başlamayın**, yoksa aynı yeri ikimiz birden yazarız. O gelene kadar `core/store.py`: 1. iş, 3. iş ve üst sayfayı geri yükleme hatası.
 - **Masaüstü, internetsiz, tek kullanıcı.** Hesap, paylaşım, yorum ve yapay zekâ yok. Tam liste: `KAPSAM.md`.
 - **Yazı biçimi ve renk A'nın verisi.** `Store` bunları okumadan `extra` sütununda saklar.
 - **Veritabanı, sürüm geçmişi ve sayfa bağlantıları A'da.** Kendi tablolarını kendileri kurar, `Store` değişmez.
@@ -141,6 +142,7 @@ Deneme: sayfayı veritabanına çevirin, iki satır ekleyin, tarih yazın, panod
 - [ ] Editörü `Editor(parent, on_change, pages)` ile kurun. `pages` üç fonksiyonu olan bir nesnedir, pencerenin kendisi olabilir:
   - `page_titles()` silinmemiş sayfaları `{id: ad}` olarak verir
   - `open_page(id)` sayfayı açar ve ağaçta seçer
+  - `set_title(title)` açık sayfanın adını kaydeder ve ağaçta yeniler. Sayfayı `editor.show(document, title)` ile açın, büyük ad sayfanın içinde görünür
   - `create_page(title)` açık sayfanın altına sayfa ekler, ağacı yeniler, id döndürür. Açık sayfayı yeniden yüklemez
 - [ ] Sayfanın altında "Bu sayfaya bağlantı verenler": `core.links.backlinks(self.store.db, page_id)` → `(id, ad)` listesi
 

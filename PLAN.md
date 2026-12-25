@@ -51,7 +51,8 @@ core/history.py      A    sayfanın eski sürümleri
 core/store.py        B    veritabanı, arama
 ui/editor.py         A    blokları dizer, klavye ve odak
 ui/block_row.py      A    tek bloğun görünümü
-ui/slash_menu.py     A    "/" menüsü
+ui/slash_menu.py     A    "/" ve "[[" menüsü
+ui/card_list.py      A    kart olarak çizilen liste
 ui/block_menu.py     A    ⋮⋮ menüsü
 ui/database_view.py  A    tablo, liste ve pano görünümleri
 ui/history_dialog.py A    sürüm geçmişi penceresi
@@ -128,7 +129,7 @@ def from_markdown(text): ...               # Block listesi döndürür
 # ui  (pencereyi B kurar, editörü A verir)
 class Editor(wx.Panel):                    # A
     def __init__(self, parent, on_change): ...
-    def show(self, document): ...
+    def show(self, document, title=None): ...    # title: sayfanın üstündeki büyük ad; değişince pages.set_title(title)
     def undo(self): ...                    # Document.undo + ekranı yenileme; menü bunu çağırır
     def redo(self): ...
     def set_theme(self, theme): ...        # ui/theme.py: LIGHT ya da DARK
