@@ -498,6 +498,16 @@ class ListBoardTest(ViewCase):
         self.assertEqual([tag_color(durum, value) for value in ("Yapılacak", "Bitti", "silinmiş")],
                          ["red_back", "green_back", "gray_back"])
 
+    def test_narrow_window_hides_tab_names(self):
+        self.open("a")
+        names = [name for name, view in VIEW_NAMES]
+        self.assertEqual([tab.GetLabel() for tab in self.view.tabs], names)
+        self.frame.SetSize((420, 500))
+        self.assertEqual([tab.GetLabel() for tab in self.view.tabs], ["Tablo", "", "", "", ""])
+        self.assertLess(self.view.new_button.GetRect().right, self.view.GetClientSize().width)
+        self.frame.SetSize((800, 500))
+        self.assertEqual([tab.GetLabel() for tab in self.view.tabs], names)
+
     def test_columns_fit_window(self):
         self.open("a")
         grid = self.view.grid

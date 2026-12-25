@@ -39,7 +39,7 @@ class DatabaseView(wx.Panel):
         self.pressed = None  # panoda fareyle basılan (kutu, sıra)
 
         self.toolbar = wx.BoxSizer(wx.HORIZONTAL)
-        self.tabs = [self.button(name, view, lambda view=view: self.set_view(view)) for name, view in VIEW_NAMES]
+        self.tabs = [self.button(name, view, lambda view=view: self.set_view(view), name) for name, view in VIEW_NAMES]
         self.toolbar.AddStretchSpacer()
         self.filter_button = self.button("", "filter", self.open_filters, "Filtre")
         self.sort_button = self.button("", "sort", self.open_sorts, "Sırala")
@@ -69,12 +69,13 @@ class DatabaseView(wx.Panel):
         sizer.AddSpacer(GAP)
         sizer.Add(self.line, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, SIDE)
         sizer.AddSpacer(GAP)
-        sizer.Add(self.filter_bar, 0, wx.LEFT | wx.RIGHT, SIDE)
+        sizer.Add(self.filter_bar, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, SIDE)
         sizer.Add(self.message, 0, wx.LEFT | wx.RIGHT, SIDE)
         sizer.Add(self.grid, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, SIDE)
         for window in (self.board, self.calendar, self.gallery):
             sizer.Add(window, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, SIDE)
         self.SetSizer(sizer)
+        self.Bind(wx.EVT_SIZE, self.on_size)
         self.refresh()
 
     def button(self, label, icon, action, tip="", kind=""):
@@ -145,6 +146,7 @@ class DatabaseView(wx.Panel):
         self.board.DestroyChildren()
         for tab, (name, tab_view) in zip(self.tabs, VIEW_NAMES):
             tab.active = tab_view == view
+        self.fit_tabs()
         self.filter_bar.fill(database)
         if view == "table":
             self.grid.fill([database.property(TITLE)] + database.properties, self.rows, self.page_icons())
@@ -162,6 +164,18 @@ class DatabaseView(wx.Panel):
         self.apply_theme()
         self.Layout()
         self.board.FitInside()
+
+    def on_size(self, event):
+        event.Skip()
+        self.fit_tabs()
+
+    def fit_tabs(self):
+        """Sekmeler sığmıyorsa yalnızca açık olanın adı yazılır."""
+        for tab, (name, view) in zip(self.tabs, VIEW_NAMES):
+            tab.set_label(name)
+        if self.toolbar.CalcMin().width > self.GetClientSize().width - 2 * SIDE:
+            for tab in self.tabs:
+                tab.set_label(tab.GetLabel() if tab.active else "")
 
     def card(self, row, skip=None):
         """Liste satırı ya da pano kartı: başlık ve dolu değerler."""

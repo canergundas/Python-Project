@@ -179,7 +179,10 @@ class BlockRow(wx.Panel):
         readonly = self.GetParent().readonly
         self.box.SetEditable(block.type != "page" and not readonly)
         self.set_content(block.type)
-        self.box.SetCursor(wx.Cursor(wx.CURSOR_HAND if block.type == "page" else wx.CURSOR_IBEAM))
+        if self.shown is None or self.shown.type != block.type:
+            self.box.SetCursor(wx.Cursor(wx.CURSOR_HAND if block.type == "page" else wx.CURSOR_IBEAM))
+            clickable = block.type in ("todo", "toggle", "callout") and not readonly
+            self.marker.SetCursor(wx.Cursor(wx.CURSOR_HAND if clickable else wx.CURSOR_ARROW))
         self.box.Show(not divider and not self.content)
         self.line.Show(divider)
         self.box.SetFont(self.make_font(block, done, page))
@@ -201,7 +204,6 @@ class BlockRow(wx.Panel):
         self.marker.accent = theme["accent"]
         self.marker.SetForegroundColour(theme["soft"] if block.type in ("page", "todo") else text)
         self.marker.SetBackgroundColour(self.card)
-        self.marker.SetCursor(wx.Cursor(wx.CURSOR_HAND if block.type in ("todo", "toggle", "callout") else wx.CURSOR_ARROW))
         self.line.SetBackgroundColour(theme["line"])
         self.box.SetBackgroundColour(self.card)
         self.box.SetForegroundColour(wx.NullColour)    # SetFont harfleri siyaha döndürür; aynı renk yeniden verilince wx yok sayar

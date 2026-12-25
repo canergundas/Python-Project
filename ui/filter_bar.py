@@ -28,12 +28,12 @@ def filter_text(database, filter):
     return f"{property.name} {name} {value if 'contain' in operator else show_value(property, value)}".strip()
 
 
-class FilterBar(wx.BoxSizer):
-    """Etiketler bu satırda durur; tıklanınca değiştirme ve kaldırma menüsü açılır."""
+class FilterBar(wx.WrapSizer):
+    """Etiketler burada durur, sığmayan alt satıra geçer; tıklanınca değiştirme ve kaldırma menüsü açılır."""
 
     def __init__(self, view):
         """view: DatabaseView; database, save, popup, ask_text ve show_error kullanılır."""
-        super().__init__(wx.HORIZONTAL)
+        super().__init__(wx.HORIZONTAL, wx.REMOVE_LEADING_SPACES)
         self.view = view
         self.chips = []
 
