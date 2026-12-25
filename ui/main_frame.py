@@ -57,7 +57,7 @@ class MainFrame(wx.Frame):
         self.top_bar = TopBar(self.right_panel, self)
         self.editor = Editor(self.right_panel, self.on_editor_change, self)
         self.editor.set_theme(theme)
-        self.database_view = DatabaseView(self.right_panel, store, self.open_page, self.pages_changed, self.page_icons)
+        self.database_view = DatabaseView(self.right_panel, store, self.open_page, self.pages_changed, self.page_icons, self.images)
         self.database_view.set_theme(theme)
         self.database_title = wx.TextCtrl(self.right_panel, style=wx.BORDER_NONE)
         self.database_title.SetFont(ui_font(TITLE_SIZE, 700))

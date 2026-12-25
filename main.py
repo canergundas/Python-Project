@@ -1,3 +1,4 @@
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -23,7 +24,10 @@ def main():
         db_path = default_db_path()
 
     store = Store(str(db_path))
-    daily_backup(store.db, db_path.parent / "yedekler")
+    try:
+        daily_backup(store.db, db_path.with_name(db_path.stem + "-yedek"))
+    except (OSError, sqlite3.Error):    # disk dolu olabilir; notlar yine açılsın
+        pass
     app = wx.App()
     app.SetAppName("Notion Klon")
     # Windows'un çizdiği parçalar (kaydırma çubuğu, dosya penceresi) için; pencere kurulmadan önce olmalı

@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import wx
 
+from core.csv_file import to_csv
 from core.database import Database
 from core.document import Block
 from core.store import Store, StoreError
@@ -292,6 +293,25 @@ class MenuTest(FrameCase):
             self.frame.page_menu.read_file(path)
             self.assertEqual(len(self.errors), 1)
             self.assertEqual(len(self.frame.page_titles()), count)
+
+
+class CsvTest(FrameCase):
+    def test_round_trip(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "Dersler.csv"
+            path.write_text("Ad;Puan;Tarih\nPython;10;5 Ocak 2027\nİngilizce;7,5;\n", encoding="utf-8-sig")
+            self.frame.page_menu.read_csv(path)
+            self.assertEqual(self.frame.title, "Dersler")
+            view = self.frame.database_view
+            self.assertTrue(view.IsShown())
+            self.assertEqual([p.type for p in view.database.properties], ["number", "date"])
+            self.frame.page_menu.write_csv(path, to_csv(view.database, view.rows))
+            self.assertEqual(path.read_bytes()[:3], b"\xef\xbb\xbf")
+            self.assertEqual(path.read_text(encoding="utf-8-sig").split("\n")[2], 'İngilizce,"7,5",')
+            path.write_text("", encoding="utf-8")
+            self.frame.page_menu.read_csv(path)
+            self.assertEqual(len(self.errors), 1)
+        self.assertIn("CSV dışa aktar…", test_menu.labels(self.frame.page_menu.items()))
 
 
 class PopupTest(FrameCase):

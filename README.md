@@ -61,10 +61,12 @@ Deneme veya demo için farklı bir `.db` dosyası verebilirsiniz:
 - **İç içe sayfalar:** Sayfa ekleme, alt sayfa ekleme, adlandırma, sürükle-bırak ile taşıma ve onaylı silme.
 - **Otomatik kayıt:** Son tuştan 0,8 saniye sonra otomatik kaydeder; sayfa değiştirirken ve pencere kapanırken beklemeden kaydeder. Kilitli/hatalı kayıtta yazıyı ekranda korur ve yeniden dener.
 - **Türkçe uyumlu arama:** `İ`, `I`, `ı` harflerini doğru eşleştirir (`ISI` ↔ `ısı`, `İstanbul` ↔ `istanbul`), özel karakterleri (`%50`) düz yazı gibi arar ve aramadan önce bekleyen değişiklikleri kaydeder.
-- **Blok editörü:** `/` menüsü, iç içe bloklar, yazı biçimleri ve renkler, blok seçme ve sürükleme, geri alma.
-- **Veritabanı:** Bir sayfa tablo, liste ya da pano olur; alt sayfaları satırlarıdır. Özellikler, filtre ve sıralama.
+- **Blok editörü:** `/` menüsü, iç içe bloklar, tablo ve görsel, yazı biçimleri ve renkler, blok seçme ve sürükleme, geri alma.
+- **Veritabanı:** Bir sayfa tablo, pano, takvim, liste ya da galeri olur; alt sayfaları satırlarıdır. Özellikler, birden çok filtre ve sıralama, CSV alma ve verme.
 - **Sürüm geçmişi:** Sayfanın eski hâllerini saklar ve geri getirir.
 - **Sayfa bağlantıları:** `[[` ile başka sayfaya bağlantı; ad değişince bozulmaz.
+- **Sayfa görünüşü:** Simge, kapak, yazı tipi, tam genişlik; açık ve koyu tema (`Ctrl/⌘+Shift+L`).
+- **Günlük yedek:** Not dosyasının yanındaki `notlar-yedek` klasöründe son 7 gün.
 - **Markdown:** Sayfayı `.md` olarak dışa ve içe aktarma.
 - **Çöp Kutusu:** Silinen sayfalar alt sayfalarıyla birlikte çöp kutusuna taşınır; geri yüklenebilir (üst sayfası çöpteyse en üste gelir) veya onayla kalıcı olarak silinebilir.
 - **Kısayollar:** Yeni sayfa (`Ctrl/⌘+N`), alt sayfa (`Ctrl/⌘+Shift+N`), ara (`Ctrl/⌘+K`), geri al (`Ctrl/⌘+Z`), yinele (`Ctrl/⌘+Shift+Z`), geri ve ileri (`Alt+←`, `Alt+→`), kenar çubuğu (`Ctrl/⌘+\`).

@@ -44,6 +44,12 @@ class CellRenderer(wx.grid.GridCellRenderer):
             draw_check(dc, inner.x, rect.y + (rect.height - 16) // 2, bool(value), theme)
         elif type == "select" and value:
             draw_tag(dc, value, inner, theme[tag_color(self.property, value)], theme["text"])
+        elif type == "multi_select" and value:
+            for option in value.split("\n"):
+                used = draw_tag(dc, option, inner, theme[tag_color(self.property, option)], theme["text"]) + 5
+                inner = wx.Rect(inner.x + used, inner.y, inner.width - used, inner.height)
+                if inner.width < 24:    # sığmayanlar görünmez
+                    break
         else:
             draw_text(dc, value, inner, wx.ALIGN_RIGHT if type == "number" else wx.ALIGN_LEFT)
 
@@ -68,9 +74,10 @@ class CellRenderer(wx.grid.GridCellRenderer):
 
 
 class Table(wx.grid.Grid):
-    def __init__(self, parent, on_open):
+    def __init__(self, parent, on_open, on_choose):
         super().__init__(parent, style=wx.WANTS_CHARS | wx.BORDER_NONE)
-        self.on_open = on_open    # satırın sırasıyla çağrılır
+        self.on_open = on_open        # satırın sırasıyla çağrılır
+        self.on_choose = on_choose    # seçim hücresinde (satır, sütun) ile çağrılır
         self.theme = THEME
         self.icons = []           # her satırın sayfa simgesi
         self.columns = []         # sütunlardaki özellikler
@@ -91,6 +98,7 @@ class Table(wx.grid.Grid):
         body.Bind(wx.EVT_LEAVE_WINDOW, lambda event: self.set_hovered(-1))
         body.Bind(wx.EVT_LEFT_DOWN, self.on_click)
         self.Bind(wx.EVT_SIZE, self.on_size)
+        self.Bind(wx.EVT_KEY_DOWN, self.on_key)
         self.Bind(wx.grid.EVT_GRID_COL_SIZE, lambda event: self.place_buttons())
 
     def fill(self, columns, rows, page_icons):
@@ -110,20 +118,15 @@ class Table(wx.grid.Grid):
             if property.type == "checkbox":
                 attr.SetEditor(wx.grid.GridCellBoolEditor())
             self.SetColAttr(c, attr)
+            if property.type in ("select", "multi_select"):    # yazılarak değil, menüden değişir
+                attr.SetReadOnly()
             for r, row in enumerate(rows):
-                self.fill_cell(r, c, property, row.value(property.id))
+                stored = row.value(property.id)
+                raw = property.id == TITLE or property.type in ("checkbox", "multi_select")
+                self.SetCellValue(r, c, stored if raw else show_value(property, stored))
         if rows and cursor[0] >= 0:
             self.SetGridCursor(min(cursor[0], len(rows) - 1), min(cursor[1], len(columns) - 1))
         self.fit_columns()
-
-    def fill_cell(self, r, c, property, stored):
-        if property.type == "select":
-            choices = [""] + property.options
-            if stored not in choices:    # seçeneği silinmiş değer kaybolmasın
-                choices.append(stored)
-            self.SetCellEditor(r, c, wx.grid.GridCellChoiceEditor(choices))
-        raw = property.id == TITLE or property.type == "checkbox"
-        self.SetCellValue(r, c, stored if raw else show_value(property, stored))
 
     def set_theme(self, theme):
         self.theme = theme
@@ -176,6 +179,21 @@ class Table(wx.grid.Grid):
         row = self.row_under(event)
         if row >= 0 and open_button(self.CellToRect(row, 0)).Contains(self.CalcUnscrolledPosition(event.GetPosition())):
             self.on_open(row)
+            return
+        event.Skip()
+        column = self.XToCol(self.CalcUnscrolledPosition(event.GetPosition()).x)
+        if row >= 0 and column >= 0 and self.is_choice(column):
+            wx.CallAfter(self.on_choose, row, column)    # önce hücre seçilsin
+
+    def is_choice(self, column):
+        return self.columns[column].type in ("select", "multi_select")
+
+    def on_key(self, event):
+        """Seçim hücresinde Enter, boşluk ve F2 menüyü açar."""
+        row, column = self.GetGridCursorRow(), self.GetGridCursorCol()
+        keys = (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER, wx.WXK_SPACE, wx.WXK_F2)
+        if event.GetKeyCode() in keys and row >= 0 and column >= 0 and self.is_choice(column):
+            self.on_choose(row, column)
         else:
             event.Skip()
 

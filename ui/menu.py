@@ -4,7 +4,7 @@ import wx
 from core.links import fold
 from ui.theme import COLOR_NAMES, GAP, ICON_FONT, UI_SIZE, color_scrollbar, face, round_corners
 from ui.theme import THEME as theme
-from ui.widgets import draw_icon, draw_round, draw_switch, draw_text, ui_font
+from ui.widgets import draw_icon, draw_round, draw_switch, draw_tag, draw_text, ui_font
 
 LINE = 28              # satırın boyu
 SEPARATOR = 9
@@ -93,7 +93,8 @@ class MenuList(wx.VListBox):
         if self.IsSelected(n):
             draw_round(dc, wx.Rect(rect.x + 4, rect.y, rect.width - 8, rect.height), 6, theme["hover"])
         row = wx.Rect(rect.x + 10, rect.y, rect.width - 22, rect.height)
-        if icon:
+        tag = icon and icon[0][0] == "tag"    # ("tag", renk): ad, renkli etiket olarak yazılır
+        if icon and not tag:
             place = wx.Rect(row.x, row.y, 20, row.height)
             if isinstance(icon[0], tuple):    # ("block", tür ya da renk)
                 draw_block_icon(dc, icon[0][1], place, theme)
@@ -112,7 +113,11 @@ class MenuList(wx.VListBox):
             draw_text(dc, note, row, wx.ALIGN_RIGHT)
         dc.SetFont(ui_font() if action is not None else ui_font(9))
         dc.SetTextForeground(theme["text" if action is not None else "faint"])
-        draw_text(dc, name, wx.Rect(row.x, row.y, row.width - 16, row.height))
+        place = wx.Rect(row.x, row.y, row.width - 16, row.height)
+        if tag:
+            draw_tag(dc, name, place, theme[icon[0][1]], theme["text"])
+        else:
+            draw_text(dc, name, place)
 
 
 class Menu(wx.Frame):

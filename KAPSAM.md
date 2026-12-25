@@ -2,7 +2,7 @@
 
 Kaynak: Notion yardım merkezi, 25 Aralık 2026'da tarayıcıda incelendi (sayfalar en altta).
 
-**Seçim ölçütü:** Tek kişinin bilgisayarında, internetsiz, saf Python ile çalışabilen ve sunumda satır satır anlatılabilen özellikler. Durum: ✔ hazır, ◐ verisi ve testleri hazır, arayüze bağlanacak, ✘ yapılmayacak.
+**Seçim ölçütü:** Tek kişinin bilgisayarında, internetsiz, saf Python ile çalışabilen ve sunumda satır satır anlatılabilen özellikler. Durum: ✔ hazır, ✘ yapılmayacak.
 
 ## Bölüm 1: Blok türleri ve iç içe yapı (A)
 
@@ -45,8 +45,9 @@ Markdown'da karşılığı olmayanlar dışa aktarınca kaybolur: altı çizili,
 | İç içe sayfalar, sürükleyerek taşıma, arama | Aynı | ✔ |
 | Çöp kutusu, geri yükleme | Aynı | ✔ |
 | Favoriler, sayfa çoğaltma | Aynı | ✔ |
-| Sayfa simgesi, kapanınca da hatırlanan son açılanlar, bulunan satırı gösteren arama | `core/store.py` | ◐ |
-| Yedek | Her gün bir kopya, son 7 gün (`core/backup.py`) | ◐ |
+| Sayfa simgesi, kapanınca da hatırlanan son açılanlar, bulunan satırı gösteren arama | Aynı | ✔ |
+| Yedek | Her gün bir kopya, son 7 gün (`notlar-yedek` klasörü) | ✔ |
+| Kapak, yazı tipi, küçük yazı, tam genişlik, açık ve koyu tema | Aynı | ✔ |
 | Hızlı geçiş (Ctrl+K), ileri/geri, üst sayfa yolu | Aynı | ✔ |
 | `[[` ile sayfa bağlantısı ve geri bağlantılar | Aynı | ✔ |
 | Markdown içe/dışa aktarma | "⋯" menüsünde | ✔ |
@@ -58,17 +59,17 @@ Markdown'da karşılığı olmayanlar dışa aktarınca kaybolur: altı çizili,
 |---|---|---|
 | Pano görünümü | Alt sayfalar kart olur | ✔ |
 | Tablo ve liste görünümü | Aynı kayıtların diğer görünümleri | ✔ |
-| Takvim ve galeri görünümü | `core/database.py` | ◐ |
+| Takvim ve galeri görünümü | Aynı | ✔ |
 | Özellikler: metin, sayı, seçim, tarih, kutu | Bu beşi | ✔ |
-| Çoklu seçim | `core/database.py` | ◐ |
-| Filtre, sıralama, gruplama | Tek koşullu | ✔ |
-| Birden çok filtre ve sıralama | `core/database.py` | ◐ |
-| CSV içe ve dışa aktarma | `core/csv_file.py` | ◐ |
+| Çoklu seçim | Aynı | ✔ |
+| Filtre, sıralama, gruplama | Aynı | ✔ |
+| Birden çok filtre ve sıralama | Hepsi birden sağlanır ("ve"); "veya" yok | ✔ |
+| CSV içe ve dışa aktarma | "⋯" menüsünde | ✔ |
 | İlişki, rollup, formül, zaman çizelgesi, grafik | | ✘ |
 
 ## Bölüm 6: Ek bloklar (süre kalırsa)
 
-İçindekiler `/` menüsünde ✔. Basit tablo (`core/table.py`) ve görsel (`core/images.py`) ◐.
+İçindekiler `/` menüsünde ✔. Basit tablo ve görsel (dosyadan ya da panodan) ✔.
 
 ## Yapılmayacaklar
 

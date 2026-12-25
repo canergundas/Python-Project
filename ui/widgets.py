@@ -8,7 +8,8 @@ from ui.theme import BODY_FONT, EMOJI_FONT, ICONS, THEME, UI_SIZE, face, icon, i
 ICONS.update({
     "table": ("\uE80A", "▦"), "board": ("\uECA5", "▥"), "list": ("\uE8FD", "☰"), "filter": ("\uE71C", "▽"),
     "sort": ("\uE8CB", "⇅"), "check": ("\uE73E", "✓"), "title": ("Aa", "Aa"), "text": ("\uE8E3", "≡"),
-    "number": ("#", "#"), "select": ("\uE70D", "⌄"), "date": ("\uE787", "▦"), "checkbox": ("\uE73A", "☑"),
+    "number": ("#", "#"), "select": ("\uE70D", "⌄"), "multi_select": ("\uE8FD", "☰"),
+    "calendar": ("\uE787", "▦"), "gallery": ("\uF0E2", "▤"), "date": ("\uE787", "▦"), "checkbox": ("\uE73A", "☑"),
 })
 
 

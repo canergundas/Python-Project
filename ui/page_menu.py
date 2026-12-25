@@ -4,6 +4,7 @@ from pathlib import Path
 
 import wx
 
+from core.csv_file import from_csv, to_csv
 from core.database import Database
 from core.markdown import from_markdown, to_markdown
 from core.store import StoreError
@@ -12,6 +13,7 @@ from ui.history_dialog import HistoryDialog
 from ui.menu import show_menu
 
 MARKDOWN = "Markdown (*.md)|*.md"
+CSV = "CSV (*.csv)|*.csv"
 
 
 class PageMenu:
@@ -33,6 +35,9 @@ class PageMenu:
         items += [None, ("Markdown içe aktar…", self.import_markdown, "import")]
         if frame.editor.IsShown():
             items.append(("Markdown dışa aktar…", self.export_markdown, "export"))
+        items.append(("CSV içe aktar…", self.import_csv, "import"))
+        if frame.database_view.IsShown():
+            items.append(("CSV dışa aktar…", self.export_csv, "export"))
         items += [None, ("Çöp kutusuna taşı", lambda: frame.sidebar.delete_page(page_id), "trash")]
         if frame.editor.IsShown():
             blocks = frame.document.blocks
@@ -88,12 +93,23 @@ class PageMenu:
     def export_markdown(self):
         if not self.frame.save_now():    # yazılan son hâl ve sayfa adı dosyaya girsin
             return
-        title = self.frame.page_titles()[self.frame.current_page_id] or "Adsız"
-        name = "".join("_" if letter in '\\/:*?"<>|' else letter for letter in title)
+        path = self.ask_save(".md", MARKDOWN)
+        if path:
+            self.write_file(path, to_markdown(self.title(), self.frame.document.blocks))
+
+    def title(self):
+        return self.frame.page_titles()[self.frame.current_page_id] or "Adsız"
+
+    def ask_save(self, ending, kind):
+        """Kaydedilecek yolu sorar; vazgeçilirse None."""
+        name = "".join("_" if letter in '\\/:*?"<>|' else letter for letter in self.title())
         style = wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT
-        with wx.FileDialog(self.frame, "Markdown dışa aktar", "", name + ".md", MARKDOWN, style) as dialog:
-            if dialog.ShowModal() == wx.ID_OK:
-                self.write_file(dialog.GetPath(), to_markdown(title, self.frame.document.blocks))
+        with wx.FileDialog(self.frame, "Dışa aktar", "", name + ending, kind, style) as dialog:
+            return dialog.GetPath() if dialog.ShowModal() == wx.ID_OK else None
+
+    def ask_open(self, kind):
+        with wx.FileDialog(self.frame, "İçe aktar", "", "", kind, wx.FD_OPEN | wx.FD_FILE_MUST_EXIST) as dialog:
+            return dialog.GetPath() if dialog.ShowModal() == wx.ID_OK else None
 
     def write_file(self, path, text):
         try:
@@ -107,10 +123,9 @@ class PageMenu:
             show_error(self.frame, f"Dosya yazılamadı: {err}")
 
     def import_markdown(self):
-        style = wx.FD_OPEN | wx.FD_FILE_MUST_EXIST
-        with wx.FileDialog(self.frame, "Markdown içe aktar", "", "", MARKDOWN, style) as dialog:
-            if dialog.ShowModal() == wx.ID_OK:
-                self.read_file(dialog.GetPath())
+        path = self.ask_open(MARKDOWN)
+        if path:
+            self.read_file(path)
 
     def read_file(self, path):
         """Dosyadan yeni bir sayfa açar. Baştaki "# Başlık" satırı sayfa adı olur, çünkü dışa aktarırken öyle yazılır."""
@@ -131,4 +146,42 @@ class PageMenu:
     def add_page(self, title, blocks):
         page_id = self.store.add_page(None, title)
         self.store.save_blocks(page_id, blocks)
+        return page_id
+
+    # --- CSV ---
+
+    def export_csv(self):
+        """Ekranda görünen satırları, yani filtre ve sıralamadan sonrakileri yazar."""
+        view = self.frame.database_view
+        view.commit()
+        path = self.ask_save(".csv", CSV)
+        if path:
+            self.write_csv(path, to_csv(view.database, view.rows))
+
+    def write_csv(self, path, text):
+        try:
+            Path(path).write_text(text, encoding="utf-8-sig", newline="")    # Excel Türkçe harfleri bununla tanır
+        except OSError as err:
+            show_error(self.frame, f"Dosya yazılamadı: {err}")
+
+    def import_csv(self):
+        path = self.ask_open(CSV)
+        if path:
+            self.read_csv(path)
+
+    def read_csv(self, path):
+        """Dosyadan, adı dosyanın adı olan yeni bir veritabanı sayfası açar."""
+        try:
+            database, rows = from_csv(Path(path).read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError) as err:
+            show_error(self.frame, f"Dosya okunamadı: {err}")
+            return
+        page_id = self.frame.sidebar.change(self.add_database, Path(path).stem, database, rows)
+        if page_id is not None:
+            self.frame.open_page(page_id)
+
+    def add_database(self, title, database, rows):
+        page_id, data = self.store.add_page(None, title), self.frame.database_view.data
+        data.save(page_id, database)
+        data.add_rows(page_id, rows)
         return page_id

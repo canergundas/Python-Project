@@ -52,14 +52,27 @@ core/table.py        A    basit tablo bloğu
 core/images.py       A    sayfalardaki görseller
 core/backup.py       B    günlük yedek
 core/history.py      A    sayfanın eski sürümleri
+core/page_look.py    A    kapak, yazı tipi, genişlik
+core/emojis.py       A    simge seçicideki emojiler ve adları
+core/settings.py     A    tema, pencere ve son sayfa
 core/store.py        B    veritabanı, arama
 ui/editor.py         A    blokları dizer, klavye ve odak
 ui/block_row.py      A    tek bloğun görünümü
 ui/slash_menu.py     A    "/" ve "[[" menüsü
-ui/card_list.py      A    kart olarak çizilen liste
+ui/text_box.py       A    boyu yazısına göre uzayan metin kutusu
+ui/simple_table.py   A    basit tablo bloğunun hücreleri
+ui/picture.py        A    görsel bloğu
+ui/pictures.py       A    görsel dosyası seçme ve okuma
 ui/block_menu.py     A    ⋮⋮ menüsü
+ui/format_bar.py     A    yazı seçilince çıkan biçim çubuğu
+ui/menu.py           A    bütün menülerin sınıfı
+ui/emoji_picker.py   A    simge seçme penceresi
+ui/page_head.py      A    sayfanın simgesi ve kapağı
 ui/database_view.py  A    veritabanı ekranı: sekmeler, menüler, pano ve liste
 ui/table.py          A    veritabanının tablo görünümü
+ui/calendar_view.py  A    takvim görünümü
+ui/gallery.py        A    galeri görünümü
+ui/filter_bar.py     A    filtre ve sıralama menüleri, etiketleri
 ui/history_dialog.py A    sürüm geçmişi penceresi
 ui/card_list.py      A    kart çizen liste; veritabanı ve geçmiş kullanır
 ui/widgets.py        A    ortak çizimler ve çerçevesiz düğme
@@ -76,8 +89,9 @@ ui/dialogs.py        B    menü, soru ve hata kutusu
 gunluk/                   yapılanların günlük kaydı
 tests/__init__.py         boş dosya, testlerin bulunması için gerekli
 tests/test_document.py  test_styles.py  test_markdown.py  test_editor.py  test_history.py
-tests/test_database.py  test_database_view.py    A
-tests/test_store.py  test_page_list.py  test_main_frame.py    B
+tests/test_database.py  test_database_view.py  test_menu.py  test_page_look.py  test_settings.py    A
+tests/test_table.py  test_images.py  test_csv_file.py  test_links.py    A
+tests/test_store.py  test_page_list.py  test_main_frame.py  test_backup.py    B
 ```
 
 **Kurallar:** Tam liste `kurallar/KURALLAR.md`. `core/` içinde `import wx` yok, `ui/` içinde SQL yok. Diğerinin dosyasında değişiklik gerekiyorsa sahibinden isteyin.
@@ -105,7 +119,7 @@ Renk ve ölçüler yalnızca `ui/theme.py` içinde durur; kimse kendi dosyasına
 # core/document.py  (A yazar)
 @dataclass
 class Block:
-    type: str = "text"      # text h1 h2 h3 bullet number todo toggle quote callout code divider
+    type: str = "text"      # text h1 h2 h3 bullet number todo toggle quote callout code divider page image table outline
     text: str = ""
     checked: bool = False
     ...                     # girinti, renk gibi A'nın alanları; B bunları bilmek zorunda değil

@@ -1,29 +1,33 @@
-"""Veritabanı sayfası: tablo, liste ve pano görünümleri."""
+"""Veritabanı sayfası: tablo, pano, takvim, liste ve galeri görünümleri."""
 import wx
 import wx.grid
 
 from core.database import TITLE, DatabaseStore, parse_value, show_value
+from ui.calendar_view import CalendarView
 from ui.card_list import CardList, ColumnHeading
 from ui.dialogs import ask, ask_text, show_error
+from ui.filter_bar import FilterBar
+from ui.gallery import Gallery
 from ui.menu import show_menu
 from ui.table import Table, tag_color
 from ui.theme import GAP, THEME, color_scrollbar
 from ui.widgets import FlatButton, ui_font
 
-VIEW_NAMES = [("Tablo", "table"), ("Pano", "board"), ("Liste", "list")]
-TYPE_NAMES = [("Metin", "text"), ("Sayı", "number"), ("Seçim", "select"), ("Tarih", "date"), ("Onay kutusu", "checkbox")]
-COMMON = [("içerir", "contains"), ("eşittir", "is"), ("boş", "is empty"), ("boş değil", "is not empty")]
-COMPARE = [("küçüktür", "<"), ("büyüktür", ">")]
+VIEW_NAMES = [("Tablo", "table"), ("Pano", "board"), ("Takvim", "calendar"), ("Liste", "list"), ("Galeri", "gallery")]
+TYPE_NAMES = [("Metin", "text"), ("Sayı", "number"), ("Seçim", "select"), ("Çoklu seçim", "multi_select"),
+              ("Tarih", "date"), ("Onay kutusu", "checkbox")]
+CHOICES = ("select", "multi_select")    # seçenekleri olan türler
 SIDE = 24            # sayfanın yan boşluğu
 COLUMN_WIDTH = 260
 UNTITLED = "Başlıksız"
 
 
 class DatabaseView(wx.Panel):
-    def __init__(self, parent, store, on_open, on_change, page_icons=dict):
-        """page_icons(): simgesi olan sayfalar, {id: emoji}."""
+    def __init__(self, parent, store, on_open, on_change, page_icons=dict, images=None):
+        """page_icons(): simgesi olan sayfalar, {id: emoji}. images: galeri kapakları için core/images.py'nin Images'i."""
         super().__init__(parent)
         self.store, self.on_open, self.on_change, self.page_icons = store, on_open, on_change, page_icons
+        self.images = images
         self.data = DatabaseStore(store.db)
         self.theme = THEME
         self.page_id = None
@@ -35,20 +39,15 @@ class DatabaseView(wx.Panel):
         self.toolbar = wx.BoxSizer(wx.HORIZONTAL)
         self.tabs = [self.button(name, view, lambda view=view: self.set_view(view)) for name, view in VIEW_NAMES]
         self.toolbar.AddStretchSpacer()
-        self.filter_button = self.button("", "filter", self.filter_menu, "Filtre")
-        self.sort_button = self.button("", "sort", self.sort_menu, "Sırala")
+        self.filter_button = self.button("", "filter", self.open_filters, "Filtre")
+        self.sort_button = self.button("", "sort", self.open_sorts, "Sırala")
         self.more_button = self.button("", "more", self.settings_menu, "Görünüm ayarları")
         self.new_button = self.button("Yeni", "", self.new_row, kind="primary")
         self.buttons = self.tabs + [self.filter_button, self.sort_button, self.more_button, self.new_button]
         self.line = wx.Panel(self, size=(-1, 1))
-        self.chips = wx.BoxSizer(wx.HORIZONTAL)    # açık olan sıralama ve filtre
-        self.sort_chip = FlatButton(self, kind="chip")
-        self.filter_chip = FlatButton(self, kind="chip")
-        for chip, action in ((self.sort_chip, self.sort_menu), (self.filter_chip, self.filter_menu)):
-            chip.Bind(wx.EVT_BUTTON, lambda e, action=action: action())
-            self.chips.Add(chip, 0, wx.RIGHT | wx.BOTTOM, GAP)
+        self.filter_bar = FilterBar(self)    # açık olan sıralama ve filtreler
 
-        self.grid = Table(self, lambda r: self.open_row(self.rows[r].id))
+        self.grid = Table(self, lambda r: self.open_row(self.rows[r].id), self.option_menu)
         self.property_button = self.grid.add_property
         self.property_button.Bind(wx.EVT_BUTTON, lambda e: self.property_menu())
         self.grid.add_row.Bind(wx.EVT_BUTTON, lambda e: self.new_row())
@@ -58,6 +57,8 @@ class DatabaseView(wx.Panel):
         self.grid.Bind(wx.grid.EVT_GRID_CELL_RIGHT_CLICK, lambda e: self.row_menu(self.rows[e.GetRow()]))
         self.board = wx.ScrolledWindow(self)    # liste görünümü de tek sütunlu bir pano gibi kurulur
         self.board.SetScrollRate(20, 0)
+        self.calendar = CalendarView(self, lambda row: self.open_row(row.id), self.new_row_on, self.set_day, self.row_menu)
+        self.gallery = Gallery(self, self.open_row, self.new_row, self.row_menu)
         self.message = wx.StaticText(self)
         self.message.SetFont(ui_font())
 
@@ -66,10 +67,11 @@ class DatabaseView(wx.Panel):
         sizer.AddSpacer(GAP)
         sizer.Add(self.line, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, SIDE)
         sizer.AddSpacer(GAP)
-        sizer.Add(self.chips, 0, wx.LEFT | wx.RIGHT, SIDE)
+        sizer.Add(self.filter_bar, 0, wx.LEFT | wx.RIGHT, SIDE)
         sizer.Add(self.message, 0, wx.LEFT | wx.RIGHT, SIDE)
         sizer.Add(self.grid, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, SIDE)
-        sizer.Add(self.board, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, SIDE)
+        for window in (self.board, self.calendar, self.gallery):
+            sizer.Add(window, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, SIDE)
         self.SetSizer(sizer)
         self.refresh()
 
@@ -91,8 +93,8 @@ class DatabaseView(wx.Panel):
     def show_error(self, message):
         show_error(self, message)
 
-    def popup(self, items):
-        show_menu(self, items)
+    def popup(self, items, point=None):
+        show_menu(self, items, point)
 
     # --- Gösterme ---
 
@@ -127,16 +129,18 @@ class DatabaseView(wx.Panel):
         self.message.SetLabel("" if database else "Bu sayfa bir veritabanı değil.")
         if view == "board" and not database.group_property():
             self.message.SetLabel("Pano için bir Seçim özelliği ekleyin.")
+        if view == "calendar" and not database.date_property():
+            self.message.SetLabel("Takvim için bir Tarih özelliği ekleyin.")
         self.message.Show(bool(self.message.GetLabel()))
         self.grid.Show(view == "table")
         self.board.Show(view in ("list", "board"))
+        self.calendar.Show(view == "calendar" and database.date_property() is not None)
+        self.gallery.Show(view == "gallery")
         self.lists = []
         self.board.DestroyChildren()
         for tab, (name, tab_view) in zip(self.tabs, VIEW_NAMES):
             tab.active = tab_view == view
-        for chip, text in ((self.sort_chip, self.sort_text()), (self.filter_chip, self.filter_text())):
-            chip.set_label(text)
-            chip.Show(bool(text))
+        self.filter_bar.fill(database)
         if view == "table":
             self.grid.fill([database.property(TITLE)] + database.properties, self.rows, self.page_icons())
         elif view == "list":
@@ -144,33 +148,24 @@ class DatabaseView(wx.Panel):
             self.add_list(self.rows, None, [self.card(row) for row in self.rows])
         elif view == "board":
             self.fill_board()
+        elif view == "calendar":
+            self.calendar.fill(lambda year, month: self.database.month(self.rows, year, month), self.page_icons())
+        elif view == "gallery":
+            covers = self.images.covers(self.page_id) if self.images else {}
+            self.gallery.fill(self.rows, [self.card(row) for row in self.rows], self.data.previews(self.page_id),
+                              lambda id: self.images.load(covers[id]) if id in covers else None)
         self.apply_theme()
         self.Layout()
         self.board.FitInside()
-
-    def sort_text(self):
-        """Açık sıralamanın etiketi; yoksa boş metin."""
-        sort = self.database and self.database.sort
-        property = sort and self.database.property(sort[0])
-        return ("↓ " if sort[1] else "↑ ") + property.name if property else ""
-
-    def filter_text(self):
-        filter = self.database and self.database.filter
-        property = filter and self.database.property(filter[0])
-        if not property:
-            return ""
-        _, operator, value = filter
-        if property.type == "checkbox":
-            return f"{property.name}: " + ("işaretli" if value else "işaretsiz")
-        name = next(name for name, op in COMMON + COMPARE if op == operator)
-        return f"{property.name} {name} {value if operator == 'contains' else show_value(property, value)}".strip()
 
     def card(self, row, skip=None):
         """Liste satırı ya da pano kartı: başlık ve dolu değerler."""
         values = []
         for p in self.database.properties:
             value = row.value(p.id)
-            if p.id != skip and value:
+            if p.id != skip and value and p.type == "multi_select":
+                values += [(option, tag_color(p, option)) for option in value.split("\n")]
+            elif p.id != skip and value:
                 text = "✓ " + p.name if p.type == "checkbox" else show_value(p, value)
                 values.append((text, tag_color(p, value) if p.type == "select" else ""))
         return row.title or UNTITLED, values, self.page_icons().get(row.id) or "page"
@@ -214,7 +209,7 @@ class DatabaseView(wx.Panel):
             window.SetBackgroundColour(theme["back"])
         self.message.SetForegroundColour(theme["faint"])
         self.line.SetBackgroundColour(theme["line"])
-        for window in self.buttons + [self.sort_chip, self.filter_chip, self.grid] + list(self.board.GetChildren()):
+        for window in self.buttons + self.filter_bar.chips + [self.grid, self.calendar, self.gallery] + list(self.board.GetChildren()):
             window.set_theme(theme)
         color_scrollbar(self.board, theme)
 
@@ -231,6 +226,19 @@ class DatabaseView(wx.Panel):
         row_id = self.store.add_page(self.page_id, "")
         if option:
             self.data.set_value(self.page_id, row_id, self.database.group_property().id, option)
+        self.row_added(row_id)
+
+    def new_row_on(self, day):
+        """Takvimde günün "+" düğmesi."""
+        row_id = self.store.add_page(self.page_id, "")
+        self.data.set_value(self.page_id, row_id, self.database.date_property().id, day.isoformat())
+        self.row_added(row_id)
+
+    def set_day(self, row, day):
+        self.data.set_value(self.page_id, row.id, self.database.date_property().id, day.isoformat())
+        self.changed()
+
+    def row_added(self, row_id):
         self.on_change()
         self.changed()
         if not any(row.id == row_id for row in self.database.visible_rows(self.data.rows(self.page_id))):
@@ -242,62 +250,18 @@ class DatabaseView(wx.Panel):
         selects = [p for p in self.database.properties if p.type == "select"]
         if selects:
             items.append(("Panoyu grupla", [(p.name, lambda p=p: self.set_group(p)) for p in selects], "board"))
+        dates = [p for p in self.database.properties if p.type == "date"]
+        if dates:
+            items.append(("Takvimin tarihi", [(p.name, lambda p=p: self.set_date(p)) for p in dates], "calendar"))
         self.popup(items)
 
-    def filter_menu(self):
+    def open_filters(self):
         self.commit()
-        items = []
-        for property in [self.database.property(TITLE)] + self.database.properties:
-            items.append((property.name, self.operator_items(property), property_icon(property)))
-        if self.database.filter:
-            items += [None, ("Filtreyi kaldır", lambda: self.set_filter(None), "trash")]
-        self.popup(items)
+        self.filter_bar.filter_menu()
 
-    def operator_items(self, property):
-        def choose(operator, value=""):
-            return lambda: self.set_filter((property.id, operator, value))
-
-        if property.type == "checkbox":
-            return [("işaretli", choose("is", "1")), ("işaretsiz", choose("is"))]
-        items = []
-        for name, operator in COMMON + (COMPARE if property.type in ("number", "date") else []):
-            if operator.startswith("is "):
-                items.append((name, choose(operator)))
-            elif property.type == "select" and operator == "is":
-                items.append((name, [(option, choose(operator, option)) for option in property.options]))
-            else:
-                items.append((name, lambda p=property, o=operator: self.ask_filter(p, o)))
-        return items
-
-    def ask_filter(self, property, operator):
-        text = self.ask_text(f"{property.name}: aranan değer")
-        if text is None or not text.strip():
-            return
-        text = text.strip()
-        if operator != "contains":    # "içerir" değerin bir parçasını arar
-            try:
-                text = parse_value(property, text)
-            except ValueError as error:
-                self.show_error(str(error))
-                return
-        self.set_filter((property.id, operator, text))
-
-    def set_filter(self, value):
-        self.database.filter = value
-        self.save()
-
-    def sort_menu(self):
+    def open_sorts(self):
         self.commit()
-        items = [(p.name, [("Artan", lambda i=p.id: self.set_sort((i, False))),
-                           ("Azalan", lambda i=p.id: self.set_sort((i, True)))], property_icon(p))
-                 for p in [self.database.property(TITLE)] + self.database.properties]
-        if self.database.sort:
-            items += [None, ("Sıralamayı kaldır", lambda: self.set_sort(None), "trash")]
-        self.popup(items)
-
-    def set_sort(self, value):
-        self.database.sort = value
-        self.save()
+        self.filter_bar.sort_menu()
 
     def property_menu(self):
         self.commit()
@@ -311,7 +275,7 @@ class DatabaseView(wx.Panel):
         if not name:
             return
         options = None
-        if type == "select":
+        if type in CHOICES:
             text = self.ask_text("Seçenekler (virgülle ayırın)")
             if text is None:
                 return
@@ -323,10 +287,11 @@ class DatabaseView(wx.Panel):
 
     def header_menu(self, property):
         items = [("Adını değiştir", lambda: self.rename_property(property), "edit")]
-        if property.type == "select":
+        if property.type in CHOICES:
             items.append(("Seçenekleri düzenle", lambda: self.edit_options(property), "list"))
             items.append(("Seçeneği yeniden adlandır",
                           [(option, lambda o=option: self.rename_option(property, o)) for option in property.options], "edit"))
+        if property.type == "select":
             items.append(("Panoyu buna göre grupla", lambda: self.set_group(property), "board"))
         items += [None, ("Özelliği sil", lambda: self.delete_property(property), "trash")]
         self.popup(items)
@@ -353,6 +318,10 @@ class DatabaseView(wx.Panel):
 
     def set_group(self, property):
         self.database.group = property.id
+        self.save()
+
+    def set_date(self, property):
+        self.database.date = property.id
         self.save()
 
     def delete_property(self, property):
@@ -403,17 +372,47 @@ class DatabaseView(wx.Panel):
             self.data.set_value(self.page_id, row.id, property.id, value)
         self.changed()
 
+    def option_menu(self, r, c):
+        """Seçim hücresinin menüsü. Çoklu seçimde her seçenek ayrı açılıp kapanır."""
+        self.commit()
+        row, property = self.rows[r], self.grid.columns[c]
+        chosen = [option for option in row.value(property.id).split("\n") if option]
+
+        def choose(option):
+            if property.type == "select" or not option:
+                value = option
+            else:
+                value = "\n".join(o for o in property.options if (o in chosen) != (o == option))    # varsa çıkar, yoksa ekler
+            self.data.set_value(self.page_id, row.id, property.id, value)
+            self.changed()
+
+        def add():
+            option = (self.ask_text("Yeni seçenek") or "").strip()
+            if "," in option:
+                self.show_error("Seçenek adında virgül olamaz.")
+            elif option:
+                property.options = list(dict.fromkeys(property.options + [option]))
+                self.data.save(self.page_id, self.database)
+                if option not in chosen:
+                    choose(option)
+
+        items = [(option + "\t✓" * (option in chosen), lambda option=option: choose(option), ("tag", tag_color(property, option)))
+                 for option in property.options]
+        items += [None] * bool(items) + [("Yeni seçenek…", add, "add")]
+        if chosen:
+            items.append(("Temizle", lambda: choose(""), "close"))
+        cell = self.grid.CellToRect(r, c)    # klavyeden de açıldığı için farenin yeri değil, hücrenin altı
+        self.popup(items, self.grid.GetGridWindow().ClientToScreen(self.grid.CalcScrolledPosition(cell.GetBottomLeft())))
+
     def on_label_click(self, event):
         c = event.GetCol()
         if c < 0:
             event.Skip()
             return
         self.commit()
-        property_id, sort = self.grid.columns[c].id, self.database.sort
-        if not sort or sort[0] != property_id:
-            self.set_sort((property_id, False))
-        else:
-            self.set_sort(None if sort[1] else (property_id, True))
+        id = self.grid.columns[c].id
+        following = {((id, False),): [(id, True)], ((id, True),): []}    # artan, azalan, sırasız
+        self.filter_bar.set_sorts(following.get(tuple(self.database.sorts), [(id, False)]))
 
     def on_label_menu(self, event):
         if event.GetCol() > 0:    # ilk sütun başlık; silinemez
@@ -496,10 +495,6 @@ class DatabaseView(wx.Panel):
             self.move(row.id, self.list_of(target)[1])
         elif target and source.row_at(event.GetPosition()) == i:
             self.open_row(row.id)
-
-
-def property_icon(property):
-    return "title" if property.id == TITLE else property.type
 
 
 def split_options(text):

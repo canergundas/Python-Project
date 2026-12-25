@@ -10,6 +10,12 @@ Bu bölüm A'nın her gönderiminde yenilenir. Eski kayıtlar `gunluk/` klasör�
 - **Çoğalt:** kopya, aslının hemen altına gelir. Veritabanı ayarlarını ve değerleri `DatabaseStore.copy` kopyalar, çünkü o tablolar `Store`'un değil
 - **Sürükleyerek sıralama:** satırın üst üçte birine bırakınca senin `before_id` çalışır
 - **Kenar çubuğu:** veritabanının satırları artık listede görünmüyor
+- **Sayfa simgesi, kapak, yazı tipi, tam genişlik:** simge senin `Store.set_icon` ile, kalanı `core/page_look.py` ile saklanıyor
+- **Açık ve koyu tema**, genişliği değişen kenar çubuğu; program kaldığı sayfayı ve ayarları hatırlıyor (`core/settings.py`)
+- **Yeni bloklar:** basit tablo ve görsel. Görsel yapıştırılabiliyor, kenarından boyutlandırılıyor
+- **Veritabanı:** takvim ve galeri görünümü, çoklu seçim, birden çok filtre ve sıralama, CSV alma ve verme
+- **Sürüm geçmişi:** eski sürüm düz yazı değil, sayfanın kendi görünüşüyle gösteriliyor
+- **Günlük yedek:** not dosyasının yanındaki `notlar-yedek` klasöründe son 7 gün
 - **Menüler:** Windows menüsü yerine kendi çizdiğimiz `ui/menu.py`. `show_menu(pencere, satırlar)` ile açılır
 - **Biçim çubuğu:** yazı seçilince üstünde çıkar (`ui/format_bar.py`). Harflere renk verilebiliyor
 - **Tarihler:** "5 Ocak 2027" biçiminde
@@ -21,6 +27,7 @@ Bu bölüm A'nın her gönderiminde yenilenir. Eski kayıtlar `gunluk/` klasör�
 | `ui/main_frame.py`, `ui/sidebar.py` | Senin dosyaların; hocaya sen anlatacaksın. Aşağıda "Pencere nasıl işliyor" bölümünden başla |
 | `ui/sidebar.py`, `copy_page` | `duplicate_page` ve `move_page` fonksiyonlarını birlikte kullanan yer |
 | `ui/menu.py` | Bütün menülerin tek sınıfı |
+| `main.py` | Yedek ve kullanılmayan görselleri silme burada, pencere açılmadan önce |
 | `KAPSAM.md` | Notion'dan kalan farklar |
 
 **Sana düşen**
