@@ -27,7 +27,7 @@ Verisi ve testleri hazır, arayüze bağlanacak olanlar. Bağlananı işaretleyi
 - [ ] **Ayrıntılı arama:** `store.find(yazı)` → `(id, ad, bulunan satır, düzenlenme zamanı)`. Adında geçenler önce gelir. Zaman ISO yazısıdır, eski sayfalarda boştur
 - [ ] **Mac:** `ui/history_dialog.py` içindeki `ctypes.windll` yalnızca Windows'ta var; Linux'ta sürüm geçmişi açılırken hata veriyor, Caner'in Mac'inde de verir
 
-- [ ] **Çoklu seçim:** `"multi_select"` türü. Değer, seçeneklerin alt alta yazılmış hâlidir: `"\n".join(seçilenler)`; `show_value` virgülle gösterir
+- [ ] **Çoklu seçim:** `"multi_select"` türü. Değer, seçeneklerin alt alta yazılmış hâlidir: `"\n".join(seçilenler)`; `show_value` virgülle gösterir. Önce `ui/widgets.py` içindeki simge listesine eklenmeli, yoksa tablo başlığı `KeyError` veriyor
 - [ ] **Birden çok filtre ve sıralama:** `database.filters` ve `database.sorts` listeleri. Eski `filter` ve `sort` hâlâ çalışıyor ama listeyi tek öğeye indirir; arayüz listelere geçince `core/database.py` içinden silinecek. Yeni işlemler: `"is not"`, `"does not contain"`
 - [ ] **Takvim:** `database.month(satırlar, yıl, ay)` → haftalar, her gün `(tarih, satırlar)`. Tarih özelliği `database.date` ile seçilir. Görünüm adı `"calendar"`
 - [ ] **Galeri:** `data.previews(sayfa)` → `{satır id: yazının başı}`. Görünüm adı `"gallery"`

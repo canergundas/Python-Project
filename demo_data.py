@@ -8,6 +8,7 @@ Kullanım:
 import argparse
 from pathlib import Path
 
+from core.database import Database, DatabaseStore, Property
 from core.document import Block
 from core.store import Store
 
@@ -57,8 +58,33 @@ def create_demo(path):
                 Block("h1", "Hafta Sonu Rotası"),
                 Block("text", "Müze kartı ile %50 indirimli giriş yapılabilir."),
                 Block("todo", "Boğaz vapur saatlerine bak", checked=False),
+                Block("page", "Ders Notları", page=dersler),
             ],
         )
+
+        odevler = store.add_page(None, "Ödevler")
+        data = DatabaseStore(store.db)
+        database = Database(
+            [
+                Property(1, "Durum", "select", ["Yapılacak", "Sürüyor", "Bitti"]),
+                Property(2, "Teslim", "date"),
+                Property(3, "Puan", "number"),
+            ],
+            group=1,
+        )
+        data.save(odevler, database)
+        data.add_rows(
+            odevler,
+            [
+                ("Proje raporu", {1: "Sürüyor", 2: "2027-01-08", 3: "30"}),
+                ("Kod provası", {1: "Yapılacak", 2: "2027-01-11"}),
+                ("Konu seçimi", {1: "Bitti", 2: "2026-12-24", 3: "10"}),
+            ],
+        )
+
+        for page_id, icon in ((dersler, "📚"), (python_sayfa, "🐍"), (kisisel, "🌉"), (odevler, "✅")):
+            store.set_icon(page_id, icon)
+        store.set_favorite(python_sayfa, True)
     finally:
         store.close()
 
