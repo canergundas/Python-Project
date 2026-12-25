@@ -3,6 +3,7 @@ import unittest
 
 from core.document import Block, Document
 from core.markdown import blocks_to_markdown, from_markdown, to_markdown
+from core.table import to_text
 
 
 class ToMarkdownTest(unittest.TestCase):
@@ -101,6 +102,31 @@ class FromMarkdownTest(unittest.TestCase):
                     blocks[-1].styles = styles    # bazı biçimler Markdown'da yazılamaz ("**" yazısını kalın yapmak gibi)
             with self.subTest(seed=seed):
                 self.assertEqual(from_markdown(blocks_to_markdown(blocks)), blocks)
+
+
+class TableAndImageTest(unittest.TestCase):
+    def test_table_roundtrip(self):
+        blocks = [Block(text="üst"), Block("table", "Ad\tNot\na|b\t**5**\n\t"), Block(text="alt"), Block("table", "tek")]
+        text = blocks_to_markdown(blocks)
+        self.assertIn("| Ad | Not |\n| --- | --- |\n| a\\|b | **5** |\n|  |  |\n", text)
+        self.assertEqual(from_markdown(text), blocks)
+
+    def test_random_tables(self):
+        r = random.Random(3)
+        for _ in range(500):
+            rows = [["".join(r.choices("ab|\\*- `", k=r.randint(0, 4))).strip() for _ in range(2)] for _ in range(r.randint(1, 3))]
+            table = [Block("table", to_text(rows))]
+            self.assertEqual(from_markdown(blocks_to_markdown(table)), table, rows)
+
+    def test_table_from_other_programs(self):
+        text = "Yazı\n| a | b |\n|:--|--:|\n| c |\nson"
+        self.assertEqual(from_markdown(text), [Block(text="Yazı"), Block("table", "a\tb\nc"), Block(text="son")])
+
+    def test_pipes_without_line_are_text(self):
+        self.assertEqual(from_markdown("| a |\n\n|"), [Block(text="| a |"), Block(text="|")])
+
+    def test_image(self):
+        self.assertEqual(blocks_to_markdown([Block("image", "Kedi", image="ab.png")]), "![Kedi](images/ab.png)\n")
 
 
 if __name__ == "__main__":

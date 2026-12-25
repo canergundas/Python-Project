@@ -15,13 +15,13 @@ SHORTCUTS = {
     "- ": "bullet", "* ": "bullet", "+ ": "bullet", "1. ": "number",
     "[] ": "todo", "> ": "toggle", '" ': "quote", "---": "divider",
 }
-ATOMIC = ("divider", "page")    # içine yazılamayan, yalnızca bütün olarak seçilen bloklar
+ATOMIC = ("divider", "page", "image", "table")    # içine yazılamayan, yalnızca bütün olarak seçilen bloklar
 MAX_INDENT = 8
 
 
 @dataclass
 class Block:
-    type: str = "text"      # text h1 h2 h3 bullet number todo toggle quote callout code divider page
+    type: str = "text"      # text h1 h2 h3 bullet number todo toggle quote callout code divider page image table
     text: str = ""
     checked: bool = False   # yalnızca todo
     indent: int = 0         # kaç kademe içeride
@@ -29,11 +29,12 @@ class Block:
     open: bool = True       # yalnızca toggle
     styles: str = ""        # her harfin biçimi (core/styles.py)
     page: int = 0           # yalnızca page: bağlantının açtığı sayfa; yazısı o sayfanın adıdır
+    image: str = ""         # yalnızca image: görselin core/images.py içindeki adı; yazısı görselin açıklamasıdır
 
     def extra(self):
         """Veritabanındaki extra sütunu: type, text ve checked dışındaki alanlar."""
         return json.dumps({"indent": self.indent, "color": self.color, "open": self.open, "styles": self.styles,
-                           "page": self.page})
+                           "page": self.page, "image": self.image})
 
     @classmethod
     def load(cls, type, text, checked, extra="{}"):
@@ -199,6 +200,7 @@ class Document:
             block.type = "text"
             block.checked = False
             block.page = 0
+            block.image = ""
             return i, 0
         if block.indent:
             self.remember()
@@ -284,6 +286,7 @@ class Document:
             block.type = type
             block.checked = False
             block.page = 0
+            block.image = ""
             if type == "code":
                 block.styles = ""
 

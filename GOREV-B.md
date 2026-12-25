@@ -22,6 +22,7 @@ Bu bölüm A'nın her gönderiminde yenilenir. Eski kayıtlar `gunluk/` klasör�
 - `Store.icons`, `set_icon`: sayfa simgeleri. `recent`, `mark_opened`: son açılan sayfalar
 - `Store.find`: ayrıntılı arama. Bulunan satırı içteki `SELECT` getirir, `snippet` kelimenin çevresini keser
 - `page` tablosuna `icon`, `edited`, `opened` sütunları geldi; eski dosyaya `_ensure_column` ekler
+- `core/backup.py` (yeni): günün ilk açılışında not dosyasının kopyasını alır, son 7 yedeği tutar. Önce `.yarim` adıyla yazar, bitince adını değiştirir; yarıda kesilen kopya yedek sanılmaz
 - Yeni testler: kaydın ortasında kapanan program ve kilitli dosya. İkisinde de eski yazı duruyor
 
 **Bakman gerekenler**

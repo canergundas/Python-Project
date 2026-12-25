@@ -32,6 +32,11 @@ Verisi ve testleri hazır, arayüze bağlanacak olanlar. Bağlananı işaretleyi
 - [ ] **Takvim:** `database.month(satırlar, yıl, ay)` → haftalar, her gün `(tarih, satırlar)`. Tarih özelliği `database.date` ile seçilir. Görünüm adı `"calendar"`
 - [ ] **Galeri:** `data.previews(sayfa)` → `{satır id: yazının başı}`. Görünüm adı `"gallery"`
 - [ ] **CSV:** `to_csv(database, satırlar)` metin verir, `utf-8-sig` ile kaydedin. Alırken: `database, satırlar = from_csv(metin)`, `data.save(sayfa, database)`, `data.add_rows(sayfa, satırlar)`; boş dosyada `ValueError`
+- [ ] **Tablo bloğu:** `Block("table", core.table.NEW)`. Çizerken `cells(block.text)`; değişince `document.set_text(i, set_cell(...))`. Satır ve sütun işlemleri de `core/table.py` içinde; bunlardan önce `end_typing()` çağrılırsa ayrı geri alınır. Markdown tablosu yapıştırınca bu blok zaten geliyor, şimdilik düz yazı gibi görünür
+- [ ] **Görsel bloğu:** `Images(store.db)`; `add(baytlar)` adı verir → `Block("image", açıklama, image=ad)`; `load(ad)` baytları verir. Galeri kapağı: `covers(sayfa)`. Açılışta `History` kurulduktan sonra bir kez `clean()`. Markdown'a aktarırken görselleri `.md` dosyasının yanına `images/` klasörüne yazın
+- [ ] **Yedek:** açılışta `daily_backup(store.db, klasör)`; son 7 günü tutar
+
+`table` ve `image`, `divider` gibi `ATOMIC` türlerdir: bütün olarak seçilir ve silinirler.
 
 ## Elle deneme
 
