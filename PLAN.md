@@ -62,6 +62,21 @@ tests/test_store.py                              B
 
 **Kurallar:** `core/` içinde `import wx` yok, `ui/` içinde SQL yok. Diğerinin dosyasında değişiklik gerekiyorsa sahibinden isteyin.
 
+### Görünüş: "Çini"
+
+Lacivert kenar çubuğu, turkuaz işaretler, kırmızı alıntı çizgisi, tırnaklı başlıklar. Renk ve ölçüler yalnızca `ui/theme.py` içinde durur. B'nin pencereleri de bunları kullanır, renk kodunu kendisi yazmaz:
+
+| Yer | `theme.py` karşılığı |
+|---|---|
+| Kenar çubuğu zemini ve yazısı | `theme["side"]`, `theme["side_text"]` |
+| Açık olan sayfa, arama kutusunun zemini | `theme["side_select"]`, yazısı `theme["side_text_select"]` |
+| Kenar çubuğu genişliği, satır yüksekliği | `SIDEBAR_WIDTH`, `SIDEBAR_ROW` |
+| Pencere zemini, pano kartı, ince çizgi | `theme["back"]`, `theme["code"]`, `theme["line"]` |
+| Yazı tipi | `BODY_FONT`, 10 punto; başlıklarda `HEADING_FONT` |
+| Kaydırma çubuğu | `color_scrollbar(pencere, theme)` |
+
+`theme`, `LIGHT` ya da `DARK` sözlüğüdür; tema değişince `Sidebar` da `Editor` gibi yeniden boyanmalı.
+
 ## 5. Ortak sözleşme
 
 İki kısım yalnızca buradan birbirine bağlanır. İkiniz de onaylamadan değiştirmeyin.
