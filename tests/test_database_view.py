@@ -9,7 +9,7 @@ import wx.grid
 
 from core.database import TITLE, Database, show_value
 from tests.test_database import PAGE
-from ui.database_view import TYPE_NAMES, UNTITLED, DatabaseView, split_options
+from ui.database_view import TYPE_NAMES, UNTITLED, DatabaseView, split_options, tag_color
 from ui.theme import DARK, LIGHT
 
 app = wx.GetApp() or wx.App()
@@ -125,8 +125,8 @@ class ViewCase(unittest.TestCase):
 
     def point(self, box, i):
         """i'nci satırın ortası (kutunun kendi koordinatında)."""
-        height = next(y for y in range(200) if box.HitTest((5, y)) == 0)
-        step = next((y for y in range(height, 200) if box.HitTest((5, y)) == 1), height + 16) - height
+        height = next(y for y in range(200) if box.row_at((5, y)) == 0)
+        step = next((y for y in range(height, 200) if box.row_at((5, y)) == 1), height + 16) - height
         return wx.Point(5, height + step * i + step // 2)
 
     def mouse(self, box, kind, point):
@@ -160,7 +160,7 @@ class ViewCase(unittest.TestCase):
         return [[grid.GetCellValue(r, c) for c in range(grid.GetNumberCols())] for r in range(grid.GetNumberRows())]
 
     def cards(self):
-        return [[box.GetString(i).split(" — ")[0] for i in range(box.GetCount())] for box, r, o in self.view.lists]
+        return [[title for title, values in box.cards] for box, r, o in self.view.lists]
 
     def check_screen(self):
         """Ekran, saklanan verinin tam karşılığı olmalı."""
@@ -430,6 +430,37 @@ class ListBoardTest(ViewCase):
         self.assertEqual(self.view.data.rows(self.page)[0].values, {})
         self.check_screen()
 
+    def test_card_values_and_tags(self):
+        self.open("a", "")
+        self.edit(0, 1, "Bitti")
+        self.edit(0, 2, "31.12.2026")
+        self.choose_view(1)
+        self.assertEqual(self.view.lists[0][0].cards, [("a", [("Durum: Bitti · Tarih: 31.12.2026", "")]), (UNTITLED, [])])
+        self.choose_view(2)
+        self.assertEqual(self.view.lists[2][0].cards, [("a", [("Tarih: 31.12.2026", "")])])    # sütunun değeri yinelenmez
+        durum = self.database().properties[0]
+        self.assertEqual([tag_color(durum, value) for value in ("Yapılacak", "Bitti", "silinmiş")],
+                         ["red_back", "green_back", "gray_back"])
+
+    def test_columns_fit_window(self):
+        self.open("a")
+        grid = self.view.grid
+        for width in (700, 1200):
+            self.frame.SetSize((width, 500))
+            self.frame.Layout()
+            total = grid.GetRowLabelSize() + sum(grid.GetColSize(c) for c in range(grid.GetNumberCols()))
+            self.assertEqual(total, grid.GetClientSize().width)
+
+    def test_lost_mouse_cancels_drag(self):
+        self.open("a", view="board")
+        box = self.view.lists[3][0]
+        self.mouse(box, wx.wxEVT_LEFT_DOWN, self.point(box, 0))
+        self.assertTrue(box.HasCapture())
+        self.send(box, wx.MouseCaptureLostEvent(box.GetId()))
+        self.mouse(box, wx.wxEVT_LEFT_UP, self.point(box, 0))
+        self.assertFalse(box.HasCapture())
+        self.assertEqual(self.opened, [])
+
     def test_board_without_select(self):
         self.open("a", view="board")
         database = self.database()
@@ -500,7 +531,7 @@ class RandomTest(ViewCase):
             if operation == "move":
                 self.drag(i, 0, random.randrange(len(self.view.lists)))
             elif operation == "delete":
-                self.context(box, random.randrange(box.GetCount()))
+                self.context(box, random.randrange(box.GetItemCount()))
                 self.choose("Sil")
 
 

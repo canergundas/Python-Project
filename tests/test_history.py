@@ -115,7 +115,7 @@ class HistoryDialogTest(unittest.TestCase):
 
     def test_no_versions(self):
         dialog = self.open(History(make_db()))
-        self.assertEqual(dialog.list.GetCount(), 0)
+        self.assertEqual(dialog.list.GetItemCount(), 0)
         self.assertEqual(dialog.preview.GetValue(), "Henüz kayıtlı sürüm yok.")
         self.assertFalse(dialog.restore.IsEnabled())
 
@@ -125,8 +125,8 @@ class HistoryDialogTest(unittest.TestCase):
         history.add(1, text("orta"), T0 + timedelta(minutes=10))
         history.add(1, text("yeni"), T0 + timedelta(minutes=20))
         dialog = self.open(history)
-        self.assertEqual(dialog.list.GetCount(), 3)
-        self.assertEqual(dialog.list.GetString(0), "25.12.2026 14:50")
+        self.assertEqual(dialog.list.GetItemCount(), 3)
+        self.assertEqual(dialog.list.cards[0][0], "25.12.2026 14:50")
         self.assertEqual(dialog.list.GetSelection(), 0)
         self.assertEqual(dialog.preview.GetValue(), blocks_to_markdown(text("yeni")))
         self.assertTrue(dialog.restore.IsEnabled())
