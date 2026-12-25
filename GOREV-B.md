@@ -27,9 +27,9 @@ Bu bölüm A'nın her gönderiminde yenilenir. Eski kayıtlar `gunluk/` klasör�
 | `ui/theme.py` | `LIGHT` ve `DARK` renkleri. Notion'un koyu teması. `icon()` ince çizgili simgeleri verir |
 | `KAPSAM.md` | Notion'un hangi özelliklerini yapıyoruz, hangilerini yapmıyoruz |
 
-**Pencere hazır (yeni):** Notion görünüşlü pencere, 1, 4, 5 ve 6. işler, favoriler, Ctrl+K, geri/ileri ve hataların hepsi `claude/notion-pencere-93bb9b` dalında; işaretli maddeler orada bitti. Yeni dosyalar: `ui/page_list.py`, `ui/top_bar.py`, `ui/page_menu.py`, `ui/result_list.py`, `ui/quick_find.py`, `ui/trash_dialog.py`, `ui/dialogs.py`. `ui/board.py` artık bağlı değil: pano, veritabanı görünümü oldu.
+**Pencere hazır (yeni):** Notion görünüşlü pencere, 1, 4, 5 ve 6. işler, favoriler, Ctrl+K, geri/ileri ve geri yükleme dışındaki hatalar `claude/notion-pencere-93bb9b` dalında; işaretli maddeler orada bitti. Yeni dosyalar: `ui/page_list.py`, `ui/top_bar.py`, `ui/page_menu.py`, `ui/result_list.py`, `ui/quick_find.py`, `ui/trash_dialog.py`, `ui/dialogs.py`. `ui/board.py` artık bağlı değil: pano, veritabanı görünümü oldu.
 
-**Sana düşen:** `core/store.py` içinde `duplicate_page`, testiyle. `move_page(..., before_id=None)` ve geri yükleme düzeltmesi de aynı dalda var ("Add page ordering…" commit'i); sen de yazdıysan ikisinden birini seçeriz.
+**Sana düşen:** `core/store.py` içinde üçü, testleriyle: `duplicate_page`, `move_page(..., before_id=None)` ve üst sayfayı geri yükleme hatası. `before_id` bitince `ui/page_list.py` içindeki `CAN_ORDER` değerini `True` yapın; sürükleyerek sıralama arayüzde hazır.
 
 **Denenmeyen:** Editör yalnızca Windows'ta çalıştırıldı. Mac'te açarsan gördüğün farkları yaz.
 
@@ -75,7 +75,7 @@ Blokların artık girintisi, rengi ve yazı biçimi var. Hepsi tek sütunda duru
 - [x] **Aramadan sonra yanlış sayfa siliniyor** (`sidebar.py`, `_on_result_select`). Alfa açıkken Beta'yı arayıp açın, aramayı kapatın: editörde Beta, ağaçta Alfa seçili, "Sil" Alfa'yı siliyor. Sonuç açılırken `select_page(id)` çağırın. Denendi.
 - [x] **Pano açıkken Ctrl+Z görünmeyen sayfayı değiştiriyor** (`main_frame.py`). Pano açıkken geri al çalışmasın; arama kutusundayken Ctrl+Z arama yazısını geri alsın. Denendi.
 - [x] **Ad değiştirince ya da sayfa taşıyınca geri alma geçmişi siliniyor**, taşınan sayfa kendiliğinden açılıyor (`sidebar.py`, `refresh`). Açık sayfa değişmediyse yeniden yüklemeyin. Denendi.
-- [x] **Üst sayfa geri yüklenince daha önce ayrıca silinen alt sayfa da dönüyor** (`store.py`, `restore_page`). Denendi.
+- [ ] **Üst sayfa geri yüklenince daha önce ayrıca silinen alt sayfa da dönüyor** (`store.py`, `restore_page`). Denendi.
 - [x] `SimpleEditor` ve `try / except ImportError` kalksın: editörde bir hata olursa düz kutu açılır ve bütün biçimler silinerek kaydedilir.
 - [x] Sayfayı kendi üstüne bırakınca hata penceresi açılıyor; sessizce geçilsin.
 

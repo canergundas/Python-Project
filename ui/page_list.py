@@ -11,6 +11,8 @@ FAVORITES, PRIVATE = "Favoriler", "Özel"
 INDENT = 12          # her iç sayfa bu kadar sağdan başlar
 BUTTON = 24          # "⋯", "+" ve açma okunun genişliği
 DRAG_START = 5       # fare bu kadar piksel oynayınca tıklama sürüklemeye döner
+# shortcut: Store.move_page henüz before_id almıyor, sayfa yalnızca başka sayfanın içine taşınır; alınca True yapın
+CAN_ORDER = False
 ENTER = (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
 
 
@@ -211,7 +213,7 @@ class PageList(wx.VListBox):
             self.Refresh()
 
     def drop_at(self, point):
-        """Satırın üst üçte biri "önüne", kalanı "içine" demektir; bırakılamayan yerde None."""
+        """Satır "içine" demektir (CAN_ORDER açıksa üst üçte biri "önüne"); bırakılamayan yerde None."""
         n = self.VirtualHitTest(point.y)
         if not self.GetClientRect().Contains(point):
             return None
@@ -221,7 +223,7 @@ class PageList(wx.VListBox):
         if row.section != PRIVATE or self.rows[self.pressed[0]].id in self.path(row.id):
             return None        # sayfa kendisinin ya da kendi iç sayfasının altına giremez
         top = sum(self.OnGetRowHeight(i) for i in range(self.GetVisibleRowsBegin(), n))
-        return n, row.kind == "page" and point.y - top < ROW_HEIGHT // 3
+        return n, CAN_ORDER and row.kind == "page" and point.y - top < ROW_HEIGHT // 3
 
     def on_release(self, event):
         event.Skip()

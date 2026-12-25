@@ -1,5 +1,6 @@
 """Sayfa listesini ekran dışındaki gerçek bir pencerede, fare ve tuş olayları göndererek sınar."""
 import unittest
+from unittest.mock import patch
 
 import wx
 
@@ -103,7 +104,8 @@ class PageListTest(unittest.TestCase):
 
     def test_drag(self):
         self.drag(3, 1)          # Epsilon, Alfa'nın içine
-        self.drag(3, 1, y=3)     # Alfa'nın önüne
+        with patch("ui.page_list.CAN_ORDER", True):
+            self.drag(3, 1, y=3)     # Alfa'nın önüne
         self.assertEqual(self.actions.calls[0], ("move_page", 5, 1))
         self.assertEqual(self.actions.calls[1], ("move_page", 5, None, 1))
         self.drag(1, 10)         # listenin altındaki boşluğa

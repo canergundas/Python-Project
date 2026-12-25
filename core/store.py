@@ -91,8 +91,7 @@ class Store:
                 (title, page_id),
             )
 
-    def move_page(self, page_id, parent_id, before_id=None):
-        """before_id verilirse sayfa onun önüne girer, verilmezse sona gider."""
+    def move_page(self, page_id, parent_id):
         cur = parent_id
         while cur is not None:
             if cur == page_id:
@@ -109,18 +108,6 @@ class Store:
                 "UPDATE page SET parent_id = ?, pos = ? WHERE id = ?",
                 (parent_id, pos, page_id),
             )
-            if before_id is not None:
-                self._put_before(page_id, parent_id, before_id)
-
-    def _put_before(self, page_id, parent_id, before_id):
-        rows = self.db.execute(
-            "SELECT id FROM page WHERE parent_id IS ? AND id != ? ORDER BY pos, id",
-            (parent_id, page_id),
-        ).fetchall()
-        ids = [row[0] for row in rows]
-        ids.insert(ids.index(before_id), page_id)
-        for pos, pid in enumerate(ids):
-            self.db.execute("UPDATE page SET pos = ? WHERE id = ?", (pos, pid))
 
     def favorites(self):
         return self.db.execute(
@@ -199,31 +186,27 @@ class Store:
         return ids
 
     def trash_page(self, page_id):
-        """deleted sütununa silme işleminin sayfası yazılır; geri yüklerken yalnızca birlikte silinenler döner."""
         ids = self._subtree_ids(page_id)
         with self.db:
             for pid in ids:
-                self.db.execute(
-                    "UPDATE page SET deleted = ? WHERE id = ? AND deleted = 0",
-                    (page_id, pid),
-                )
+                self.db.execute("UPDATE page SET deleted = 1 WHERE id = ?", (pid,))
 
     def restore_page(self, page_id):
         row = self.db.execute(
-            "SELECT parent_id, deleted FROM page WHERE id = ?",
+            "SELECT parent_id FROM page WHERE id = ?",
             (page_id,),
         ).fetchone()
         if not row:
             return
 
-        parent_id, deleted = row
+        parent_id = row[0]
         detach = False
         if parent_id is not None:
             parent = self.db.execute(
                 "SELECT deleted FROM page WHERE id = ?",
                 (parent_id,),
             ).fetchone()
-            if not parent or parent[0] != 0:
+            if not parent or parent[0] == 1:
                 detach = True
 
         ids = self._subtree_ids(page_id)
@@ -235,16 +218,13 @@ class Store:
                     (pos, page_id),
                 )
             for pid in ids:
-                self.db.execute(
-                    "UPDATE page SET deleted = 0 WHERE id = ? AND deleted = ?",
-                    (pid, deleted),
-                )
+                self.db.execute("UPDATE page SET deleted = 0 WHERE id = ?", (pid,))
 
     def trashed_pages(self):
         return self.db.execute(
             "SELECT id, parent_id, title "
             "FROM page "
-            "WHERE deleted != 0 "
+            "WHERE deleted = 1 "
             "ORDER BY id"
         ).fetchall()
 

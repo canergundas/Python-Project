@@ -97,8 +97,8 @@ class Sidebar(wx.Panel):
     def rename_page(self, page_id, title):
         self.change(self.store.rename_page, page_id, title)
 
-    def move_page(self, page_id, parent_id, before_id=None):
-        self.change(self.store.move_page, page_id, parent_id, before_id)
+    def move_page(self, page_id, parent_id, *before):
+        self.change(self.store.move_page, page_id, parent_id, *before)
 
     def toggle_favorite(self, page_id):
         self.change(self.store.set_favorite, page_id, page_id not in self.list.favorites)

@@ -153,27 +153,6 @@ class TestStore(unittest.TestCase):
         self.assertEqual(self.store.load_blocks(root), [Block(text="Proje özeti")])
         self.assertEqual(self.store.search("Proje"), [(root, "Proje")])
 
-    def test_restore_keeps_separately_trashed(self):
-        root = self.store.add_page(None, "Üst")
-        first = self.store.add_page(root, "Önce silinen")
-        second = self.store.add_page(root, "Birlikte silinen")
-        self.store.trash_page(first)
-        self.store.trash_page(root)
-        self.store.restore_page(root)
-        self.assertEqual([row[0] for row in self.store.pages()], [root, second])
-        self.assertEqual([row[0] for row in self.store.trashed_pages()], [first])
-
-        self.store.restore_page(first)
-        self.assertIn((first, root, "Önce silinen", None), self.store.pages())
-
-    def test_move_before(self):
-        a, b, c = (self.store.add_page(None, title) for title in "abc")
-        self.store.move_page(c, None, a)
-        self.assertEqual([row[0] for row in self.store.pages()], [c, a, b])
-        self.store.move_page(a, b)
-        self.store.move_page(c, b, a)
-        self.assertEqual([row[:2] for row in self.store.pages() if row[1] == b], [(c, b), (a, b)])
-
     def test_favorites(self):
         a, b = (self.store.add_page(None, title) for title in "ab")
         self.store.set_favorite(b, True)
