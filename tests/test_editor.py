@@ -6,6 +6,7 @@ from unittest.mock import patch
 import wx
 
 from core.document import SHORTCUTS, Block, Document
+from core.styles import BOLD, CODE, DIGITS, ITALIC, STRIKE, UNDERLINE, fill
 from ui.editor import TYPE_KEYS, Editor
 from ui.slash_menu import ITEMS, TYPES
 from ui.theme import COLOR_NAMES, DARK, LIGHT
@@ -92,6 +93,8 @@ class EditorCase(unittest.TestCase):
         if editor.selected:
             chosen = range(editor.selected[0], document.range_end(*editor.selected))
         self.assertEqual([i for i, row in enumerate(editor.rows) if row.look[-1]], list(chosen))
+        for row, block in zip(editor.rows, document.blocks):
+            self.check_styles(row, block)
         bottom = None
         for i, row in enumerate(editor.rows):
             block = document.blocks[i]
@@ -102,6 +105,107 @@ class EditorCase(unittest.TestCase):
                 if bottom is not None:
                     self.assertGreater(row.GetPosition().y, bottom)
                 bottom = row.GetRect().GetBottom()
+
+
+    def check_styles(self, row, block):
+        """Her harf ekranda belgedeki biçimiyle durmalı."""
+        base = row.box.GetFont()
+        selection = row.box.GetSelection()
+        row.box.SetInsertionPoint(0)    # GetStyle, imlecin yanındaki harfte yanlış sonuç veriyor
+        for i, digit in enumerate(fill(block.text, block.styles)):
+            if block.text[i] == "\n" or (not block.styles and i > 3):
+                continue
+            attr = wx.TextAttr()
+            row.box.GetStyle(row.box.to_position(i), attr)
+            font, value = attr.GetFont(), DIGITS.index(digit)
+            self.assertEqual(
+                (font.GetWeight() >= 700, font.GetStyle() == wx.FONTSTYLE_ITALIC, font.GetStrikethrough(),
+                 font.GetFaceName() == "Consolas" or block.text[i] == "😀", font.GetPointSize()),
+                (bool(value & BOLD) or base.GetWeight() >= 700, bool(value & ITALIC) or block.type == "quote",
+                 bool(value & STRIKE) or base.GetStrikethrough(), bool(value & CODE) or block.type == "code" or block.text[i] == "😀",
+                 base.GetPointSize()), (block, i))
+            if "http" not in block.text:
+                self.assertEqual(font.GetUnderlined(), bool(value & UNDERLINE), (block, i))
+        row.box.SetSelection(*selection)
+
+
+class TextStyleTest(EditorCase):
+    def test_keys(self):
+        for key, shift, style in (("B", 0, BOLD), ("I", 0, ITALIC), ("U", 0, UNDERLINE), ("E", 0, CODE), ("S", 1, STRIKE)):
+            self.open(("text", "😀abc"))
+            for expected in ("0" + DIGITS[style] * 2 + "0", ""):
+                self.editor.rows[0].box.SetSelection(2, 4)    # emoji Windows'ta iki karakter
+                self.press(key, 0, ctrl=True, shift=bool(shift))
+                self.assertEqual(self.editor.document.blocks[0].styles, expected)
+                self.assertEqual(self.editor.rows[0].box.GetSelection(), (2, 4))
+                self.check_screen()
+            self.editor.undo()
+            self.check_screen()
+
+    def test_type_with_style(self):
+        self.open(("text", "a"))
+        self.editor.rows[0].box.set_cursor(1)
+        self.press("B", 0, ctrl=True)
+        self.press("I", 0, ctrl=True)
+        self.type(0, "bc")
+        self.press("B", 0, ctrl=True)
+        self.press("I", 0, ctrl=True)
+        self.type(0, "d")
+        self.assertEqual(self.editor.document.blocks[0].styles, "0330")
+        self.check(("text", "abcd"))
+
+    def test_marks(self):
+        for typed, text, styles in (("**ab** c", "ab c", "1100"), ("x *i* y", "x i y", "00200"), ("`k`", "k", "g"),
+                                    ("~s~", "s", "8"), ("~~s~~!", "s!", None), ("2 * 3 * 4", "2 * 3 * 4", "")):
+            self.open(("text", ""))
+            self.type(0, typed)
+            if styles is not None:
+                self.assertEqual((self.editor.document.blocks[0].text, self.editor.document.blocks[0].styles), (text, styles))
+            self.check_screen()
+
+    def test_selected_blocks(self):
+        self.open(("text", "a"), ("divider", ""), ("code", "c"), ("h1", "d"))
+        self.editor.select(0, 3)
+        self.press("B", ctrl=True)
+        self.assertEqual([b.styles for b in self.editor.document.blocks], ["1", "", "", "1"])
+        self.assertEqual(self.editor.selected, (0, 3))
+        self.check_screen()
+
+    def test_look_changes_keep_styles(self):
+        self.open(Block("text", "abcd", styles="1g28"), Block("todo", "x", styles="4"))
+        for type in ("h1", "quote", "bullet", "text"):
+            self.editor.document.set_type(0, type)
+            self.editor.document.toggle(1)
+            self.editor.sync()
+            self.check_screen()
+        self.editor.set_theme(DARK)
+        self.check_screen()
+        self.press("7", 0, ctrl=True, shift=True)
+        self.press(ENTER, 0, cursor=2)
+        self.check_screen()
+        self.press("8", 0, ctrl=True, shift=True)
+        self.check_screen()
+
+    def test_copy_keeps_style(self):
+        self.open(Block("text", "abc", styles="011"), Block())
+        self.editor.rows[0].box.SetSelection(1, 3)
+        self.press("C", 0, ctrl=True)
+        self.clipboard = "bc"    # yazıyı metin kutusu kendisi kopyalar
+        self.press("V", 1, ctrl=True)
+        self.assertEqual(self.editor.document.blocks[1], Block(text="bc", styles="11"))
+        self.check_screen()
+
+    def test_links(self):
+        self.open(("text", "x https://python.org file:///c:/a.exe"))
+        opened = []
+        with patch("wx.LaunchDefaultBrowser", opened.append):
+            for start, end in ((2, 20), (21, 37)):
+                for kind in (wx.wxEVT_LEFT_DOWN, wx.wxEVT_LEFT_UP):
+                    box = self.editor.rows[0].box
+                    event = wx.TextUrlEvent(box.GetId(), wx.MouseEvent(kind), start, end)
+                    event.SetEventObject(box)
+                    box.GetEventHandler().ProcessEvent(event)
+        self.assertEqual(opened, ["https://python.org"])
 
 
 class WritingTest(EditorCase):
@@ -620,9 +724,11 @@ class ScreenTest(EditorCase):
 
 
 class RandomTest(EditorCase):
+    seeds = range(6)
+
     def test_random_use(self):
         """Rastgele tuş, yazı ve fare; her adımda ekran belgeyle aynı kalmalı."""
-        for seed in range(12):
+        for seed in self.seeds:
             r = random.Random(seed)
             self.open(("text", "abc"), ("toggle", "d"), ("bullet", "e", False, 1), ("text", "f"))
             start = [Block(**vars(b)) for b in self.editor.document.blocks]
@@ -649,7 +755,7 @@ class RandomTest(EditorCase):
             self.drag(editor.rows.index(r.choice(shown)), r.randint(-20, 400))
         elif i is not None and r.random() < 0.4:
             box = editor.rows[i].box
-            for letter in r.choice(("a", "# ", "- ", "> ", "[] ", "---", "/kod", "/", " ", "😀", "ş")):
+            for letter in r.choice(("a", "# ", "- ", "> ", "[] ", "---", "/kod", "/", " ", "😀", "ş", "**b**", "*")):
                 focused = [row.box for row in editor.rows if row.box.HasFocus()]
                 (focused[0] if focused else box).WriteText(letter)
         else:
@@ -657,9 +763,13 @@ class RandomTest(EditorCase):
                 (ENTER, 0, 0, 0), (ENTER, 0, 0, 0), (ENTER, 1, 0, 0), (BACK, 0, 0, 0), (BACK, 0, 0, 0), (DELETE, 0, 0, 0),
                 (TAB, 0, 0, 0), (TAB, 0, 1, 0), (ESC, 0, 0, 0), (UP, 0, 0, 0), (DOWN, 0, 0, 0), (UP, 0, 1, 0), (DOWN, 0, 1, 0),
                 (UP, 0, 0, 1), (DOWN, 0, 0, 1), ("D", 1, 0, 0), ("Z", 1, 0, 0), ("Y", 1, 0, 0), ("7", 1, 1, 0), ("0", 1, 1, 0),
-                ("C", 1, 0, 0), ("X", 1, 0, 0), ("V", 1, 0, 0), ("A", 1, 0, 0)))
+                ("C", 1, 0, 0), ("X", 1, 0, 0), ("V", 1, 0, 0), ("A", 1, 0, 0), ("B", 1, 0, 0), ("E", 1, 0, 0), ("S", 1, 1, 0)))
             if len(editor.rows) < 40 or key not in ("D", "V"):
                 self.press(key, i, ctrl=bool(ctrl), shift=bool(shift), alt=bool(alt))
+
+
+class OtherRandomTest(RandomTest):    # ayrı sınıf: iki parça aynı anda çalıştırılabilsin
+    seeds = range(6, 12)
 
 
 if __name__ == "__main__":

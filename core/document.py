@@ -6,6 +6,8 @@ indent değeri daha büyük olan bloklardır.
 import json
 from dataclasses import dataclass, replace
 
+from core.styles import DIGITS, change_style, clean, fill, find_mark, follow_text, has_style
+
 # Enter'a basınca aynı türle devam eden bloklar
 LIST_TYPES = ("bullet", "number", "todo", "toggle")
 SHORTCUTS = {
@@ -24,14 +26,25 @@ class Block:
     indent: int = 0         # kaç kademe içeride
     color: str = ""         # "red" yazı rengi, "red_back" arka plan
     open: bool = True       # yalnızca toggle
+    styles: str = ""        # her harfin biçimi (core/styles.py)
 
     def extra(self):
         """Veritabanındaki extra sütunu: type, text ve checked dışındaki alanlar."""
-        return json.dumps({"indent": self.indent, "color": self.color, "open": self.open})
+        return json.dumps({"indent": self.indent, "color": self.color, "open": self.open, "styles": self.styles})
 
     @classmethod
     def load(cls, type, text, checked, extra="{}"):
         return cls(type, text, bool(checked), **json.loads(extra))
+
+    def part(self, start, end=None):
+        """Yazının start-end arasını taşıyan kopya."""
+        return replace(self, text=self.text[start:end], styles=clean(self.styles[start:end]))
+
+    def add(self, other):
+        """other'ın yazısını biçimiyle birlikte sona ekler."""
+        if self.type != "code":
+            self.styles = clean(fill(self.text, self.styles) + fill(other.text, other.styles))
+        self.text += other.text
 
 
 class Document:
@@ -104,7 +117,9 @@ class Document:
         if self.typing != i:    # aynı bloğa arka arkaya yazılan harfler tek adım sayılır
             self.remember()
             self.typing = i
-        self.blocks[i].text = text
+        block = self.blocks[i]
+        block.styles = follow_text(block.text, block.styles, text)
+        block.text = text
 
     def end_typing(self):
         self.typing = None
@@ -114,7 +129,7 @@ class Document:
         self.remember()
         block = self.blocks[i]
         if block.type == "code":
-            block.text = block.text[:cursor] + "\n" + block.text[cursor:]
+            block.text = block.text[:cursor] + "\n" + block.text[cursor:]    # kodda biçim yoktur
             return i, cursor + 1
         if block.type in LIST_TYPES and not block.text:    # boş madde önce dışarı çıkar, sonra listeyi bitirir
             if block.indent:
@@ -128,8 +143,9 @@ class Document:
         if cursor == 0 and block.text:    # başta Enter: üstüne boş blok, yazı türünü korur
             self.blocks.insert(i, Block(new_type, indent=block.indent))
             return i + 1, 0
-        new = Block(new_type, block.text[cursor:], indent=block.indent)
-        block.text = block.text[:cursor]
+        new = Block(new_type, indent=block.indent)
+        new.add(block.part(cursor))
+        self.blocks[i] = block.part(0, cursor)
         place = i + 1
         end = self.children_end(i)
         if block.type == "toggle" and not block.open:
@@ -192,7 +208,7 @@ class Document:
             self.fix_indents()
             return (above, len(first.text)) if gone == i else (i - 1, 0)
         cursor = len(first.text)
-        first.text += second.text
+        first.add(second)
         end = self.children_end(i)
         del self.blocks[i]
         self.shift_range(i, end - 1, first.indent - second.indent)    # alt bloklar birleşen bloğun altında kalır
@@ -206,8 +222,8 @@ class Document:
         if type is None or block.type == "code" or (type == "divider" and block.text != prefix):
             return None
         self.remember()
+        block = self.blocks[i] = block.part(cursor)
         block.type = type
-        block.text = block.text[cursor:]
         block.checked = False
         if type != "divider":
             return i, 0
@@ -219,11 +235,13 @@ class Document:
         self.remember()
         block = self.blocks[i]
         if len(new) == 1 and new[0].type == "text" and block.type != "divider":
-            block.text = block.text[:cursor] + new[0].text + block.text[cursor:]
+            self.blocks[i] = block.part(0, cursor)
+            self.blocks[i].add(new[0])
+            self.blocks[i].add(block.part(cursor))
             return i, cursor + len(new[0].text)
-        rest = block.text[cursor:]
+        rest = block.part(cursor)
         cursor_end = len(new[-1].text)
-        block.text = block.text[:cursor]
+        block = self.blocks[i] = block.part(0, cursor)
         end = self.children_end(i)
         indent = block.indent
         start = i + 1
@@ -234,11 +252,11 @@ class Document:
         elif end > i + 1:
             indent += 1                    # alt blokları varsa onların başına
         new = [replace(b, indent=b.indent + indent) for b in new]
-        if rest:
-            new.append(Block(text=rest, indent=indent))
+        if rest.text:
+            new.append(Block(text=rest.text, styles=rest.styles, indent=indent))
         self.blocks[start:max(start, i + 1)] = new
         self.fix_indents()
-        last = start + len(new) - 1 - bool(rest)
+        last = start + len(new) - 1 - bool(rest.text)
         self.reveal(last)
         return last, cursor_end
 
@@ -249,6 +267,40 @@ class Document:
         for block in self.blocks[first:(first if last is None else last) + 1]:
             block.type = type
             block.checked = False
+            if type == "code":
+                block.styles = ""
+
+    def set_style(self, first, last, style, start=0, end=None):
+        """Bloklarda yazının start-end arasına biçimi verir; hepsinde zaten varsa kaldırır."""
+        self.remember()
+        blocks = [block for block in self.blocks[first:last + 1] if block.type != "code"]
+        on = not all(has_style(block.text, block.styles, start, end, style) for block in blocks)
+        for block in blocks:
+            stop = len(block.text) if end is None else end
+            block.styles = change_style(block.text, block.styles, start, stop, style, on)
+
+    def set_letter_style(self, i, place, value):
+        """Yeni yazılan harfin biçimi; yazma adımının parçasıdır, ayrı geri alınmaz."""
+        block = self.blocks[i]
+        styles = fill(block.text, block.styles)
+        block.styles = clean(styles[:place] + DIGITS[value] + styles[place + 1:])
+
+    def inline_mark(self, i, cursor):
+        """İmlecin solunda **kalın** gibi bir yazı tamamlandıysa işaretleri siler ve biçimi verir."""
+        block = self.blocks[i]
+        found = None if block.type == "code" else find_mark(block.text, cursor)
+        if found is None:
+            return None
+        start, mark, style = found
+        self.remember()
+        new = block.part(0, start)
+        inside = block.part(start + len(mark), cursor - len(mark))
+        inside.styles = change_style(inside.text, inside.styles, 0, len(inside.text), style, True)
+        new.add(inside)
+        end = len(new.text)
+        new.add(block.part(cursor))
+        self.blocks[i] = new
+        return i, end
 
     def set_color(self, first, last, color):
         self.remember()

@@ -2,19 +2,20 @@ import random
 import unittest
 
 from core.styles import (BOLD, CODE, DIGITS, ITALIC, STRIKE, UNDERLINE, clean, find_mark, follow_text, from_inline,
-                         runs, to_inline, toggle_style)
+                         runs, to_inline, change_style, has_style)
 
 
 class StylesTest(unittest.TestCase):
-    def test_toggle(self):
-        styles = toggle_style("merhaba", "", 0, 3, BOLD)
+    def test_change(self):
+        styles = change_style("merhaba", "", 0, 3, BOLD, True)
         self.assertEqual(styles, "1110000")
-        styles = toggle_style("merhaba", styles, 1, 5, ITALIC)
+        styles = change_style("merhaba", styles, 1, 5, ITALIC, True)
         self.assertEqual(styles, "1332200")
-        self.assertEqual(toggle_style("merhaba", styles, 0, 7, BOLD), "1333311")
-        styles = toggle_style("merhaba", styles, 0, 3, BOLD)
+        self.assertTrue(has_style("merhaba", styles, 0, 3, BOLD))
+        self.assertFalse(has_style("merhaba", styles, 0, 4, BOLD))
+        styles = change_style("merhaba", styles, 0, 7, BOLD, False)
         self.assertEqual(styles, "0222200")
-        self.assertEqual(toggle_style("merhaba", styles, 1, 5, ITALIC), "")
+        self.assertEqual(change_style("merhaba", styles, 1, 5, ITALIC, False), "")
         self.assertEqual(list(runs("0222200")), [(0, 1, 0), (1, 5, ITALIC), (5, 7, 0)])
 
     def test_follow_text(self):
@@ -45,7 +46,7 @@ class StylesTest(unittest.TestCase):
         for text in ("2 * 3", r"C:\klasör", "a_b", "~5 kişi"):
             self.assertEqual(to_inline(text, ""), text)
         self.assertEqual(to_inline("*a*", ""), r"\*a\*")
-        self.assertEqual(to_inline("ab", toggle_style("ab", "", 0, 1, UNDERLINE)), "ab")
+        self.assertEqual(to_inline("ab", change_style("ab", "", 0, 1, UNDERLINE, True)), "ab")
 
     def test_random_round_trip(self):
         kept = 0

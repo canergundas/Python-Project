@@ -2,6 +2,7 @@
 import re
 
 from core.document import LIST_TYPES, Block, Document
+from core.styles import from_inline, to_inline
 
 CALLOUT = "💡 "
 # Sıra önemli: "- [ ] " kalıbı "- " kalıbından önce denenmeli.
@@ -50,11 +51,12 @@ def to_line(block, number):
         return f"{fence}\n{block.text}\n{fence}"
     if block.type == "divider":
         return "---"
+    text = to_inline(block.text, block.styles)
     if block.type in ("quote", "callout"):
-        text = CALLOUT + block.text if block.type == "callout" else block.text
+        text = CALLOUT + text if block.type == "callout" else text
         return "> " + text.replace("\n", "\n> ")
     if block.type == "text":    # "# " ile başlayan düz yazı başlık sanılmasın
-        return "\\" + block.text if looks_special(block.text) else block.text
+        return "\\" + text if looks_special(text) else text
     prefix = {
         "h1": "# ",
         "h2": "## ",
@@ -62,7 +64,7 @@ def to_line(block, number):
         "number": f"{number}. ",
         "todo": "- [x] " if block.checked else "- [ ] ",
     }.get(block.type, "- ")    # bullet ve toggle
-    return prefix + block.text
+    return prefix + text
 
 
 def from_markdown(text):
@@ -105,6 +107,8 @@ def from_markdown(text):
         after_blank = False
     for block in blocks:
         block.text = block.text or ""
+        if block.type != "code":
+            block.text, block.styles = from_inline(block.text)
     document = Document(blocks)
     document.fix_indents()
     return document.blocks

@@ -72,9 +72,15 @@ class FromMarkdownTest(unittest.TestCase):
                          [Block("bullet", "a"), Block("code", "if x:\n\treturn", indent=1)])
         self.assertEqual(from_markdown("```\nyarım"), [Block("code", "yarım")])
 
+    def test_styles(self):
+        block = Block("bullet", "kalın ve kod", styles="111110000ggg")
+        self.assertEqual(blocks_to_markdown([block]), "- **kalın** ve `kod`\n")
+        self.assertEqual(from_markdown("- **kalın** ve `kod`"), [block])
+        self.assertEqual(from_markdown("```\n**a**\n```"), [Block("code", "**a**")])
+
     def test_round_trip(self):
         """Kaydedilen her sayfa geri okununca aynı kalmalı (rastgele sayfalar)."""
-        texts = ["a", "ığüşöçİ 😀", "# başlık değil", "- madde değil", "1. x", "> x", "---", "\\ters", "\\\\sunucu\\klasör", "\\# x", "```", "[] x"]
+        texts = ["a", "ığüşöçİ 😀", "# başlık değil", "- madde değil", "1. x", "> x", "---", "\\ters", "\\\\sunucu\\klasör", "\\# x", "```", "[] x", "*a*", "* x *a*", "**", "~b~ `"]
         types = ["text", "h1", "h2", "h3", "bullet", "number", "todo", "quote", "callout", "code", "divider"]
         for seed in range(300):
             r = random.Random(seed)
@@ -84,9 +90,12 @@ class FromMarkdownTest(unittest.TestCase):
                 text = "" if type == "divider" else r.choice(texts)
                 if type in ("code", "quote", "callout") and r.random() < 0.5:
                     text += "\n    ikinci\n" if type == "code" else "\nikinci"
+                styles = "" if type == "code" or r.random() < 0.6 else r.choice("128g") * len(text)
                 nested = blocks and blocks[-1].type in ("bullet", "number", "todo")
                 level = r.randint(0, blocks[-1].indent + 1) if nested else 0
                 blocks.append(Block(type, text, type == "todo" and r.random() < 0.5, level))
+                if from_markdown(blocks_to_markdown([Block("bullet", text, styles=styles)]))[0].styles == styles:
+                    blocks[-1].styles = styles    # bazı biçimler Markdown'da yazılamaz ("**" yazısını kalın yapmak gibi)
             with self.subTest(seed=seed):
                 self.assertEqual(from_markdown(blocks_to_markdown(blocks)), blocks)
 

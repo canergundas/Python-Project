@@ -7,6 +7,7 @@ from wx.lib.scrolledpanel import ScrolledPanel
 
 from core.document import Block, Document
 from core.markdown import blocks_to_markdown, from_markdown
+from core.styles import BOLD, CODE, DIGITS, ITALIC, STRIKE, UNDERLINE, fill
 from ui.block_menu import BlockMenu
 from ui.block_row import BlockRow
 from ui.slash_menu import SlashMenu
@@ -15,6 +16,8 @@ from ui.theme import LIGHT
 ENTER = (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
 STEPS = {wx.WXK_UP: -1, wx.WXK_DOWN: 1}
 TYPE_KEYS = dict(zip("012345678", ("text", "h1", "h2", "h3", "todo", "bullet", "number", "toggle", "code")))
+
+STYLE_KEYS = {"B": BOLD, "I": ITALIC, "U": UNDERLINE, "E": CODE}    # Ctrl ile; üstü çizili Ctrl+Shift+S
 
 
 class Editor(ScrolledPanel):
@@ -29,6 +32,7 @@ class Editor(ScrolledPanel):
         self.copied = ("", [])     # panoya son koyduğumuz yazı ve asıl blokları
         self.menu = SlashMenu(self, self.pick_from_menu)
         self.menu_place = None     # "/baş" yazısının (blok, başlangıç, bitiş) yeri
+        self.next_style = None     # sıradaki harfin (blok, imleç, biçim) bilgisi
         self.dragged = None        # sürüklenen (ilk, son) sıra
         self.drag_y = 0
         self.drop_line = wx.Panel(self, size=(-1, 3))
@@ -116,6 +120,7 @@ class Editor(ScrolledPanel):
         row.box.Bind(wx.EVT_KEY_DOWN, self.on_key)
         row.box.Bind(wx.EVT_TEXT, self.on_text)
         row.box.Bind(wx.EVT_TEXT_PASTE, lambda event: self.paste_into_text(self.rows.index(row)))
+        row.box.Bind(wx.EVT_TEXT_URL, self.on_link)
         row.box.Bind(wx.EVT_LEFT_DOWN, self.on_box_click)
         row.box.Bind(wx.EVT_SET_FOCUS, self.on_focus)
         row.box.Bind(wx.EVT_KILL_FOCUS, self.on_focus_lost)
@@ -256,17 +261,24 @@ class Editor(ScrolledPanel):
         if text == block.text:
             return
         typed = len(text) == len(block.text) + 1
+        cursor = row.box.get_selected_range()[0]
         self.document.set_text(i, text)
+        if typed and self.next_style and self.next_style[:2] == (i, cursor - 1):
+            self.document.set_letter_style(i, cursor - 1, self.next_style[2])
+        self.next_style = None
         row.shown = replace(block)
+        row.paint(block, self.theme)
         if row.box.fit_height():
             self.place_rows()
             self.scroll_to_cursor(row.box)
 
-        cursor = row.box.get_selected_range()[0]
         place = self.document.shortcut(i, cursor) if typed else None
-        if place:
+        mark = self.document.inline_mark(i, cursor) if typed and not place else None
+        if place or mark:
             self.sync()
-            self.focus(*place)
+            self.focus(*(place or mark))
+            if mark:
+                self.next_style = (*mark, 0)    # işaretten sonra düz yazı sürer
         elif typed and text[cursor - 1:cursor] == "/" and text[:cursor - 1][-1:] in ("", " ") and block.type != "code":
             self.menu_place = (i, cursor - 1, cursor)
             self.menu.open_below(row.box)
@@ -311,6 +323,14 @@ class Editor(ScrolledPanel):
             self.select(0, len(self.rows) - 1)
         elif event.GetModifiers() == wx.MOD_CONTROL and key == ord("V"):
             self.paste_into_text(i)
+        elif event.GetModifiers() == wx.MOD_CONTROL and key in (ord("C"), ord("X")):
+            part = block.part(start, end)    # yazıyı kutu kopyalar, biçimini biz saklarız
+            self.copied = (part.text, [Block(text=part.text, styles=part.styles)])
+            event.Skip()
+        elif self.style_of(event):
+            self.change_style(i, start, end, self.style_of(event))
+        elif event.ControlDown() and not event.AltDown() and ord("A") <= key <= ord("Z"):
+            pass    # kutunun kendi kısayolları (Ctrl+R sağa yaslama gibi) kullanılmaz
         else:
             event.Skip()    # diğer tuşları metin kutusu kendisi işler
 
@@ -337,6 +357,9 @@ class Editor(ScrolledPanel):
             self.focus(head, len(self.document.blocks[head].text))
         elif key in (wx.WXK_BACK, wx.WXK_DELETE):
             self.apply(self.document.delete(first, last))
+        elif self.style_of(event):
+            self.document.set_style(first, last, self.style_of(event))
+            self.apply_to(first, last, None)
         elif control and key == ord("A"):
             self.select(0, len(self.rows) - 1)
         elif control and key in (ord("C"), ord("X")):
@@ -381,6 +404,30 @@ class Editor(ScrolledPanel):
         else:
             return False
         return True
+
+    def style_of(self, event):
+        """Tuş bir biçim kısayoluysa biçimi, değilse None."""
+        key = event.GetKeyCode()
+        if event.GetModifiers() == wx.MOD_CONTROL and key < 128:
+            return STYLE_KEYS.get(chr(key))
+        if event.GetModifiers() == wx.MOD_CONTROL | wx.MOD_SHIFT and key == ord("S"):
+            return STRIKE
+        return None
+
+    def change_style(self, i, start, end, style):
+        block = self.document.blocks[i]
+        if block.type == "code":
+            return
+        if start == end:    # seçim yoksa bundan sonra yazılacak harfe uygulanır
+            if self.next_style and self.next_style[:2] == (i, start):
+                value = self.next_style[2]
+            else:
+                value = DIGITS.index(fill(block.text, block.styles)[start - 1]) if start else 0
+            self.next_style = (i, start, value ^ style)
+            return
+        self.document.set_style(i, i, style, start, end)
+        self.sync()    # imleç ve seçim yerinde kalır
+        self.on_change()
 
     def apply_if(self, place):
         if place:
@@ -472,6 +519,12 @@ class Editor(ScrolledPanel):
         if self.document.blocks[i].type in ("todo", "toggle"):
             self.document.toggle(i)
             self.apply((i, len(self.document.blocks[i].text)))
+
+    def on_link(self, event):
+        if event.GetMouseEvent().LeftUp():
+            link = event.GetEventObject().GetRange(event.GetURLStart(), event.GetURLEnd())
+            if link.startswith(("http://", "https://")):    # file: gibi bağlantılar program çalıştırabilir
+                wx.LaunchDefaultBrowser(link)
 
     def on_empty_click(self, event):
         """Blokların altındaki boşluğa tıklayınca son bloğa geçer."""
@@ -566,6 +619,7 @@ def sample_blocks():
         Block("h1", "Python projesi"),
         Block("text", "Bu sayfa editörü tek başına denemek için. Boş bir satırda / yazın."),
         Block("callout", "Esc bloğu seçer, Tab içeri alır."),
+        Block("text", "Kalın, italik, kod. https://python.org", styles="11111" + "00" + "222222" + "00" + "ggg" + "0" * 20),
         Block("h2", "Yapılacaklar"),
         Block("todo", "Kapsamı belirle", True),
         Block("todo", "Editörü bitir"),

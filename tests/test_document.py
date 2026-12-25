@@ -1,6 +1,7 @@
 import random
 import unittest
 
+from core.styles import BOLD, ITALIC
 from core.document import MAX_INDENT, SHORTCUTS, Block, Document
 
 TYPES = ("text", "h1", "h2", "h3", "bullet", "number", "todo", "toggle", "quote", "callout", "code", "divider")
@@ -266,9 +267,41 @@ class SelectionTest(unittest.TestCase):
         self.assertEqual(doc(("text", "iki kelime"), ("text", ""), ("text", "üç")).count(0, 2), (3, 12))
 
     def test_save_and_load(self):
-        for block in (Block(), Block("todo", "ğ", True, 2, "red_back"), Block("toggle", "x", open=False)):
+        for block in (Block(), Block("todo", "ğ", True, 2, "red_back"), Block("toggle", "x", open=False), Block(text="ab", styles="01")):
             self.assertEqual(Block.load(block.type, block.text, int(block.checked), block.extra()), block)
         self.assertEqual(Block.load("text", "eski", 0), Block("text", "eski"))
+
+
+class TextStyleTest(unittest.TestCase):
+    def test_split_and_merge(self):
+        d = Document([Block("text", "abcd", styles="0110")])
+        d.split(0, 2)
+        self.assertEqual([b.styles for b in d.blocks], ["01", "10"])
+        d.merge_up(1)
+        self.assertEqual(d.blocks, [Block("text", "abcd", styles="0110")])
+        d.insert_blocks(0, 2, [Block(text="XY", styles="22")])
+        self.assertEqual(d.blocks[0].styles, "012210")
+        d.insert_blocks(0, 1, [Block(text="p"), Block(text="r")])
+        self.assertEqual([b.styles for b in d.blocks], ["", "", "", "12210"])
+
+    def test_set_style(self):
+        d = Document([Block(text="ab", styles="11"), Block("code", "x"), Block(text="cd"), Block()])
+        d.set_style(0, 3, BOLD)
+        self.assertEqual([b.styles for b in d.blocks], ["11", "", "11", ""])
+        d.set_style(0, 3, BOLD)
+        self.assertEqual([b.styles for b in d.blocks], ["", "", "", ""])
+        d.set_style(0, 0, ITALIC, 1, 2)
+        self.assertEqual(d.blocks[0].styles, "02")
+        d.set_type(0, "code")
+        self.assertEqual(d.blocks[0].styles, "")
+
+    def test_inline_mark(self):
+        d = Document([Block(text="x **ab** y", styles="0000200000")])
+        self.assertEqual(d.inline_mark(0, 8), (0, 4))
+        self.assertEqual(d.blocks, [Block(text="x ab y", styles="003100")])
+        d.undo()
+        self.assertEqual(d.blocks[0].text, "x **ab** y")
+        self.assertIsNone(doc(("code", "**a**")).inline_mark(0, 5))
 
 
 class UndoTest(unittest.TestCase):
@@ -338,6 +371,7 @@ class RandomTest(unittest.TestCase):
                 lambda: d.move_to(i, last, r.randint(0, len(d.blocks))),
                 lambda: d.duplicate(i, last) if len(d.blocks) < 40 else None,
                 lambda: d.set_color(i, last, "red"),
+                lambda: d.set_style(i, last, r.choice((1, 2, 4, 8, 16)), *sorted((cursor, r.randint(0, 4)))),
             ))()
         return place
 
@@ -355,6 +389,8 @@ class RandomTest(unittest.TestCase):
                         self.assertLessEqual(block.indent, min(limit, MAX_INDENT))
                         limit = block.indent + 1
                         self.assertFalse(block.type == "divider" and block.text)
+                        self.assertIn(len(block.styles), (0, len(block.text)))
+                        self.assertFalse(block.type == "code" and block.styles)
                     if place:
                         self.assertLess(place[0], len(d.blocks))
                         self.assertLessEqual(place[1], len(d.blocks[place[0]].text))

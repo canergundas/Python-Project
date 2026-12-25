@@ -3,6 +3,8 @@ from dataclasses import replace
 
 import wx
 
+from core.styles import BOLD, CODE, ITALIC, STRIKE, UNDERLINE, runs
+
 FONT_SIZES = {"h1": 20, "h2": 16, "h3": 13}    # diğer türler 11 punto
 INDENT_WIDTH = 26
 
@@ -11,7 +13,8 @@ class TextBox(wx.TextCtrl):
     """İçindeki yazıya göre boyu uzayan metin kutusu."""
 
     def __init__(self, parent):
-        super().__init__(parent, style=wx.TE_MULTILINE | wx.TE_NO_VSCROLL | wx.TE_RICH2 | wx.TE_PROCESS_TAB | wx.BORDER_NONE)
+        super().__init__(parent, style=wx.TE_MULTILINE | wx.TE_NO_VSCROLL | wx.TE_RICH2 | wx.TE_PROCESS_TAB
+                         | wx.TE_AUTO_URL | wx.BORDER_NONE)
 
     def fit_height(self):
         """Gereken boyu ayarlar; boy değiştiyse True döndürür."""
@@ -27,9 +30,31 @@ class TextBox(wx.TextCtrl):
         start, end = self.GetSelection()
         return len(self.GetRange(0, start)), len(self.GetRange(0, end))
 
+    def to_position(self, cursor):
+        return len(self.GetValue()[:cursor].encode("utf-16-le")) // 2
+
     def set_cursor(self, cursor):
-        before = self.GetValue()[:cursor]
-        self.SetInsertionPoint(len(before.encode("utf-16-le")) // 2)
+        self.SetInsertionPoint(self.to_position(cursor))
+
+    def paint(self, styles, code_color):
+        """Biçimleri harflere uygular; önce hepsini bloğun kendi yazı tipine döndürür."""
+        font, color = self.GetFont(), self.GetForegroundColour()
+        self.SetStyle(0, self.GetLastPosition(), wx.TextAttr(color, font=font))
+        for start, end, value in runs(styles):
+            part = wx.Font(font)
+            if value & BOLD:
+                part.MakeBold()
+            if value & ITALIC:
+                part.MakeItalic()
+            if value & UNDERLINE:
+                part.MakeUnderlined()
+            if value & STRIKE:
+                part.MakeStrikethrough()
+            if value & CODE:
+                part.SetFaceName("Consolas")
+            if value:
+                self.SetStyle(self.to_position(start), self.to_position(end),
+                              wx.TextAttr(code_color if value & CODE else color, font=part))
 
 
 class BlockRow(wx.Panel):
@@ -37,6 +62,7 @@ class BlockRow(wx.Panel):
         super().__init__(parent)
         self.shown = None    # ekranda duran bloğun kopyası
         self.look = None     # görünümü belirleyen değerler
+        self.painted = False    # kutuya hiç harf biçimi verildi mi?
         self.handle = wx.StaticText(self, label="⋮⋮")
         self.handle.SetCursor(wx.Cursor(wx.CURSOR_HAND))
         self.marker = wx.StaticText(self, size=(28, -1), style=wx.ALIGN_CENTRE_HORIZONTAL | wx.ST_NO_AUTORESIZE)
@@ -54,13 +80,21 @@ class BlockRow(wx.Panel):
 
     def show(self, block, theme, selected):
         """Bloğu satıra yazar. Yalnızca değişen kısımlara dokunur."""
-        if self.shown is None or block.text != self.shown.text:
+        same_text = self.shown is not None and (block.text, block.styles) == (self.shown.text, self.shown.styles)
+        if self.box.GetValue() != block.text:
             self.box.ChangeValue(block.text)    # SetValue'dan farkı: EVT_TEXT göndermez
         look = (block.type, block.checked, block.color, block.indent, theme["back"], selected)
         if look != self.look:
             self.set_look(block, theme, selected)
+        if not same_text or look != self.look:
+            self.paint(block, theme)
         self.look = look
         self.shown = replace(block)
+
+    def paint(self, block, theme):
+        if block.styles or self.painted:    # biçimsiz bloklarda gereksiz iş yapılmaz
+            self.box.paint(block.styles, theme["inline"])
+            self.painted = True
 
     def set_look(self, block, theme, selected):
         done = block.type == "todo" and block.checked

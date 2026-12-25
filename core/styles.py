@@ -27,14 +27,16 @@ def clean(styles):
     return styles if styles.strip("0") else ""
 
 
-def toggle_style(text, styles, start, end, style):
-    """start-end arasına biçimi verir; hepsinde zaten varsa kaldırır."""
+def has_style(text, styles, start, end, style):
+    """start-end arasındaki her harfte bu biçim var mı?"""
+    return all(DIGITS.index(digit) & style for digit in fill(text, styles)[start:end])
+
+
+def change_style(text, styles, start, end, style, on):
+    """start-end arasına biçimi verir (on) ya da oradan kaldırır."""
     styles = fill(text, styles)
     values = [DIGITS.index(digit) for digit in styles[start:end]]
-    if all(value & style for value in values):
-        values = [value - style for value in values]
-    else:
-        values = [value | style for value in values]
+    values = [value | style if on else value & ~style for value in values]
     return clean(styles[:start] + "".join(DIGITS[value] for value in values) + styles[end:])
 
 
