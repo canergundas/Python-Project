@@ -25,7 +25,7 @@ Web'in tek belirgin üstünlüğü görünüm. Karşılığında projenin en ön
 
 ## 2. Kapsam
 
-Notion'un özelliklerinin tam listesi, hangilerini yaptığımız ve yapmayacaklarımız: [KAPSAM.md](KAPSAM.md). Bölüm 1-3 A'nın, Bölüm 4 B'nin işi. Bölüm 5 (veritabanı) iki kısım birleşince başlar.
+Notion'un özelliklerinin tam listesi, hangilerini yaptığımız ve yapmayacaklarımız: [KAPSAM.md](KAPSAM.md). Bölüm 1-3 A'nın, Bölüm 4 B'nin işi. Bölüm 5'i (veritabanı) A yazdı, pencereye B bağlar.
 
 ## 3. Kullanılan araçlar
 
@@ -45,18 +45,23 @@ main.py              B    uygulamayı başlatır
 core/document.py     A    blok işlemleri, geri al
 core/styles.py       A    yazı biçimleri (kalın, italik...)
 core/markdown.py     A    Markdown'a ve Markdown'dan çevirme
+core/database.py     A    veritabanı: özellikler, filtre, sıralama
+core/history.py      A    sayfanın eski sürümleri
 core/store.py        B    veritabanı, arama
 ui/editor.py         A    blokları dizer, klavye ve odak
 ui/block_row.py      A    tek bloğun görünümü
 ui/slash_menu.py     A    "/" menüsü
 ui/block_menu.py     A    ⋮⋮ menüsü
+ui/database_view.py  A    tablo, liste ve pano görünümleri
+ui/history_dialog.py A    sürüm geçmişi penceresi
 ui/theme.py          A    açık ve koyu renkler; bütün pencereler buradan alır
 ui/main_frame.py     B    ana pencere, otomatik kayıt
 ui/sidebar.py        B    sayfa ağacı, arama kutusu
 ui/board.py          B    pano (Aşama 4)
 gunluk/                   yapılanların günlük kaydı
 tests/__init__.py         boş dosya, testlerin bulunması için gerekli
-tests/test_document.py  test_styles.py  test_markdown.py  test_editor.py   A
+tests/test_document.py  test_styles.py  test_markdown.py  test_editor.py  test_history.py
+tests/test_database.py  test_database_view.py    A
 tests/test_store.py                              B
 ```
 
@@ -187,6 +192,7 @@ Herkes kendi dosyalarını bölüm 5'teki imzalarla oluşturur. `Block` hazır.
 ### Git düzeni
 
 - Dallar: `a/asama-1`, `b/asama-1` gibi. `main` her zaman çalışır.
+- A her gönderimde `GOREV-B.md` başındaki "Son güncelleme" bölümünü yeniler: ne değişti, B neye bakmalı, B'ye ne düşüyor.
 - Aşama testleri geçince birleştirin. Birleştirmeden önce diğeri kodu okur ve kendi cümleleriyle anlatır.
 
 ## 7. Birleştirme testleri
@@ -218,14 +224,15 @@ Her aşamada iki dal birleşince **ikiniz birlikte** yaparsınız. Önce bütün
 - [ ] Demonun kısa ekran kaydı (yedek)
 - [ ] **Rol değişimi:** A, B'nin dosyalarını satır satır anlatır; B de A'nınkileri
 
-Bilinen sınır: birden çok blok birlikte seçilemez, çünkü her blok ayrı bir metin kutusudur. Sorulursa açıkça söyleyin.
+Bilinen sınır: bloklar bütün olarak seçilir, ama bir seçim bir bloğun ortasından başlayıp diğerinin ortasında bitemez, çünkü her blok ayrı bir metin kutusudur. Sorulursa açıkça söyleyin.
 
 ## 9. Bu planda ne doğrulandı?
 
 - **Çalıştırılarak:** `core/` sözleşmesinin tamamı geçici kodla yazıldı ve görev dosyalarındaki 14 otomatik testin hepsi geçti (Python 3.14). Geçici kod projede değil; siz kendi kodunuzu yazacaksınız.
 - **Belgelerden:** Planda geçen wxPython bileşen ve olaylarının varlığı.
 - **A kısmı:** Otomatik testlerin ve ölçümlerin sonucu günlükte (`gunluk/2026-12-25.md`).
-- **Henüz değil:** B'nin pencereleri ve iki kısmın birlikte çalışması.
+- **Birlikte:** `a/notion-kapsam` ve `b/asama-4` geçici kopyada birleştirildi; kayıt, arama, sayfa geçişi ve pano çalıştı. Eksik olan `extra` sütunu `GOREV-B.md` 1. iş.
+- **Henüz değil:** Bölüm 7'deki elle testler ve `.exe` paketi.
 
 ## 10. Ekip büyürse
 

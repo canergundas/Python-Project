@@ -305,6 +305,15 @@ class TextStyleTest(unittest.TestCase):
 
 
 class UndoTest(unittest.TestCase):
+    def test_replace_all(self):
+        d = doc(("text", "yeni"))
+        d.replace_all([Block("h1", "eski")])
+        self.assertEqual(content(d), [("h1", "eski")])
+        d.undo()
+        self.assertEqual(content(d), [("text", "yeni")])
+        d.replace_all([])
+        self.assertEqual(content(d), [("text", "")])
+
     def test_undo(self):
         d = doc(("text", ""))
         d.set_text(0, "a")
