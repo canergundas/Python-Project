@@ -7,6 +7,8 @@ import re
 from dataclasses import asdict, dataclass
 from datetime import datetime
 
+from core.links import fold
+
 TYPES = ("text", "number", "select", "date", "checkbox")
 VIEWS = ("table", "list", "board")
 TITLE = 0    # filtre ve sıralamada başlığın özellik numarası
@@ -40,11 +42,6 @@ class Row:
 
     def value(self, property_id):
         return self.title if property_id == TITLE else self.values.get(property_id, "")
-
-
-def fold(text):
-    """Büyük-küçük harf ayırmadan aramak için; İ, I, ı ve i aynı sayılır."""
-    return text.replace("İ", "i").replace("I", "i").replace("ı", "i").lower()
 
 
 def alphabetical(text):

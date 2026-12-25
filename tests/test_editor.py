@@ -9,7 +9,7 @@ from core.document import SHORTCUTS, Block, Document
 from core.styles import BOLD, CODE, DIGITS, ITALIC, STRIKE, UNDERLINE, fill
 from ui.editor import TYPE_KEYS, Editor
 from ui.slash_menu import ITEMS, TYPES
-from ui.theme import COLOR_NAMES, DARK, LIGHT
+from ui.theme import COLOR_NAMES, DARK, LIGHT, PAGE_WIDTH, face
 
 app = wx.App()
 ENTER, BACK, DELETE, ESC, TAB, UP, DOWN = (
@@ -27,11 +27,13 @@ class EditorCase(unittest.TestCase):
     def set_clipboard(self, text):
         self.clipboard = text
 
+    pages = None
+
     def open(self, *blocks):
         """Bloklar (tür, yazı, işaret, girinti) biçiminde ya da Block olarak verilir."""
         self.changes = 0
         self.frame = wx.Frame(None, size=(700, 600), pos=(-3000, 0))
-        self.editor = Editor(self.frame, self.count_change)
+        self.editor = Editor(self.frame, self.count_change, self.pages)
         self.editor.show(Document([b if isinstance(b, Block) else Block(*b) for b in blocks]))
         self.frame.ShowWithoutActivating()
         self.editor.fit_all()
@@ -88,7 +90,7 @@ class EditorCase(unittest.TestCase):
         self.assertEqual([row.shown for row in editor.rows], document.blocks)
         self.assertEqual([row.box.GetValue() for row in editor.rows], [b.text for b in document.blocks])
         self.assertEqual([row.IsShown() for row in editor.rows], document.visible())
-        self.assertEqual(editor.GetSizer().GetItemCount(), len(document.blocks))
+        self.assertEqual(editor.page.GetItemCount(), len(document.blocks))
         chosen = range(0)
         if editor.selected:
             chosen = range(editor.selected[0], document.range_end(*editor.selected))
@@ -99,7 +101,7 @@ class EditorCase(unittest.TestCase):
         for i, row in enumerate(editor.rows):
             block = document.blocks[i]
             markers = {"bullet": "•", "number": f"{document.number(i)}.", "todo": "☑" if block.checked else "☐",
-                       "toggle": "▾" if block.open else "▸", "quote": "┃", "callout": "💡"}
+                       "toggle": "▾" if block.open else "▸", "callout": "💡", "page": "📄"}
             self.assertEqual(row.marker.GetLabel(), markers.get(block.type, ""))
             if row.IsShown():
                 if bottom is not None:
@@ -572,6 +574,8 @@ class SlashMenuTest(EditorCase):
                 while self.names()[self.editor.menu.list.GetSelection()] != name:
                     self.press(DOWN, 0)
                 self.press(ENTER, 0)
+                if kind == "outline":    # test_outline
+                    continue
                 block = self.editor.document.blocks[0]
                 self.assertEqual((block.type, block.color)[kind == "color"], value)
                 self.assertEqual(block.text, "")
@@ -633,10 +637,120 @@ class SlashMenuTest(EditorCase):
         self.open(("text", ""))
         self.type(0, "/")
         menu_list = self.editor.menu.list
-        third = next(y for y in range(200) if menu_list.HitTest(wx.Point(20, y)) == 2)
+        third = next(y for y in range(200) if menu_list.VirtualHitTest(y) == 2)
         self.mouse(wx.wxEVT_LEFT_DOWN, menu_list, 20, third + 2)
         self.check(("h2", ""))
         self.assertFalse(self.editor.menu.IsShown())
+        self.type(0, "/")
+        self.editor.menu.list.ScrollToRow(5)    # kaydırılmış listede de görünen satır seçilir
+        self.mouse(wx.wxEVT_LEFT_DOWN, self.editor.menu.list, 20, third + 2)
+        self.check((TYPES[7][1], ""))
+
+
+class FakePages:
+    def __init__(self):
+        self.titles = {1: "İstanbul gezisi", 2: "Dersler", 3: ""}
+        self.opened = []
+
+    def page_titles(self):
+        return dict(self.titles)
+
+    def open_page(self, id):
+        self.opened.append(id)
+
+    def create_page(self, title):
+        self.titles[max(self.titles) + 1] = title
+        return max(self.titles)
+
+
+class PageLinkTest(EditorCase):
+    def setUp(self):
+        super().setUp()
+        self.pages = FakePages()
+
+    def names(self):
+        return [item[0] for item in self.editor.menu.found]
+
+    def test_pick_page(self):
+        self.open(("text", ""))
+        self.type(0, "[[")
+        self.assertEqual(self.names(), ["İstanbul gezisi", "Dersler", "Adsız", "Yeni sayfa: Adsız"])
+        self.type(0, "ist")
+        self.assertEqual(self.names(), ["İstanbul gezisi", "Yeni sayfa: ist"])
+        self.press(ENTER, 0)
+        self.check(("page", "İstanbul gezisi"), ("text", ""))
+        self.assertEqual(self.editor.document.blocks[0].page, 1)
+        self.editor.undo()
+        self.check(("text", ""))
+
+    def test_link_after_text(self):
+        self.open(("text", "bak: "), ("text", "son"))
+        self.editor.rows[0].box.set_cursor(5)
+        self.type(0, "[[ders")
+        self.press(ENTER, 0)
+        self.check(("text", "bak: "), ("page", "Dersler"), ("text", ""), ("text", "son"))
+
+    def test_new_page(self):
+        self.open(("text", ""))
+        self.type(0, "[[Yeni konu")
+        self.assertEqual(self.names(), ["Yeni sayfa: Yeni konu"])
+        self.press(ENTER, 0)
+        self.check(("page", "Yeni konu"), ("text", ""))
+        self.type(1, "/alt say")
+        self.press(ENTER, 1)
+        self.check(("page", "Yeni konu"), ("page", ""), ("text", ""))
+
+    def test_link_command(self):
+        self.open(("text", ""))
+        self.type(0, "/bağlan")
+        self.press(ENTER, 0)
+        self.assertTrue(self.editor.menu.IsShown())
+        self.assertEqual(len(self.names()), 4)
+        self.press(DOWN, 0)
+        self.press(ENTER, 0)
+        self.check(("page", "Dersler"), ("text", ""))
+
+    def test_open(self):
+        self.open(Block("page", "", page=2), Block(text="a"))
+        self.check(("page", "Dersler"), ("text", "a"))
+        self.assertFalse(self.editor.rows[0].box.IsEditable())
+        self.mouse(wx.wxEVT_LEFT_DOWN, self.editor.rows[0].box)
+        self.editor.select(0, 0)
+        self.press(ENTER)
+        wx.Yield()
+        self.assertEqual(self.pages.opened, [2, 2])
+        self.pages.titles[2] = "Notlar"
+        self.editor.sync()
+        self.check(("page", "Notlar"), ("text", "a"))
+        self.press(BACK, 1, cursor=0)
+        self.check(("text", "a"))
+        self.assertTrue(self.editor.rows[0].box.IsEditable())
+
+    def test_no_pages(self):
+        self.pages = None
+        self.open(("text", ""), Block("page", "x", page=1))
+        self.type(0, "[[")
+        self.assertFalse(self.editor.menu.IsShown())
+        self.mouse(wx.wxEVT_LEFT_DOWN, self.editor.rows[1].box)
+        self.type(0, " /alt say")
+        self.assertFalse(self.editor.menu.IsShown())
+
+    def test_outline(self):
+        self.open(("h1", "Bir"), ("toggle", "liste"), ("h2", "İki", False, 1), ("text", ""))
+        self.editor.document.toggle(1)
+        self.editor.sync()
+        self.type(3, "/içind")
+        self.press(ENTER, 3)
+        self.assertEqual(self.names(), ["Bir", "    İki"])
+        self.press(DOWN, 3)
+        self.press(ENTER, 3)
+        self.assertTrue(self.editor.rows[2].box.HasFocus())
+        self.check(("h1", "Bir"), ("toggle", "liste"), ("h2", "İki"), ("text", ""))
+        self.open(("text", ""))
+        self.type(0, "/içind")
+        self.press(ENTER, 0)
+        self.assertFalse(self.editor.menu.IsShown())
+        self.check(("text", ""))
 
 
 class RestoreTest(EditorCase):
@@ -754,6 +868,49 @@ class ScreenTest(EditorCase):
         self.editor.show(Document())
         self.check(("text", ""))
         self.assertEqual(self.changes, 0)
+
+    def test_handle_only_under_mouse(self):
+        self.open(("text", "a"), ("text", "b"))
+        first, second = self.editor.rows
+        self.assertFalse(first.handle.IsShown())
+        inside = first.box.ClientToScreen((5, 5))
+        for place, shown in ((inside, True), (second.box.ClientToScreen((5, 5)), False)):
+            with patch("wx.GetMousePosition", return_value=place):
+                self.mouse(wx.wxEVT_ENTER_WINDOW, first.box)
+            self.assertEqual(first.handle.IsShown(), shown)
+
+    def test_page_is_centered_and_limited(self):
+        self.open(("text", "a"), ("text", "b"))
+        for width in (400, 1400):
+            self.frame.SetSize((width, 600))
+            self.editor.fit_all()
+            left, row_width = self.editor.rows[0].GetPosition().x, self.editor.rows[0].GetSize().width
+            self.assertLessEqual(row_width, PAGE_WIDTH + 1)
+            self.assertAlmostEqual(left, self.editor.GetClientSize().width - left - row_width, delta=1)
+
+    def test_click_on_empty_space(self):
+        self.open(("text", "a"), ("text", "b"))
+        self.editor.focus(0, 0)
+        self.mouse(wx.wxEVT_LEFT_DOWN, self.editor, x=2, y=self.editor.rows[0].GetPosition().y)
+        self.assertTrue(self.editor.rows[0].box.HasFocus())
+        self.mouse(wx.wxEVT_LEFT_DOWN, self.editor, y=500)
+        self.assertTrue(self.editor.rows[1].box.HasFocus())
+
+    def test_missing_font_uses_next(self):
+        self.assertEqual(face(("Olmayan Yazı Tipi", "Arial")), "Arial")
+        self.assertEqual(face(("Olmayan Yazı Tipi",)), "")
+
+    def test_text_color_after_type_change(self):
+        self.open(("text", "yazı"), ("text", ""))
+        self.editor.set_theme(DARK)
+        for name, type in TYPES[:-1]:
+            for i in (0, 1):
+                self.editor.document.set_type(i, type)
+                self.editor.sync()
+                self.type(i, "a")
+                attr = wx.TextAttr()
+                self.editor.rows[i].box.GetStyle(0, attr)
+                self.assertEqual(attr.GetTextColour(), wx.Colour(DARK["text"]), (type, i))
 
     def test_theme_colors(self):
         self.assertEqual(set(LIGHT), set(DARK))

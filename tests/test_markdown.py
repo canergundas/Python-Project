@@ -46,6 +46,9 @@ x = 1
 ```
 """)
 
+    def test_page_link(self):
+        self.assertEqual(blocks_to_markdown([Block("page", "Dersler", page=5)]), "[[Dersler]]\n")
+
     def test_empty(self):
         self.assertEqual(to_markdown("Sayfa", []), "# Sayfa\n")
 
