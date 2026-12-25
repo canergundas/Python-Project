@@ -1,7 +1,7 @@
 """ "/" yazınca açılan menü: blok türleri ve renkler."""
 import wx
 
-from ui.theme import BODY_FONT, COLOR_NAMES, ICON_FONT, LIGHT, color_scrollbar
+from ui.theme import BODY_FONT, COLOR_NAMES, ICON_FONT, LIGHT, color_scrollbar, face
 
 TYPES = [
     ("Metin", "text"),
@@ -34,8 +34,8 @@ class MenuList(wx.VListBox):
         super().__init__(parent, size=(230, 8 * ROW_HEIGHT), style=wx.BORDER_NONE)
         self.items = []
         self.theme = LIGHT
-        self.name_font = wx.Font(wx.FontInfo(10).FaceName(BODY_FONT))
-        self.icon_font = wx.Font(wx.FontInfo(10).FaceName(ICON_FONT).Bold())
+        self.name_font = wx.Font(wx.FontInfo(10).FaceName(face(BODY_FONT)))
+        self.icon_font = wx.Font(wx.FontInfo(10).FaceName(face(ICON_FONT)).Bold())
 
     def set_items(self, items):
         self.items = items

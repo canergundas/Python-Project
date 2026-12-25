@@ -5,7 +5,7 @@ import wx
 
 from core.styles import BOLD, CODE, ITALIC, STRIKE, UNDERLINE, runs
 from ui.theme import (BODY_FONT, CODE_FONT, FONT_SIZE, HEADING_FONT, HEADING_SIZES, ICON_FONT,
-                      QUOTE_FONT)
+                      QUOTE_FONT, face)
 
 HANDLE_WIDTH = 22
 STRIPE_WIDTH = 3
@@ -56,7 +56,7 @@ class TextBox(wx.TextCtrl):
             if value & STRIKE:
                 part.MakeStrikethrough()
             if value & CODE:
-                part.SetFaceName(CODE_FONT)
+                part.SetFaceName(face(CODE_FONT))
             if value:
                 self.SetStyle(self.to_position(start), self.to_position(end),
                               wx.TextAttr(code_color if value & CODE else color, font=part))
@@ -73,7 +73,7 @@ class BlockRow(wx.Panel):
         self.handle.SetCursor(wx.Cursor(wx.CURSOR_HAND))
         self.handle.Hide()    # yalnızca fare satırın üzerindeyken görünür
         self.marker = wx.StaticText(self, style=wx.ALIGN_CENTRE_HORIZONTAL | wx.ST_NO_AUTORESIZE)
-        self.marker.SetFont(wx.Font(wx.FontInfo(FONT_SIZE).FaceName(ICON_FONT)))
+        self.marker.SetFont(wx.Font(wx.FontInfo(FONT_SIZE).FaceName(face(ICON_FONT))))
         self.box = TextBox(self)
         self.line = wx.Panel(self, size=(-1, 1))    # yalnızca ayraçta görünür
         self.line.Hide()
@@ -150,10 +150,10 @@ class BlockRow(wx.Panel):
         self.Refresh()
 
     def make_font(self, block, done):
-        face = {"code": CODE_FONT, "quote": QUOTE_FONT}.get(block.type, BODY_FONT)
+        names = {"code": CODE_FONT, "quote": QUOTE_FONT}.get(block.type, BODY_FONT)
         if block.type in HEADING_SIZES:
-            face = HEADING_FONT
-        return wx.Font(wx.FontInfo(HEADING_SIZES.get(block.type, FONT_SIZE)).FaceName(face)
+            names = HEADING_FONT
+        return wx.Font(wx.FontInfo(HEADING_SIZES.get(block.type, FONT_SIZE)).FaceName(face(names))
                        .Bold(block.type in HEADING_SIZES).Italic(block.type == "quote").Strikethrough(done))
 
     def set_spacing(self, block):

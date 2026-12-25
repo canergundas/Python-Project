@@ -9,7 +9,7 @@ from core.document import SHORTCUTS, Block, Document
 from core.styles import BOLD, CODE, DIGITS, ITALIC, STRIKE, UNDERLINE, fill
 from ui.editor import TYPE_KEYS, Editor
 from ui.slash_menu import ITEMS, TYPES
-from ui.theme import COLOR_NAMES, DARK, LIGHT, PAGE_WIDTH
+from ui.theme import COLOR_NAMES, DARK, LIGHT, PAGE_WIDTH, face
 
 app = wx.App()
 ENTER, BACK, DELETE, ESC, TAB, UP, DOWN = (
@@ -774,6 +774,10 @@ class ScreenTest(EditorCase):
         self.assertTrue(self.editor.rows[0].box.HasFocus())
         self.mouse(wx.wxEVT_LEFT_DOWN, self.editor, y=500)
         self.assertTrue(self.editor.rows[1].box.HasFocus())
+
+    def test_missing_font_uses_next(self):
+        self.assertEqual(face(("Olmayan Yazı Tipi", "Arial")), "Arial")
+        self.assertEqual(face(("Olmayan Yazı Tipi",)), "")
 
     def test_text_color_after_type_change(self):
         self.open(("text", "yazı"), ("text", ""))
