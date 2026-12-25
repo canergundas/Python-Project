@@ -12,6 +12,7 @@ from core.store import Store, StoreError
 from tests import test_menu
 from ui.main_frame import MainFrame
 from ui.quick_find import QuickFind
+from ui.theme import LIGHT, use_theme
 from ui.trash_dialog import TrashDialog
 
 app = wx.GetApp() or wx.App()
@@ -52,8 +53,10 @@ class FrameCase(unittest.TestCase):
         wx.Yield()
 
     def close_frame(self):
-        self.frame.timer.Stop()
-        self.frame.Destroy()
+        for frame in wx.GetTopLevelWindows():
+            if isinstance(frame, MainFrame):
+                frame.timer.Stop()
+                frame.Destroy()
         wx.Yield()
 
     def write(self, text):
@@ -166,6 +169,34 @@ class PageTest(FrameCase):
         self.frame.go(1)
         self.assertEqual(self.frame.current_page_id, self.ic)
 
+    def test_back_button_state(self):
+        bar = self.frame.top_bar
+        self.assertEqual((bar.back.IsEnabled(), bar.forward.IsEnabled()), (False, False))
+        self.frame.open_page(self.beta)
+        self.assertEqual((bar.back.IsEnabled(), bar.forward.IsEnabled()), (True, False))
+        self.frame.go(-1)
+        self.assertEqual((bar.back.IsEnabled(), bar.forward.IsEnabled()), (False, True))
+
+    def test_remembered_state(self):
+        self.frame.open_page(self.ic)
+        self.frame.sidebar.set_width(320)
+        self.frame._remember()
+        self.frame.Destroy()
+        self.open_frame()
+        self.assertEqual(self.frame.current_page_id, self.ic)
+        self.assertEqual(self.frame.sidebar.GetSize().width, 320)
+        self.assertIn("İç", [row.title for row in self.frame.sidebar.list.rows])
+
+    def test_theme(self):
+        self.write("kaydedilmemiş")
+        self.addCleanup(use_theme, "dark")
+        with patch("ui.main_frame.MainFrame.Show"):
+            self.frame.toggle_theme()
+        self.assertEqual(self.text(self.alfa), "kaydedilmemiş")
+        self.open_frame()
+        self.assertEqual(self.frame.editor.GetBackgroundColour(), wx.Colour(LIGHT["back"]))
+        self.assertEqual(self.frame.sidebar.GetBackgroundColour(), wx.Colour(LIGHT["side"]))
+
     def test_favorite_and_path(self):
         self.frame.open_page(self.ic)
         self.frame.toggle_favorite()
@@ -234,7 +265,11 @@ class MenuTest(FrameCase):
 
     def test_backlinks(self):
         self.store.save_blocks(self.beta, [Block("page", "Alfa", page=self.alfa)])
-        test_menu.choose(self.frame.page_menu.items(), "    Beta")
+        self.assertFalse(self.frame.editor.links.IsShown())
+        self.frame.open_page(self.alfa)
+        self.assertEqual(self.frame.editor.links.GetLabel(), "1 geri bağlantı")
+        with patch("ui.editor.show_menu", lambda window, items, point: test_menu.choose(items, "Beta")):
+            self.frame.editor.open_backlinks()
         self.assertEqual(self.frame.current_page_id, self.beta)
 
     def test_history(self):

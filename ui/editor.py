@@ -14,7 +14,8 @@ from ui.block_row import EDGE, BlockRow, TextBox
 from ui.format_bar import FormatBar
 from ui.menu import show_menu
 from ui.slash_menu import ITEMS, PAGE_ITEMS, SlashMenu, find_items
-from ui.theme import BODY_FONT, DARK, HANDLES_WIDTH, PAGE_TOP, PAGE_WIDTH, TITLE_SIZE, color_scrollbar, face
+from ui.theme import BODY_FONT, HANDLES_WIDTH, PAGE_TOP, PAGE_WIDTH, THEME, TITLE_SIZE, color_scrollbar, face
+from ui.widgets import FlatButton
 
 ENTER = (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
 STEPS = {wx.WXK_UP: -1, wx.WXK_DOWN: 1}
@@ -25,12 +26,13 @@ STYLE_KEYS = {"B": BOLD, "I": ITALIC, "U": UNDERLINE, "E": CODE}    # Ctrl ile; 
 
 class Editor(ScrolledPanel):
     def __init__(self, parent, on_change, pages=None):
-        """pages: page_titles(), open_page(id), create_page(title) -> id ve set_title(title); yoksa sayfa bağlantısı olmaz."""
+        """pages: page_titles(), open_page(id), create_page(title) -> id ve set_title(title);
+        backlinks() -> [(id, ad)]. Yoksa sayfa bağlantısı olmaz."""
         super().__init__(parent, style=wx.WANTS_CHARS)
         self.on_change = on_change
         self.pages = pages
         self.document = Document()
-        self.theme = DARK
+        self.theme = THEME
         self.rows = []             # her blok için bir satır, aynı sırada
         self.selected = None       # seçili blokların (ilk, son) sırası
         self.anchor = 0            # seçimin başladığı blok
@@ -50,9 +52,13 @@ class Editor(ScrolledPanel):
         self.shown_title = ""
         self.title.Bind(wx.EVT_KEY_DOWN, self.on_title_key)
         self.title.Bind(wx.EVT_SET_FOCUS, self.on_title_focus)
+        self.links = FlatButton(self, icon="link")    # bu sayfaya bağlantı verenler
+        self.links.Bind(wx.EVT_BUTTON, lambda event: self.open_backlinks())
+        self.links.Hide()
         self.page = wx.BoxSizer(wx.VERTICAL)    # satırlar burada dizilir
         column = wx.BoxSizer(wx.VERTICAL)
         column.Add(self.title, 0, wx.EXPAND | wx.LEFT, HANDLES_WIDTH + EDGE)
+        column.Add(self.links, 0, wx.LEFT, HANDLES_WIDTH + EDGE - 6)
         column.AddSpacer(12)
         column.Add(self.page, 0, wx.EXPAND)
         center = wx.BoxSizer(wx.HORIZONTAL)    # yanlardaki boşluklar sayfayı ortalar
@@ -74,7 +80,7 @@ class Editor(ScrolledPanel):
         self.Bind(wx.EVT_MOTION, self.on_drag)
         self.Bind(wx.EVT_LEFT_UP, self.on_drop)
         self.Bind(wx.EVT_MOUSE_CAPTURE_LOST, lambda event: self.end_drag())
-        self.set_theme(DARK)
+        self.set_theme(THEME)
 
     # --- Dışarıdan çağrılanlar ---
 
@@ -90,6 +96,9 @@ class Editor(ScrolledPanel):
         self.title.paint("", self.theme)
         self.title.show_hint(False)
         self.title.fit_height()
+        links = self.pages.backlinks() if self.pages else []
+        self.links.set_label(f"{len(links)} geri bağlantı")
+        self.links.Show(bool(links))
         self.sync()
         self.Scroll(0, 0)
 
@@ -116,6 +125,7 @@ class Editor(ScrolledPanel):
         self.title.set_hint("Adsız", True, theme["faint"])
         self.menu.set_theme(theme)
         self.bar.theme = theme
+        self.links.set_theme(theme)
         color_scrollbar(self, theme)
         self.show_blocks(range(len(self.rows)))
         self.Refresh()
@@ -600,6 +610,10 @@ class Editor(ScrolledPanel):
     def open_link(self, i):
         if self.pages:    # sayfa değişince bu satır silinir; önce fare olayı bitsin
             wx.CallAfter(self.pages.open_page, self.document.blocks[i].page)
+
+    def open_backlinks(self):
+        show_menu(self, [(title.strip() or "Adsız", lambda id=id: self.pages.open_page(id), "page")
+                         for id, title in self.pages.backlinks()], self.links.ClientToScreen((0, 32)))
 
     def menu_key(self, key):
         """Tuş menüye aitse işler ve True döndürür."""

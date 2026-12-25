@@ -3,7 +3,7 @@ import wx
 
 from core.links import fold
 from ui.theme import COLOR_NAMES, GAP, ICON_FONT, UI_SIZE, color_scrollbar, face, round_corners
-from ui.theme import DARK as theme
+from ui.theme import THEME as theme
 from ui.widgets import draw_icon, draw_round, draw_switch, draw_text, ui_font
 
 LINE = 28              # satırın boyu
@@ -102,6 +102,8 @@ class MenuList(wx.VListBox):
             row = wx.Rect(row.x + ICON_PLACE, row.y, row.width - ICON_PLACE, row.height)
         if note in ("on", "off"):
             draw_switch(dc, row.x + row.width - 26, row.y + 7, note == "on", theme)
+        elif note == "✓":    # arayüzün yazı tipinde bu harf yok
+            draw_icon(dc, "check", wx.Rect(row.x + row.width - 14, row.y, 16, row.height), theme["text"], 9)
         elif isinstance(action, list):
             draw_icon(dc, "right", wx.Rect(row.x + row.width - 12, row.y, 14, row.height), theme["faint"], 8)
         else:
@@ -117,7 +119,7 @@ class Menu(wx.Frame):
     """items: (ad, işlev, simge) listesi; simge isteğe bağlı.
 
     None ayırıcı çizgidir. İşlev yerine liste verilirse alt menü, None verilirse yalnızca yazı olur.
-    Adın "\\t"den sonrası sağda soluk durur; orada "on" ya da "off" yazarsa açma düğmesi çizilir."""
+    Adın "\\t"den sonrası sağda soluk durur; orada "on" ya da "off" yazarsa açma düğmesi, "✓" yazarsa işaret çizilir."""
 
     def __init__(self, parent, items, opener=None, search=False):
         """opener: bu menüyü alt menü olarak açan menü."""

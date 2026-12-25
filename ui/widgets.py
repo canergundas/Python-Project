@@ -3,7 +3,7 @@ from functools import cache
 
 import wx
 
-from ui.theme import BODY_FONT, DARK, ICONS, UI_SIZE, face, icon, icon_font
+from ui.theme import BODY_FONT, ICONS, THEME, UI_SIZE, face, icon, icon_font
 
 ICONS.update({
     "table": ("\uE80A", "▦"), "board": ("\uECA5", "▥"), "list": ("\uE8FD", "☰"), "filter": ("\uE71C", "▽"),
@@ -72,7 +72,7 @@ class FlatButton(wx.Control):
         self.active = False    # seçili sekme
         self.color = "faint"   # yazı ve simgenin temadaki rengi
         self.hovered = self.pressed = False
-        self.theme, self.back = DARK, "back"
+        self.theme, self.back = THEME, "back"
         self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
         self.set_label(label)
         self.Bind(wx.EVT_PAINT, self.on_paint)
@@ -125,7 +125,7 @@ class FlatButton(wx.Control):
         dc = wx.AutoBufferedPaintDC(self)
         dc.SetBackground(wx.Brush(theme[self.back]))
         dc.Clear()
-        color = theme["text" if self.active else self.color]
+        color = theme["text" if self.active else self.color if self.IsEnabled() else "line"]
         fill = theme["hover"] if self.active or self.hovered else theme[self.back]
         if self.kind == "chip":
             color, fill = theme["accent"], theme["select"]

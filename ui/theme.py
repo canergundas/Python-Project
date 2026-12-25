@@ -51,12 +51,14 @@ LIGHT = {
     "gray_back": "#F1F1EF", "brown_back": "#F4EEEE", "orange_back": "#FBECDD", "yellow_back": "#FBF3DB", "green_back": "#EDF3EC",
     "blue_back": "#E7F3F8", "purple_back": "#F6F3F9", "pink_back": "#FAF1F5", "red_back": "#FDEBEC",
 }
+THEME = dict(DARK)    # programın şu anki renkleri; bütün pencereler bunu okur
 # (LINE_ICONS yazı tipindeki simge, o yazı tipi yoksa ICON_FONT ile çizilecek karakter)
 ICONS = {
     "page": ("\uE8A5", "📄"), "database": ("\uE80A", "▦"), "search": ("\uE721", "⌕"), "home": ("\uE80F", "⌂"),
     "add": ("\uE710", "+"), "more": ("\uE712", "⋯"), "trash": ("\uE74D", "🗑"), "star": ("\uE734", "☆"),
     "star_on": ("\uE735", "★"), "history": ("\uE81C", "◷"), "right": ("\uE76C", "›"), "down": ("\uE70D", "⌄"),
-    "left": ("\uE76B", "‹"), "close": ("\uE711", "×"), "theme": ("\uE708", "☾"), "edit": ("\uE70F", "✎"),
+    "left": ("\uE76B", "‹"), "check": ("\uE73E", "✓"), "hide": ("\uE8A0", "«"), "back": ("\uE72B", "←"), "forward": ("\uE72A", "→"),
+    "settings": ("\uE713", "⚙"), "link": ("\uE71B", "↗"), "sun": ("\uE706", "☀"), "close": ("\uE711", "×"), "theme": ("\uE708", "☾"), "edit": ("\uE70F", "✎"),
     "turn": ("\uE8AB", "⇄"), "color": ("\uE790", "A"), "copy": ("\uE8C8", "⧉"), "import": ("\uE896", "↓"), "export": ("\uE898", "↑"),
 }
 COLOR_NAMES = [
@@ -79,6 +81,17 @@ def icon_font(size=UI_SIZE):
     return wx.Font(wx.FontInfo(size).FaceName(face(LINE_ICONS) or face(ICON_FONT)))
 
 
+def use_theme(name):
+    """THEME'i değiştirir; açık pencereler yeniden kurulunca yeni renkleri alır."""
+    THEME.update(LIGHT if name == "light" else DARK)
+
+
+def color_title_bar(window):
+    if sys.platform == "win32":
+        dark = ctypes.c_int(THEME["back"] == DARK["back"])    # 20: DWMWA_USE_IMMERSIVE_DARK_MODE
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(window.GetHandle()), 20, ctypes.byref(dark), 4)
+
+
 def round_corners(window):
     """Windows 11 çerçevesiz pencerenin köşelerini yuvarlatır ve gölge verir; Windows 10 bu isteği yok sayar."""
     if sys.platform == "win32":
@@ -90,5 +103,5 @@ def color_scrollbar(window, theme):
     """Kaydırma çubuğunu ve açılır kutuyu (wx.Choice) Windows çizer; renkleri yalnızca Windows'un kendi temasıyla değişir."""
     if sys.platform == "win32":
         dark = "DarkMode_CFD" if isinstance(window, wx.Choice) else "DarkMode_Explorer"
-        name = dark if theme is DARK else "Explorer"
+        name = dark if theme["back"] == DARK["back"] else "Explorer"
         ctypes.windll.uxtheme.SetWindowTheme(ctypes.c_void_p(window.GetHandle()), name, None)

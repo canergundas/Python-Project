@@ -5,7 +5,7 @@ import wx
 
 from core.markdown import blocks_to_markdown
 from ui.card_list import CardList
-from ui.theme import DARK, GAP, color_scrollbar
+from ui.theme import GAP, THEME, color_scrollbar, color_title_bar
 from ui.widgets import FlatButton, ui_font
 
 LIST_WIDTH = 240
@@ -14,6 +14,7 @@ LIST_WIDTH = 240
 class HistoryDialog(wx.Dialog):
     def __init__(self, parent, history, page_id):
         super().__init__(parent, title="Sürüm geçmişi", size=(860, 560))
+        color_title_bar(self)
         self.history = history
         self.versions = history.versions(page_id)
         self.preview = wx.TextCtrl(self, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.BORDER_NONE)
@@ -50,7 +51,7 @@ class HistoryDialog(wx.Dialog):
         else:
             self.show_text("Henüz kayıtlı sürüm yok.")
             self.restore.Disable()
-        self.set_theme(DARK)
+        self.set_theme(THEME)
         self.list.SetFocus()
 
     def set_theme(self, theme):

@@ -7,7 +7,7 @@ from ui.card_list import CardList, ColumnHeading
 from ui.dialogs import ask, ask_text, show_error
 from ui.menu import show_menu
 from ui.table import Table, tag_color
-from ui.theme import DARK, GAP, color_scrollbar
+from ui.theme import GAP, THEME, color_scrollbar
 from ui.widgets import FlatButton, ui_font
 
 VIEW_NAMES = [("Tablo", "table"), ("Pano", "board"), ("Liste", "list")]
@@ -24,7 +24,7 @@ class DatabaseView(wx.Panel):
         super().__init__(parent)
         self.store, self.on_open, self.on_change = store, on_open, on_change
         self.data = DatabaseStore(store.db)
-        self.theme = DARK
+        self.theme = THEME
         self.page_id = None
         self.database = None
         self.rows = []       # ekrandaki satırlar, ekrandaki sırayla

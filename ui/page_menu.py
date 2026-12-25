@@ -4,7 +4,6 @@ from pathlib import Path
 import wx
 
 from core.database import Database
-from core.links import backlinks
 from core.markdown import from_markdown, to_markdown
 from core.store import StoreError
 from ui.dialogs import ask, show_error
@@ -33,10 +32,6 @@ class PageMenu:
         if frame.editor.IsShown():
             items.append(("Markdown dışa aktar…", self.export_markdown, "export"))
         items += [None, ("Çöp kutusuna taşı", lambda: frame.sidebar.delete_page(page_id), "trash")]
-        links = backlinks(self.store.db, page_id)
-        if links:
-            items += [None, ("Bu sayfaya bağlantı verenler:", None)]
-            items += [("    " + (title.strip() or "Adsız"), lambda id=id: frame.open_page(id)) for id, title in links]
         if frame.editor.IsShown():
             blocks = frame.document.blocks
             items += [None, ("{} kelime, {} karakter".format(*frame.document.count(0, len(blocks) - 1)), None)]

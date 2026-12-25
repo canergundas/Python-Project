@@ -3,7 +3,7 @@ import wx
 import wx.grid
 
 from core.database import TITLE, show_value
-from ui.theme import DARK, color_scrollbar
+from ui.theme import THEME, color_scrollbar
 from ui.widgets import FlatButton, draw_check, draw_icon, draw_round, draw_tag, draw_text, ui_font
 
 ROW_HEIGHT = 34
@@ -71,7 +71,7 @@ class Table(wx.grid.Grid):
     def __init__(self, parent, on_open):
         super().__init__(parent, style=wx.WANTS_CHARS | wx.BORDER_NONE)
         self.on_open = on_open    # satırın sırasıyla çağrılır
-        self.theme = DARK
+        self.theme = THEME
         self.columns = []         # sütunlardaki özellikler
         self.hovered = -1         # farenin altındaki satır
         self.CreateGrid(0, 0)

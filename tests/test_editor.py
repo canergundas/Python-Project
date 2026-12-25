@@ -656,6 +656,9 @@ class FakePages:
     def open_page(self, id):
         self.opened.append(id)
 
+    def backlinks(self):
+        return []
+
     def create_page(self, title):
         self.titles[max(self.titles) + 1] = title
         return max(self.titles)
