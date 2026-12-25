@@ -27,9 +27,9 @@ Bu bölüm A'nın her gönderiminde yenilenir. Eski kayıtlar `gunluk/` klasör�
 | `ui/theme.py` | `LIGHT` ve `DARK` renkleri. Notion'un koyu teması. `icon()` ince çizgili simgeleri verir |
 | `KAPSAM.md` | Notion'un hangi özelliklerini yapıyoruz, hangilerini yapmıyoruz |
 
-**Sana düşen:** Şimdilik yalnızca `core/store.py`: 1. iş (`extra` sütunu), 3. iş ve üst sayfayı geri yükleme hatası. Pencere ve kenar çubuğu A'da Notion görünüşüne çevriliyor, gelince burada yazacak.
+**Sana düşen:** Şimdilik yalnızca `core/store.py` içinde üçü: `duplicate_page`, `move_page(..., before_id=None)` ve üst sayfayı geri yükleme hatası; testleriyle. Görünüşün çalışması için gereken 1. iş (`extra`), favoriler ve pencere A'da yapılıyor, gelince burada yazacak.
 
-**A'da yapılıyor (sen başlama):** Notion görünüşü. Bitince burada yazacak.
+**A'da yapılıyor (sen başlama):** Notion görünüşlü pencere ve kenar çubuğu, `extra` sütunu, favoriler ve 4, 5, 6. işteki bağlantılar. Bitince burada yazacak.
 
 **Denenmeyen:** Editör yalnızca Windows'ta çalıştırıldı. Mac'te açarsan gördüğün farkları yaz.
 
@@ -48,7 +48,7 @@ git merge origin/a/notion-kapsam
 
 ## Kararlar
 
-- **Tasarım: Notion'un koyu teması.** Çini'den vazgeçildi. Renkleri ve ölçüleri A `ui/theme.py` içinde hazırlıyor; pencere ve kenar çubuğunun Notion görünüşü de A'da hazırlanıyor. **`main_frame.py` ve `sidebar.py` içinde büyük değişikliğe başlamayın**, yoksa aynı yeri ikimiz birden yazarız. O gelene kadar `core/store.py`: 1. iş, 3. iş ve üst sayfayı geri yükleme hatası.
+- **Tasarım: Notion'un koyu teması.** Çini'den vazgeçildi. Renkleri ve ölçüleri A `ui/theme.py` içinde hazırlıyor; pencere ve kenar çubuğunun Notion görünüşü de A'da hazırlanıyor. **`main_frame.py` ve `sidebar.py` içinde büyük değişikliğe başlamayın**, yoksa aynı yeri ikimiz birden yazarız. O gelene kadarki işiniz "Son güncelleme" bölümünde.
 - **Masaüstü, internetsiz, tek kullanıcı.** Hesap, paylaşım, yorum ve yapay zekâ yok. Tam liste: `KAPSAM.md`.
 - **Yazı biçimi ve renk A'nın verisi.** `Store` bunları okumadan `extra` sütununda saklar.
 - **Veritabanı, sürüm geçmişi ve sayfa bağlantıları A'da.** Kendi tablolarını kendileri kurar, `Store` değişmez.
