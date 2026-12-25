@@ -9,7 +9,8 @@ import wx.grid
 
 from core.database import TITLE, Database, show_value
 from tests.test_database import PAGE
-from ui.database_view import TYPE_NAMES, UNTITLED, DatabaseView, split_options, tag_color
+from ui.database_view import TYPE_NAMES, UNTITLED, VIEW_NAMES, DatabaseView, split_options
+from ui.table import open_button, tag_color
 from ui.theme import DARK, LIGHT
 
 app = wx.GetApp() or wx.App()
@@ -84,11 +85,8 @@ class ViewCase(unittest.TestCase):
         items()
         self.run_later()
 
-    def choose_view(self, index):
-        self.view.view_choice.SetSelection(index)
-        event = wx.CommandEvent(wx.wxEVT_CHOICE, self.view.view_choice.GetId())
-        self.view.view_choice.GetEventHandler().ProcessEvent(event)
-        self.run_later()
+    def choose_view(self, view):
+        self.click(self.view.tabs[[v for name, v in VIEW_NAMES].index(view)])
 
     def edit(self, r, c, value):
         """Hücrenin kendi düzenleyicisini açıp değeri yazar."""
@@ -166,7 +164,10 @@ class ViewCase(unittest.TestCase):
         """Ekran, saklanan verinin tam karşılığı olmalı."""
         database, rows = self.expected()
         self.assertEqual(self.view.database, database)
-        self.assertEqual(self.view.view_choice.GetSelection(), ["table", "list", "board"].index(database.view))
+        self.assertEqual([v for tab, (name, v) in zip(self.view.tabs, VIEW_NAMES) if tab.active], [database.view])
+        self.assertEqual((self.view.sort_chip.IsShown(), self.view.filter_chip.IsShown()),
+                         (bool(database.sort and database.property(database.sort[0])),
+                          bool(database.filter and database.property(database.filter[0]))))
         self.assertEqual(self.view.grid.IsShown(), database.view == "table")
         self.assertEqual(self.view.board.IsShown(), database.view != "table")
         if database.view == "table":
@@ -174,7 +175,7 @@ class ViewCase(unittest.TestCase):
             self.assertEqual(self.cells(), [
                 [row.value(p.id) if p.type in ("checkbox", "text") or p.id == TITLE else show_value(p, row.value(p.id))
                  for p in columns] for row in rows])
-            self.assertEqual([self.view.grid.GetColLabelValue(c).rstrip(" ▲▼") for c in range(len(columns))],
+            self.assertEqual([self.view.grid.GetColLabelValue(c) for c in range(len(columns))],
                              [p.name for p in columns])
         elif database.view == "list":
             self.assertEqual(self.cards(), [[row.title or UNTITLED for row in rows]])
@@ -241,10 +242,10 @@ class TableTest(ViewCase):
 
     def test_sort_by_header(self):
         self.open("ş", "s", "z")
-        for expected, mark in ((["s", "ş", "z"], " ▲"), (["z", "ş", "s"], " ▼"), (["ş", "s", "z"], "")):
+        for expected, mark in ((["s", "ş", "z"], "↑ Ad"), (["z", "ş", "s"], "↓ Ad"), (["ş", "s", "z"], "")):
             self.sort_click(0)
             self.assertEqual([row[0] for row in self.cells()], expected)
-            self.assertEqual(self.view.grid.GetColLabelValue(0), "Ad" + mark)
+            self.assertEqual(self.view.sort_chip.GetLabel(), mark)
             self.check_screen()
 
     def test_sort_menu(self):
@@ -265,7 +266,7 @@ class TableTest(ViewCase):
         self.answers = ["ırm"]
         self.choose("Ad", "içerir")
         self.assertEqual([row[0] for row in self.cells()], ["Irmak"])
-        self.assertEqual(self.view.filter_button.GetLabel(), "Filtre ✓")
+        self.assertEqual(self.view.filter_chip.GetLabel(), "Ad içerir ırm")
         for path, titles in ((("Durum", "eşittir", "Bitti"), ["Irmak"]), (("Durum", "boş"), ["elma"]),
                              (("Durum", "boş değil"), ["Irmak"]), (("Filtreyi kaldır",), ["Irmak", "elma"])):
             self.choose(*path)
@@ -310,7 +311,7 @@ class TableTest(ViewCase):
             self.choose(*path)
         self.yes = False
         self.choose("Özelliği sil")
-        self.label(wx.grid.wxEVT_GRID_LABEL_RIGHT_CLICK, 0, -1)
+        self.label(wx.grid.wxEVT_GRID_CELL_RIGHT_CLICK, 0, 0)
         self.choose("Sil")
         self.assertEqual((self.database(), len(self.cells()), self.changes), (before, 1, 0))
 
@@ -347,12 +348,15 @@ class TableTest(ViewCase):
         self.header(0)
         self.assertEqual(self.menu, [])
 
-    def test_row_labels(self):
+    def test_open_button_and_row_menu(self):
         row, = self.open("a")
-        self.label(wx.grid.wxEVT_GRID_LABEL_LEFT_DCLICK, 0, -1)
-        self.label(wx.grid.wxEVT_GRID_LABEL_RIGHT_CLICK, 0, -1)
-        self.choose("Aç")
+        grid = self.view.grid
+        button = open_button(grid.CellToRect(0, 0))
+        self.mouse(grid.GetGridWindow(), wx.wxEVT_MOTION, wx.Point(5, 5))
+        self.assertEqual(grid.hovered, 0)
+        self.mouse(grid.GetGridWindow(), wx.wxEVT_LEFT_DOWN, button.GetPosition() + wx.Point(5, 5))
         self.label(wx.grid.wxEVT_GRID_CELL_RIGHT_CLICK, 0, 0)
+        self.choose("Aç")
         self.assertEqual(self.opened, [row, row])
         self.choose("Sil")
         self.assertEqual((self.cells(), self.changes), ([], 1))
@@ -364,7 +368,7 @@ class TableTest(ViewCase):
             self.view.set_theme(theme)
             self.assertEqual(self.view.GetBackgroundColour(), wx.Colour(theme["back"]))
             self.assertEqual(self.view.grid.GetDefaultCellTextColour(), wx.Colour(theme["text"]))
-            self.assertEqual(self.view.lists[0][0].GetBackgroundColour(), wx.Colour(theme["column"]))
+            self.assertEqual(self.view.lists[0][0].GetBackgroundColour(), wx.Colour(theme["back"]))
 
     def test_real_menu(self):
         picked = []
@@ -385,7 +389,7 @@ class TableTest(ViewCase):
 class ListBoardTest(ViewCase):
     def test_list(self):
         first, second = self.open("a", "")
-        self.choose_view(1)
+        self.choose_view("list")
         self.assertEqual(self.database().view, "list")
         self.check_screen()
         box = self.view.lists[0][0]
@@ -405,7 +409,7 @@ class ListBoardTest(ViewCase):
     def test_empty_list_and_board(self):
         self.open(view="list")
         self.assertEqual(self.cards(), [[]])
-        self.choose_view(2)
+        self.choose_view("board")
         self.assertEqual(self.cards(), [[], [], [], []])
         self.check_screen()
 
@@ -434,10 +438,10 @@ class ListBoardTest(ViewCase):
         self.open("a", "")
         self.edit(0, 1, "Bitti")
         self.edit(0, 2, "31.12.2026")
-        self.choose_view(1)
-        self.assertEqual(self.view.lists[0][0].cards, [("a", [("Durum: Bitti · Tarih: 31.12.2026", "")]), (UNTITLED, [])])
-        self.choose_view(2)
-        self.assertEqual(self.view.lists[2][0].cards, [("a", [("Tarih: 31.12.2026", "")])])    # sütunun değeri yinelenmez
+        self.choose_view("list")
+        self.assertEqual(self.view.lists[0][0].cards, [("a", [("Bitti", "green_back"), ("31.12.2026", "")]), (UNTITLED, [])])
+        self.choose_view("board")
+        self.assertEqual(self.view.lists[2][0].cards, [("a", [("31.12.2026", "")])])    # sütunun değeri yinelenmez
         durum = self.database().properties[0]
         self.assertEqual([tag_color(durum, value) for value in ("Yapılacak", "Bitti", "silinmiş")],
                          ["red_back", "green_back", "gray_back"])
@@ -445,11 +449,61 @@ class ListBoardTest(ViewCase):
     def test_columns_fit_window(self):
         self.open("a")
         grid = self.view.grid
-        for width in (700, 1200):
+        for width in (620, 800, 1600):
             self.frame.SetSize((width, 500))
             self.frame.Layout()
-            total = grid.GetRowLabelSize() + sum(grid.GetColSize(c) for c in range(grid.GetNumberCols()))
-            self.assertEqual(total, grid.GetClientSize().width)
+            total = sum(grid.GetColSize(c) for c in range(grid.GetNumberCols()))
+            self.assertLess(total, grid.GetClientSize().width)    # sağda "+" düğmesine yer kalır
+            self.assertEqual(self.view.property_button.GetPosition().x, total + 6)
+            self.assertEqual(grid.add_row.GetPosition().y, 34 + 4)
+
+    def test_new_row_under_column(self):
+        self.open("a", view="board")
+        box = self.view.lists[1][0]    # Sürüyor
+        self.mouse(box, wx.wxEVT_LEFT_DOWN, wx.Point(5, 10))
+        self.assertEqual(self.cards(), [[], [UNTITLED], [], ["a"]])
+        self.assertFalse(self.view.lists[1][0].HasCapture())
+        self.check_screen()
+        self.choose_view("list")
+        box = self.view.lists[0][0]
+        box.SetSelection(2)
+        key = wx.KeyEvent(wx.wxEVT_KEY_DOWN)
+        key.SetKeyCode(wx.WXK_RETURN)
+        self.send(box, key)
+        self.assertEqual(self.cards(), [["a", UNTITLED, UNTITLED]])
+        self.context(self.view.lists[0][0], 3)    # "+ Yeni sayfa" satırının menüsü yok
+        self.assertEqual(self.menu, [])
+        self.choose_view("table")
+        self.click(self.view.grid.add_row)
+        self.assertEqual(len(self.cells()), 4)
+
+    def test_flat_button_click(self):
+        self.open("a")
+        tab = self.view.tabs[1]
+        self.mouse(tab, wx.wxEVT_LEFT_UP, wx.Point(5, 5))    # başka yerde basılıp burada bırakılan tıklama sayılmaz
+        self.assertEqual(self.database().view, "table")
+        self.mouse(tab, wx.wxEVT_LEFT_DOWN, wx.Point(5, 5))
+        self.mouse(tab, wx.wxEVT_LEFT_UP, wx.Point(5, 5))
+        self.assertEqual(self.database().view, "board")
+
+    def test_settings_menu(self):
+        self.open("a", view="board")
+        self.click(self.view.more_button)
+        self.answers = ["Tür", "x, y"]
+        self.choose("Özellik ekle", "Seçim")
+        self.click(self.view.more_button)
+        self.choose("Panoyu grupla", "Tür")
+        self.assertEqual([option for box, rows, option in self.view.lists], ["x", "y", ""])
+
+    def test_drag_highlights_target(self):
+        self.open("a", view="board")
+        box, target = self.view.lists[3][0], self.view.lists[0][0]
+        self.mouse(box, wx.wxEVT_LEFT_DOWN, self.point(box, 0))
+        self.mouse(box, wx.wxEVT_MOTION, box.ScreenToClient(target.ClientToScreen((5, 5))))
+        self.assertEqual(target.GetBackgroundColour(), wx.Colour(DARK["drop"]))
+        self.send(box, wx.MouseCaptureLostEvent(box.GetId()))
+        self.assertEqual(target.GetBackgroundColour(), wx.Colour(DARK["back"]))
+        box.ReleaseMouse()
 
     def test_lost_mouse_cancels_drag(self):
         self.open("a", view="board")
@@ -491,7 +545,7 @@ class RandomTest(ViewCase):
         if operation == "new":
             self.click(self.view.new_button)
         elif operation == "view":
-            self.choose_view(random.randrange(3))
+            self.choose_view(random.choice(VIEW_NAMES)[1])
         elif operation == "sort":
             self.click(self.view.sort_button)
             path = random.choice([(random.choice(columns).name, "Artan"), ("Ad", "Azalan"), ("Sıralamayı kaldır",)])
@@ -531,7 +585,7 @@ class RandomTest(ViewCase):
             if operation == "move":
                 self.drag(i, 0, random.randrange(len(self.view.lists)))
             elif operation == "delete":
-                self.context(box, random.randrange(box.GetItemCount()))
+                self.context(box, random.randrange(len(box.cards)))
                 self.choose("Sil")
 
 

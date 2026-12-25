@@ -140,6 +140,16 @@ class HistoryDialogTest(unittest.TestCase):
         self.assertEqual(dialog.preview.GetValue(), blocks_to_markdown(text("eski")))
         self.assertEqual(dialog.chosen_blocks(), text("eski"))
 
+    def test_escape_closes(self):
+        dialog = self.open(History(make_db()))
+        pressed = []
+        dialog.Bind(wx.EVT_BUTTON, lambda event: pressed.append(event.GetId()))
+        for key in (wx.WXK_DOWN, wx.WXK_ESCAPE):
+            event = wx.KeyEvent(wx.wxEVT_CHAR_HOOK)
+            event.SetKeyCode(key)
+            dialog.ProcessWindowEvent(event)
+        self.assertEqual(pressed, [wx.ID_CANCEL])
+
 
 if __name__ == "__main__":
     unittest.main()

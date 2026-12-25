@@ -54,9 +54,11 @@ ui/block_row.py      A    tek bloğun görünümü
 ui/slash_menu.py     A    "/" ve "[[" menüsü
 ui/card_list.py      A    kart olarak çizilen liste
 ui/block_menu.py     A    ⋮⋮ menüsü
-ui/database_view.py  A    tablo, liste ve pano görünümleri
+ui/database_view.py  A    veritabanı ekranı: sekmeler, menüler, pano ve liste
+ui/table.py          A    veritabanının tablo görünümü
 ui/history_dialog.py A    sürüm geçmişi penceresi
 ui/card_list.py      A    kart çizen liste; veritabanı ve geçmiş kullanır
+ui/widgets.py        A    ortak çizimler ve çerçevesiz düğme
 ui/theme.py          A    açık ve koyu renkler; bütün pencereler buradan alır
 ui/main_frame.py     B    ana pencere, otomatik kayıt
 ui/sidebar.py        B    sayfa ağacı, arama kutusu

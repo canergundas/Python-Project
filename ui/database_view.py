@@ -3,105 +3,76 @@ import wx
 import wx.grid
 
 from core.database import TITLE, DatabaseStore, parse_value, show_value
-from ui.card_list import CardList, draw_tag, draw_text
-from ui.theme import BODY_FONT, GAP, LIGHT, color_scrollbar, face
+from ui.card_list import CardList, ColumnHeading
+from ui.table import Table, tag_color
+from ui.theme import DARK, GAP, color_scrollbar
+from ui.widgets import FlatButton, ui_font
 
-VIEW_NAMES = [("Tablo", "table"), ("Liste", "list"), ("Pano", "board")]
+VIEW_NAMES = [("Tablo", "table"), ("Pano", "board"), ("Liste", "list")]
 TYPE_NAMES = [("Metin", "text"), ("Sayı", "number"), ("Seçim", "select"), ("Tarih", "date"), ("Onay kutusu", "checkbox")]
 COMMON = [("içerir", "contains"), ("eşittir", "is"), ("boş", "is empty"), ("boş değil", "is not empty")]
 COMPARE = [("küçüktür", "<"), ("büyüktür", ">")]
+SIDE = 24            # sayfanın yan boşluğu
+COLUMN_WIDTH = 260
 UNTITLED = "Başlıksız"
-TAG_COLORS = ("red_back", "yellow_back", "green_back", "blue_back", "purple_back", "orange_back", "pink_back", "brown_back")
-ROW_HEIGHT = 30
-
-
-def tag_color(property, value):
-    """Seçeneğin sırasına göre renk; silinmiş seçenek gri."""
-    if value not in property.options:
-        return "gray_back"
-    return TAG_COLORS[property.options.index(value) % len(TAG_COLORS)]
-
-
-class TagRenderer(wx.grid.GridCellRenderer):
-    """Tabloda seçim değerini renkli etiket olarak çizer."""
-
-    def __init__(self, view, property):
-        super().__init__()
-        self.view, self.property = view, property
-
-    def Draw(self, grid, attr, dc, rect, row, col, selected):
-        theme, value = self.view.theme, grid.GetCellValue(row, col)
-        dc.SetPen(wx.TRANSPARENT_PEN)
-        dc.SetBrush(wx.Brush(theme["select" if selected else "back"]))
-        dc.DrawRectangle(rect)
-        if value:
-            dc.SetFont(attr.GetFont())
-            dc.SetTextForeground(theme["text"])
-            draw_tag(dc, value, rect.Deflate(4, 3), theme[tag_color(self.property, value)])
-
-    def GetBestSize(self, grid, attr, dc, row, col):
-        return dc.GetTextExtent(grid.GetCellValue(row, col)) + wx.Size(20, 8)
-
-    def Clone(self):
-        return TagRenderer(self.view, self.property)
 
 
 class DatabaseView(wx.Panel):
     def __init__(self, parent, store, on_open, on_change):
         super().__init__(parent)
-        self.SetFont(wx.Font(wx.FontInfo(10).FaceName(face(BODY_FONT))))
         self.store, self.on_open, self.on_change = store, on_open, on_change
         self.data = DatabaseStore(store.db)
-        self.theme = LIGHT
+        self.theme = DARK
         self.page_id = None
         self.database = None
         self.rows = []       # ekrandaki satırlar, ekrandaki sırayla
-        self.columns = []    # tablonun sütunlarındaki özellikler
         self.lists = []      # liste görünümünde bir, panoda sütun sayısı kadar (kutu, satırlar, seçenek)
         self.pressed = None  # panoda fareyle basılan (kutu, sıra)
 
         self.toolbar = wx.BoxSizer(wx.HORIZONTAL)
-        self.view_choice = wx.Choice(self, choices=[name for name, view in VIEW_NAMES])
-        self.view_choice.Bind(wx.EVT_CHOICE, self.on_view)
-        self.toolbar.Add(self.view_choice, 0, wx.RIGHT, 8)
-        self.filter_button = self.button("Filtre", self.filter_menu)
-        self.sort_button = self.button("Sırala", self.sort_menu)
-        self.property_button = self.button("+ Özellik", self.property_menu)
-        self.new_button = self.button("+ Yeni", self.new_row)
+        self.tabs = [self.button(name, view, lambda view=view: self.set_view(view)) for name, view in VIEW_NAMES]
+        self.toolbar.AddStretchSpacer()
+        self.filter_button = self.button("", "filter", self.filter_menu, "Filtre")
+        self.sort_button = self.button("", "sort", self.sort_menu, "Sırala")
+        self.more_button = self.button("", "more", self.settings_menu, "Görünüm ayarları")
+        self.new_button = self.button("Yeni", "", self.new_row, kind="primary")
+        self.buttons = self.tabs + [self.filter_button, self.sort_button, self.more_button, self.new_button]
+        self.line = wx.Panel(self, size=(-1, 1))
+        self.chips = wx.BoxSizer(wx.HORIZONTAL)    # açık olan sıralama ve filtre
+        self.sort_chip = FlatButton(self, kind="chip")
+        self.filter_chip = FlatButton(self, kind="chip")
+        for chip, action in ((self.sort_chip, self.sort_menu), (self.filter_chip, self.filter_menu)):
+            chip.Bind(wx.EVT_BUTTON, lambda e, action=action: action())
+            self.chips.Add(chip, 0, wx.RIGHT | wx.BOTTOM, GAP)
 
-        self.grid = wx.grid.Grid(self, style=wx.WANTS_CHARS | wx.BORDER_NONE)
-        self.grid.CreateGrid(0, 0)
-        self.grid.SetRowLabelSize(40)
-        self.grid.SetColLabelSize(ROW_HEIGHT)
-        self.grid.SetDefaultRowSize(ROW_HEIGHT)
-        self.grid.SetDefaultCellFont(self.GetFont())
-        self.grid.SetLabelFont(self.GetFont())
-        self.grid.SetDefaultCellAlignment(wx.ALIGN_LEFT, wx.ALIGN_CENTRE)
-        self.grid.DisableDragRowSize()
-        # Başlıkların çerçevesini Windows açık renk çizer; bu yüzden başlıkları kendimiz çiziyoruz.
-        for window in (self.grid.GetGridColLabelWindow(), self.grid.GetGridRowLabelWindow(), self.grid.GetGridCornerLabelWindow()):
-            window.Bind(wx.EVT_PAINT, self.on_paint_labels)
-        self.grid.Bind(wx.EVT_SIZE, self.on_grid_size)
-        wx.grid.GridCellBoolEditor.UseStringValues("1", "")
+        self.grid = Table(self, lambda r: self.open_row(self.rows[r].id))
+        self.property_button = self.grid.add_property
+        self.property_button.Bind(wx.EVT_BUTTON, lambda e: self.property_menu())
+        self.grid.add_row.Bind(wx.EVT_BUTTON, lambda e: self.new_row())
         self.grid.Bind(wx.grid.EVT_GRID_CELL_CHANGED, self.on_cell)
         self.grid.Bind(wx.grid.EVT_GRID_LABEL_LEFT_CLICK, self.on_label_click)
-        self.grid.Bind(wx.grid.EVT_GRID_LABEL_LEFT_DCLICK, self.on_label_dclick)
         self.grid.Bind(wx.grid.EVT_GRID_LABEL_RIGHT_CLICK, self.on_label_menu)
         self.grid.Bind(wx.grid.EVT_GRID_CELL_RIGHT_CLICK, lambda e: self.row_menu(self.rows[e.GetRow()]))
         self.board = wx.ScrolledWindow(self)    # liste görünümü de tek sütunlu bir pano gibi kurulur
         self.board.SetScrollRate(20, 0)
         self.message = wx.StaticText(self)
+        self.message.SetFont(ui_font())
 
         sizer = wx.BoxSizer(wx.VERTICAL)
-        sizer.Add(self.toolbar, 0, wx.ALL, GAP)
-        sizer.Add(self.message, 0, wx.ALL, GAP)
-        sizer.Add(self.grid, 1, wx.EXPAND)
-        sizer.Add(self.board, 1, wx.EXPAND)
+        sizer.Add(self.toolbar, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, SIDE)
+        sizer.AddSpacer(GAP)
+        sizer.Add(self.line, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, SIDE)
+        sizer.AddSpacer(GAP)
+        sizer.Add(self.chips, 0, wx.LEFT | wx.RIGHT, SIDE)
+        sizer.Add(self.message, 0, wx.LEFT | wx.RIGHT, SIDE)
+        sizer.Add(self.grid, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, SIDE)
+        sizer.Add(self.board, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, SIDE)
         self.SetSizer(sizer)
         self.refresh()
 
-    def button(self, label, action):
-        button = wx.Button(self, label=label, size=(90, 28), style=wx.BORDER_NONE)
+    def button(self, label, icon, action, tip="", kind=""):
+        button = FlatButton(self, label, icon, kind)
+        button.SetToolTip(tip)
         button.Bind(wx.EVT_BUTTON, lambda e: action())
         self.toolbar.Add(button, 0, wx.RIGHT, 4)
         return button
@@ -162,8 +133,8 @@ class DatabaseView(wx.Panel):
             return
         self.commit()
         database = self.database
-        for child in self.toolbar.GetChildren():
-            child.GetWindow().Enable(database is not None)
+        for button in self.buttons:
+            button.Enable(database is not None)
         view = database.view if database else None
         self.rows = database.visible_rows(self.data.rows(self.page_id)) if database else []
         self.message.SetLabel("" if database else "Bu sayfa bir veritabanı değil.")
@@ -174,82 +145,38 @@ class DatabaseView(wx.Panel):
         self.board.Show(view in ("list", "board"))
         self.lists = []
         self.board.DestroyChildren()
-        if database:
-            self.view_choice.SetSelection([v for name, v in VIEW_NAMES].index(view))
-            self.filter_button.SetLabel("Filtre ✓" if database.filter else "Filtre")
-            self.sort_button.SetLabel("Sırala ✓" if database.sort else "Sırala")
+        for tab, (name, tab_view) in zip(self.tabs, VIEW_NAMES):
+            tab.active = tab_view == view
+        for chip, text in ((self.sort_chip, self.sort_text()), (self.filter_chip, self.filter_text())):
+            chip.set_label(text)
+            chip.Show(bool(text))
         if view == "table":
-            self.fill_grid()
+            self.grid.fill([database.property(TITLE)] + database.properties, self.rows)
         elif view == "list":
             self.board.SetSizer(wx.BoxSizer(wx.HORIZONTAL))
-            self.add_list("", self.rows, None, [self.card(row) for row in self.rows])
+            self.add_list(self.rows, None, [self.card(row) for row in self.rows])
         elif view == "board":
             self.fill_board()
         self.apply_theme()
         self.Layout()
         self.board.FitInside()
 
-    def fill_grid(self):
-        grid, database = self.grid, self.database
-        cursor = grid.GetGridCursorRow(), grid.GetGridCursorCol()
-        if grid.GetNumberRows():
-            grid.DeleteRows(0, grid.GetNumberRows())
-        if grid.GetNumberCols():
-            grid.DeleteCols(0, grid.GetNumberCols())
-        self.columns = [database.property(TITLE)] + database.properties
-        grid.AppendCols(len(self.columns))
-        grid.AppendRows(len(self.rows))
-        for c, property in enumerate(self.columns):
-            arrow = ""
-            if database.sort and database.sort[0] == property.id:
-                arrow = " ▼" if database.sort[1] else " ▲"
-            grid.SetColLabelValue(c, property.name + arrow)
-        self.fit_columns()
-        for r, row in enumerate(self.rows):
-            for c, property in enumerate(self.columns):
-                stored = row.value(property.id)
-                if property.type == "checkbox":
-                    grid.SetCellEditor(r, c, wx.grid.GridCellBoolEditor())
-                    grid.SetCellRenderer(r, c, wx.grid.GridCellBoolRenderer())
-                    grid.SetCellValue(r, c, stored)
-                    continue
-                if property.type == "select":
-                    choices = [""] + property.options
-                    if stored not in choices:    # seçeneği silinmiş değer kaybolmasın
-                        choices.append(stored)
-                    grid.SetCellEditor(r, c, wx.grid.GridCellChoiceEditor(choices))
-                    grid.SetCellRenderer(r, c, TagRenderer(self, property))
-                grid.SetCellValue(r, c, stored if property.id == TITLE else show_value(property, stored))
-        if self.rows and cursor[0] >= 0:
-            grid.SetGridCursor(min(cursor[0], len(self.rows) - 1), min(cursor[1], len(self.columns) - 1))
+    def sort_text(self):
+        """Açık sıralamanın etiketi; yoksa boş metin."""
+        sort = self.database and self.database.sort
+        property = sort and self.database.property(sort[0])
+        return ("↓ " if sort[1] else "↑ ") + property.name if property else ""
 
-    def fit_columns(self):
-        """Sütunlar pencereye sığacak kadar daralır, kalan genişlik ada verilir."""
-        free = self.grid.GetClientSize().width - self.grid.GetRowLabelSize()
-        others = len(self.columns) - 1
-        width = max(90, min(140, (free - 200) // max(others, 1)))
-        for c in range(len(self.columns)):
-            self.grid.SetColSize(c, width if c else max(160, free - width * others))
-
-    def on_grid_size(self, event):
-        event.Skip()
-        if self.grid.GetNumberCols():
-            self.fit_columns()
-
-    def on_paint_labels(self, event):
-        grid, window = self.grid, event.GetEventObject()
-        dc = wx.PaintDC(window)
-        dc.SetBackground(wx.Brush(self.theme["code"]))
-        dc.Clear()
-        dc.SetFont(grid.GetLabelFont())
-        dc.SetTextForeground(self.theme["text"])
-        left, top = grid.CalcScrolledPosition(0, 0)    # sayfa kaydırıldıysa eksi değerler
-        if window == grid.GetGridColLabelWindow():
-            for c in range(grid.GetNumberCols()):
-                draw_text(dc, grid.GetColLabelValue(c), wx.Rect(left + grid.GetColLeft(c) + 4, 0, grid.GetColSize(c) - 8, ROW_HEIGHT))
-        elif window == grid.GetGridRowLabelWindow():
-            for r in range(grid.GetNumberRows()):
-                dc.DrawLabel("↗", wx.Rect(0, top + r * ROW_HEIGHT, grid.GetRowLabelSize(), ROW_HEIGHT), wx.ALIGN_CENTRE)
+    def filter_text(self):
+        filter = self.database and self.database.filter
+        property = filter and self.database.property(filter[0])
+        if not property:
+            return ""
+        _, operator, value = filter
+        if property.type == "checkbox":
+            return f"{property.name}: " + ("işaretli" if value else "işaretsiz")
+        name = next(name for name, op in COMMON + COMPARE if op == operator)
+        return f"{property.name} {name} {value if operator == 'contains' else show_value(property, value)}".strip()
 
     def card(self, row, skip=None):
         """Liste satırı ya da pano kartı: başlık ve dolu değerler."""
@@ -257,9 +184,8 @@ class DatabaseView(wx.Panel):
         for p in self.database.properties:
             value = row.value(p.id)
             if p.id != skip and value:
-                values.append((f"{p.name}: {show_value(p, value)}", tag_color(p, value) if p.type == "select" else ""))
-        if self.database.view == "list" and values:    # listede yer geniş, hepsi tek satırda
-            values = [(" · ".join(text for text, color in values), "")]
+                text = "✓ " + p.name if p.type == "checkbox" else show_value(p, value)
+                values.append((text, tag_color(p, value) if p.type == "select" else ""))
         return row.title or UNTITLED, values
 
     def fill_board(self):
@@ -268,24 +194,24 @@ class DatabaseView(wx.Panel):
         if not group:
             return
         for option, rows in self.database.groups(self.rows):
-            name = option or f"{group.name} yok"
-            self.add_list(f"{name} ({len(rows)})", rows, option, [self.card(row, group.id) for row in rows])
+            heading = ColumnHeading(self.board, option or f"{group.name} yok", tag_color(group, option) if option else "back", len(rows))
+            self.add_list(rows, option, [self.card(row, group.id) for row in rows], heading)
 
-    def add_list(self, heading, rows, option, cards):
+    def add_list(self, rows, option, cards, heading=None):
+        """Panoda bir sütun (heading ile), liste görünümünde bütün sayfa."""
         column = wx.BoxSizer(wx.VERTICAL)
+        box = CardList(self.board, cards, flat=not heading, add=True)
         if heading:
-            column.Add(wx.StaticText(self.board, label=heading.replace("&", "&&")), 0, wx.ALL, 4)
-        box = CardList(self.board, cards)
-        column.Add(box, 1, wx.EXPAND)
-        board = self.database.view == "board"
-        self.board.GetSizer().Add(column, 0 if board else 1, wx.EXPAND | wx.ALL, 4)
-        if board:
-            box.SetMinSize((220, -1))
-            box.Bind(wx.EVT_LEFT_DOWN, self.on_press)
+            column.Add(heading, 0, wx.EXPAND | wx.BOTTOM, 4)
+            box.SetMinSize((COLUMN_WIDTH, -1))
+            box.Bind(wx.EVT_MOTION, self.on_drag)
             box.Bind(wx.EVT_LEFT_UP, self.on_release)
             box.Bind(wx.EVT_MOUSE_CAPTURE_LOST, self.on_capture_lost)
         else:
             box.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self.open_selected(box))
+        column.Add(box, 1, wx.EXPAND)
+        self.board.GetSizer().Add(column, 0 if heading else 1, wx.EXPAND | wx.RIGHT, 12 if heading else 0)
+        box.Bind(wx.EVT_LEFT_DOWN, self.on_press)
         box.Bind(wx.EVT_KEY_DOWN, self.on_key)
         box.Bind(wx.EVT_CONTEXT_MENU, self.on_context)
         self.lists.append((box, rows, option))
@@ -296,42 +222,40 @@ class DatabaseView(wx.Panel):
         self.Refresh()
 
     def apply_theme(self):
-        theme, grid = self.theme, self.grid
-        for window in [self] + list(self.GetChildren()) + list(self.board.GetChildren()):
-            button = isinstance(window, wx.Button)
-            window.SetBackgroundColour(theme["button" if button else "back"])
-            window.SetForegroundColour(theme["button_text" if button else "text"])
+        theme = self.theme
+        for window in (self, self.board, self.message):
+            window.SetBackgroundColour(theme["back"])
         self.message.SetForegroundColour(theme["faint"])
-        self.new_button.SetForegroundColour(theme["accent"])
-        for window in self.board.GetChildren():
-            if isinstance(window, wx.StaticText):
-                window.SetForegroundColour(theme["accent"])
-            else:
-                window.set_theme(theme)
-        for window in (self.board, grid, self.view_choice):
-            color_scrollbar(window, theme)
-        grid.SetDefaultCellBackgroundColour(theme["back"])
-        grid.SetDefaultCellTextColour(theme["text"])
-        grid.SetGridLineColour(theme["line"])
-        grid.SetCellHighlightColour(theme["accent"])
-        grid.SetSelectionBackground(theme["select"])
-        grid.SetSelectionForeground(theme["text"])
-        grid.ForceRefresh()
+        self.line.SetBackgroundColour(theme["line"])
+        for window in self.buttons + [self.sort_chip, self.filter_chip, self.grid] + list(self.board.GetChildren()):
+            window.set_theme(theme)
+        color_scrollbar(self.board, theme)
 
     # --- Araç çubuğu ---
 
-    def on_view(self, event):
+    def set_view(self, view):
         self.commit()
-        self.database.view = VIEW_NAMES[self.view_choice.GetSelection()][1]
+        self.database.view = view
         self.save()
 
-    def new_row(self):
+    def new_row(self, option=""):
+        """option: panoda hangi sütunun altından açıldıysa o seçenek."""
         self.commit()
         row_id = self.store.add_page(self.page_id, "")
+        if option:
+            self.data.set_value(self.page_id, row_id, self.database.group_property().id, option)
         self.on_change()
         self.changed()
         if not any(row.id == row_id for row in self.database.visible_rows(self.data.rows(self.page_id))):
             self.show_error("Yeni satır filtreye uymadığı için gizli.")
+
+    def settings_menu(self):
+        self.commit()
+        items = [("Özellik ekle", self.type_items())]
+        selects = [p for p in self.database.properties if p.type == "select"]
+        if selects:
+            items.append(("Panoyu grupla", [(p.name, lambda p=p: self.set_group(p)) for p in selects]))
+        self.popup(items)
 
     def filter_menu(self):
         self.commit()
@@ -388,7 +312,10 @@ class DatabaseView(wx.Panel):
 
     def property_menu(self):
         self.commit()
-        self.popup([(name, lambda t=type: self.add_property(t)) for name, type in TYPE_NAMES])
+        self.popup(self.type_items())
+
+    def type_items(self):
+        return [(name, lambda t=type: self.add_property(t)) for name, type in TYPE_NAMES]
 
     def add_property(self, type):
         name = (self.ask_text("Özellik adı") or "").strip()
@@ -471,7 +398,7 @@ class DatabaseView(wx.Panel):
 
     def on_cell(self, event):
         r, c = event.GetRow(), event.GetCol()
-        row, property = self.rows[r], self.columns[c]
+        row, property = self.rows[r], self.grid.columns[c]
         text = self.grid.GetCellValue(r, c)
         if property.id == TITLE:
             self.store.rename_page(row.id, text.strip())
@@ -493,32 +420,30 @@ class DatabaseView(wx.Panel):
             event.Skip()
             return
         self.commit()
-        property_id, sort = self.columns[c].id, self.database.sort
+        property_id, sort = self.grid.columns[c].id, self.database.sort
         if not sort or sort[0] != property_id:
             self.set_sort((property_id, False))
         else:
             self.set_sort(None if sort[1] else (property_id, True))
 
-    def on_label_dclick(self, event):
-        if event.GetRow() >= 0:
-            self.open_row(self.rows[event.GetRow()].id)
-
     def on_label_menu(self, event):
-        if event.GetRow() >= 0:
-            self.row_menu(self.rows[event.GetRow()])
-        elif event.GetCol() > 0:    # ilk sütun başlık; silinemez
+        if event.GetCol() > 0:    # ilk sütun başlık; silinemez
             self.commit()
-            self.header_menu(self.columns[event.GetCol()])
+            self.header_menu(self.grid.columns[event.GetCol()])
 
     # --- Liste ve pano olayları ---
 
-    def rows_of(self, box):
-        return next(rows for other, rows, option in self.lists if other == box)
+    def list_of(self, box):
+        """Kutunun (satırlar, seçenek) bilgisi."""
+        return next((rows, option) for other, rows, option in self.lists if other == box)
 
     def open_selected(self, box):
+        rows, option = self.list_of(box)
         i = box.GetSelection()
-        if i != wx.NOT_FOUND:
-            self.open_row(self.rows_of(box)[i].id)
+        if i == len(rows):    # "+ Yeni sayfa"
+            self.new_row(option)
+        elif i != wx.NOT_FOUND:
+            self.open_row(rows[i].id)
 
     def on_key(self, event):
         if event.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
@@ -531,19 +456,42 @@ class DatabaseView(wx.Panel):
         position = event.GetPosition()
         if position != wx.DefaultPosition:    # klavyeden açılınca seçili satır kullanılır
             box.SetSelection(box.row_at(box.ScreenToClient(position)))
-        if box.GetSelection() != wx.NOT_FOUND:
-            self.row_menu(self.rows_of(box)[box.GetSelection()])
+        rows, option = self.list_of(box)
+        if 0 <= box.GetSelection() < len(rows):
+            self.row_menu(rows[box.GetSelection()])
 
     def on_press(self, event):
         box = event.GetEventObject()
+        rows, option = self.list_of(box)
         i = box.row_at(event.GetPosition())
-        self.pressed = (box, i) if i != wx.NOT_FOUND else None
-        if self.pressed and not box.HasCapture():
-            box.CaptureMouse()    # bırakma olayı kutunun dışında da ona gelsin
+        if i == len(rows):
+            self.new_row(option)
+            return
         event.Skip()
+        if i != wx.NOT_FOUND and self.database.view == "board":
+            self.pressed = (box, i)
+            if not box.HasCapture():
+                box.CaptureMouse()    # bırakma olayı kutunun dışında da ona gelsin
+
+    def on_drag(self, event):
+        event.Skip()
+        if self.pressed:
+            target = self.list_at(event)
+            for box, rows, option in self.lists:
+                box.set_drop(box == target and box != self.pressed[0])
+
+    def list_at(self, event):
+        """Farenin altındaki sütunun kutusu ya da None."""
+        point = event.GetEventObject().ClientToScreen(event.GetPosition())
+        return next((box for box, rows, option in self.lists if box.GetScreenRect().Contains(point)), None)
+
+    def end_drag(self):
+        self.pressed = None
+        for box, rows, option in self.lists:
+            box.set_drop(False)
 
     def on_capture_lost(self, event):
-        self.pressed = None
+        self.end_drag()
 
     def on_release(self, event):
         event.Skip()
@@ -551,15 +499,14 @@ class DatabaseView(wx.Panel):
             event.GetEventObject().ReleaseMouse()
         if not self.pressed:
             return
-        (source, i), self.pressed = self.pressed, None
-        point = source.ClientToScreen(event.GetPosition())
-        row = self.rows_of(source)[i]
-        for box, rows, option in self.lists:
-            if box.GetScreenRect().Contains(point):
-                if box != source:
-                    self.move(row.id, option)
-                elif box.row_at(event.GetPosition()) == i:
-                    self.open_row(row.id)
+        source, i = self.pressed
+        self.end_drag()
+        target = self.list_at(event)
+        row = self.list_of(source)[0][i]
+        if target and target != source:
+            self.move(row.id, self.list_of(target)[1])
+        elif target and source.row_at(event.GetPosition()) == i:
+            self.open_row(row.id)
 
 
 def split_options(text):
