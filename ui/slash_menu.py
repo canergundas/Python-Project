@@ -1,7 +1,7 @@
 """ "/" yazınca açılan menü: blok türleri ve renkler."""
 import wx
 
-from ui.theme import COLOR_NAMES
+from ui.theme import BODY_FONT, COLOR_NAMES, ICON_FONT, LIGHT, color_scrollbar, face
 
 TYPES = [
     ("Metin", "text"),
@@ -22,18 +22,70 @@ ITEMS = [(name, "type", type) for name, type in TYPES]
 ITEMS += [("Varsayılan renk", "color", "")]
 ITEMS += [(name + " yazı", "color", color) for name, color in COLOR_NAMES]
 ITEMS += [(name + " arka plan", "color", color + "_back") for name, color in COLOR_NAMES]
+ICONS = {"text": "¶", "h1": "H1", "h2": "H2", "h3": "H3", "bullet": "•", "number": "1.", "todo": "☑", "toggle": "▸",
+         "quote": "❝", "callout": "💡", "code": "<>", "divider": "—"}
+ROW_HEIGHT = 32
+
+
+class MenuList(wx.VListBox):
+    """Satırlarını kendi çizen liste: solda simge ya da renk örneği, sağda ad."""
+
+    def __init__(self, parent):
+        super().__init__(parent, size=(230, 8 * ROW_HEIGHT), style=wx.BORDER_NONE)
+        self.items = []
+        self.theme = LIGHT
+        self.name_font = wx.Font(wx.FontInfo(10).FaceName(face(BODY_FONT)))
+        self.icon_font = wx.Font(wx.FontInfo(10).FaceName(face(ICON_FONT)).Bold())
+
+    def set_items(self, items):
+        self.items = items
+        self.SetItemCount(len(items))
+        self.Refresh()
+
+    def OnMeasureItem(self, n):
+        return ROW_HEIGHT
+
+    def OnDrawBackground(self, dc, rect, n):
+        dc.SetPen(wx.TRANSPARENT_PEN)
+        dc.SetBrush(wx.Brush(self.theme["hover" if self.IsSelected(n) else "back"]))
+        dc.DrawRectangle(rect)
+
+    def OnDrawItem(self, dc, rect, n):
+        name, kind, value = self.items[n]
+        icon = wx.Rect(rect.x + 8, rect.y + 5, 26, ROW_HEIGHT - 10)
+        color = self.theme["accent"] if kind == "type" else self.theme["text"]
+        if value.endswith("_back"):
+            dc.SetBrush(wx.Brush(self.theme[value]))
+            dc.DrawRectangle(icon)
+        elif kind == "color" and value:
+            color = self.theme[value]
+        dc.SetFont(self.icon_font)
+        dc.SetTextForeground(color)
+        dc.DrawLabel(ICONS.get(value, "A"), icon, wx.ALIGN_CENTRE)
+        dc.SetFont(self.name_font)
+        dc.SetTextForeground(self.theme["text"])
+        dc.DrawLabel(name, wx.Rect(rect.x + 46, rect.y, rect.width - 46, rect.height), wx.ALIGN_CENTRE_VERTICAL)
 
 
 class SlashMenu(wx.PopupWindow):
     """Klavye odağı metin kutusunda kalır; tuşları menüye editör iletir."""
 
     def __init__(self, parent, on_pick):
-        super().__init__(parent, wx.BORDER_SIMPLE)
+        super().__init__(parent)
         self.on_pick = on_pick
         self.found = []
-        self.list = wx.ListBox(self, size=(190, 240))
+        self.list = MenuList(self)
         self.list.Bind(wx.EVT_LEFT_DOWN, self.on_click)
-        self.Fit()
+        sizer = wx.BoxSizer()
+        sizer.Add(self.list, 0, wx.ALL, 1)    # 1 piksellik kenarlık: arkadaki pencerenin rengi görünür
+        self.SetSizerAndFit(sizer)
+
+    def set_theme(self, theme):
+        self.list.theme = theme
+        self.list.SetBackgroundColour(theme["back"])
+        self.SetBackgroundColour(theme["line"])
+        color_scrollbar(self.list, theme)
+        self.Refresh()
 
     def open_below(self, box):
         self.filter("")
@@ -44,7 +96,7 @@ class SlashMenu(wx.PopupWindow):
         """Türkçe adında ya da kısa adında (h1, todo) query geçenleri gösterir; yoksa menüyü kapatır."""
         query = query.lower()
         self.found = [item for item in ITEMS if query in item[0].lower() or (query and item[2].startswith(query))]
-        self.list.Set([item[0] for item in self.found])
+        self.list.set_items(self.found)
         if self.found:
             self.list.SetSelection(0)
         else:
@@ -55,7 +107,7 @@ class SlashMenu(wx.PopupWindow):
 
     def on_click(self, event):
         # Odak almayan pencerede EVT_LISTBOX gelmez, tıklanan satırı kendimiz buluruz.
-        i = self.list.HitTest(event.GetPosition())
+        i = self.list.VirtualHitTest(event.GetPosition().y)
         if i != wx.NOT_FOUND:
             self.list.SetSelection(i)
             self.pick()
