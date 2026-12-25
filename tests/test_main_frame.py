@@ -1,0 +1,291 @@
+"""Ana pencereyi ekran dışında, bellekteki veritabanıyla sınar."""
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import wx
+
+from core.database import Database
+from core.document import Block
+from core.store import Store, StoreError
+from ui.main_frame import MainFrame
+from ui.quick_find import QuickFind
+from ui.trash_dialog import TrashDialog
+
+app = wx.GetApp() or wx.App()
+
+
+class FrameCase(unittest.TestCase):
+    def setUp(self):
+        self.errors, self.questions, self.yes = [], [], True
+        for module in ("sidebar", "main_frame", "page_menu", "trash_dialog"):
+            self.patch(f"ui.{module}.show_error", lambda parent, message: self.errors.append(message))
+            self.patch(f"ui.{module}.ask", self.ask)
+        self.store = Store(":memory:")
+        self.addCleanup(self.store.close)
+        self.alfa = self.add("Alfa", Block(text="alfa yazısı"))
+        self.beta = self.add("Beta", Block(text="beta yazısı"))
+        self.ic = self.add("İç", Block(text="iç yazı"), parent=self.alfa)
+        self.open_frame()
+
+    def patch(self, name, value):
+        patcher = patch(name, value)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def ask(self, parent, message, title, yes):
+        self.questions.append(message)
+        return self.yes
+
+    def add(self, title, *blocks, parent=None):
+        page_id = self.store.add_page(parent, title)
+        self.store.save_blocks(page_id, blocks)
+        return page_id
+
+    def open_frame(self):
+        self.frame = MainFrame(self.store)
+        self.frame.SetPosition((-3000, 0))
+        self.addCleanup(self.close_frame)
+        self.frame.ShowWithoutActivating()
+        wx.Yield()
+
+    def close_frame(self):
+        self.frame.timer.Stop()
+        self.frame.Destroy()
+        wx.Yield()
+
+    def write(self, text):
+        self.frame.document.set_text(0, text, len(text))
+        self.frame.editor.sync()
+        self.frame.on_editor_change()
+
+    def text(self, page_id):
+        return "\n".join(block.text for block in self.store.load_blocks(page_id))
+
+    def title(self, page_id):
+        return self.frame.page_titles()[page_id]
+
+
+class PageTest(FrameCase):
+    def test_open_and_save(self):
+        self.assertEqual(self.frame.current_page_id, self.alfa)
+        self.write("değişti")
+        self.assertTrue(self.frame.timer.IsRunning())
+        self.assertTrue(self.frame.open_page(self.beta))
+        self.assertEqual(self.text(self.alfa), "değişti")
+        self.assertEqual(self.text(self.beta), "beta yazısı")
+
+    def test_unreadable_page(self):
+        """Okunamayan sayfanın üstüne eski sayfanın yazısı kaydedilmez."""
+        with patch.object(self.store, "load_blocks", side_effect=StoreError("bozuk")):
+            self.assertFalse(self.frame.open_page(self.beta))
+        self.assertEqual(len(self.errors), 1)
+        self.assertEqual(self.frame.current_page_id, self.alfa)
+        self.write("yeni yazı")
+        self.frame.save_now()
+        self.assertEqual((self.text(self.alfa), self.text(self.beta)), ("yeni yazı", "beta yazısı"))
+
+    def test_save_error(self):
+        with patch.object(self.store, "save_blocks", side_effect=StoreError("kilitli")):
+            self.write("önemli")
+            self.assertFalse(self.frame.save_now())
+            self.assertFalse(self.frame.save_now())
+            self.assertFalse(self.frame.open_page(self.beta))
+        self.assertEqual(len(self.errors), 1)    # kutu bir kez, çubuktaki yazı kayıt düzelene kadar
+        self.assertIn("Kaydedilemedi", self.frame.top_bar.error.GetLabel())
+        self.assertEqual(self.frame.current_page_id, self.alfa)
+        self.assertTrue(self.frame.save_now())
+        self.assertEqual(self.frame.top_bar.error.GetLabel(), "")
+        self.assertEqual(self.text(self.alfa), "önemli")
+
+    def test_title(self):
+        self.frame.editor.title.SetValue("Yeni ad")
+        self.assertIn("Yeni ad", [row.title for row in self.frame.sidebar.list.rows])
+        self.frame.pages_changed()    # kaydedilmemiş ad eskisiyle ezilmez
+        self.assertEqual(self.title(self.alfa), "Yeni ad")
+        self.assertEqual(self.frame.editor.title.GetValue(), "Yeni ad")
+
+    def test_rename_and_move_keep_undo(self):
+        self.write("değişti")
+        self.frame.sidebar.rename_page(self.alfa, "Başka ad")
+        self.frame.sidebar.move_page(self.beta, self.alfa)
+        self.assertEqual(self.frame.editor.title.GetValue(), "Başka ad")
+        self.assertEqual(self.frame.current_page_id, self.alfa)    # taşınan sayfa açılmaz
+        self.frame.editor.undo()
+        self.frame.save_now()
+        self.assertEqual(self.text(self.alfa), "alfa yazısı")
+
+    def test_add_page(self):
+        self.frame.sidebar.add_page(self.beta)
+        new = self.frame.current_page_id
+        self.assertEqual(self.title(new), "")
+        self.assertEqual(self.frame.sidebar.list.path(new), [self.beta, new])
+        linked = self.frame.create_page("Bağlantılı")    # editör çağırır, açık sayfa değişmez
+        self.assertEqual(self.frame.current_page_id, new)
+        self.assertEqual(self.frame.sidebar.list.parents[linked], new)
+
+    def test_delete(self):
+        self.frame.open_page(self.ic)
+        self.frame.sidebar.delete_page(self.alfa)    # üst sayfasıyla birlikte açık sayfa da gider
+        self.assertEqual(self.frame.current_page_id, self.beta)
+        self.yes = False
+        self.frame.sidebar.delete_page(self.beta, confirm=True)
+        self.assertEqual(len(self.questions), 1)
+        self.assertIn(self.beta, self.frame.page_titles())
+
+    def test_empty(self):
+        for page_id in (self.alfa, self.beta):
+            self.frame.sidebar.delete_page(page_id)
+        self.assertIsNone(self.frame.current_page_id)
+        self.assertTrue(self.frame.empty.IsShown())
+        self.assertFalse(self.frame.editor.IsShown())
+        self.frame.undo("Undo")
+        self.frame.sidebar.add_page()
+        self.assertTrue(self.frame.editor.IsShown())
+
+    def test_back_and_forward(self):
+        for page_id in (self.beta, self.ic):
+            self.frame.open_page(page_id)
+        self.frame.sidebar.delete_page(self.beta)
+        self.frame.go(-1)    # silinen Beta atlanır
+        self.assertEqual(self.frame.current_page_id, self.alfa)
+        self.frame.go(-1)
+        self.assertEqual(self.frame.current_page_id, self.alfa)
+        self.frame.go(1)
+        self.assertEqual(self.frame.current_page_id, self.ic)
+
+    def test_favorite_and_path(self):
+        self.frame.open_page(self.ic)
+        self.frame.toggle_favorite()
+        self.assertEqual(self.store.favorites(), [(self.ic, "İç")])
+        self.assertEqual(self.frame.top_bar.star.icon, "star_on")
+        labels = [item.GetWindow().GetLabel() for item in self.frame.top_bar.path.GetChildren()]
+        self.assertEqual(labels, ["Alfa", "/", "İç"])
+
+    def test_sidebar_toggle(self):
+        self.frame.toggle_sidebar()
+        self.assertFalse(self.frame.sidebar.IsShown())
+        self.assertTrue(self.frame.top_bar.show_sidebar.IsShown())
+        self.frame.toggle_sidebar()
+        self.assertTrue(self.frame.sidebar.IsShown())
+
+
+class DatabaseTest(FrameCase):
+    def test_convert(self):
+        menu = self.frame.page_menu
+        menu.to_database()
+        self.assertTrue(self.frame.database_view.IsShown())
+        self.assertFalse(self.frame.editor.IsShown())
+        self.assertIn(self.alfa, self.frame.sidebar.list.databases)
+        self.yes = False
+        menu.to_page()
+        self.assertTrue(self.frame.is_database(self.alfa))
+        self.yes = True
+        menu.to_page()
+        self.assertFalse(self.frame.is_database(self.alfa))
+        self.assertEqual(self.frame.document.blocks[0].text, "alfa yazısı")
+
+    def test_undo_hidden_editor(self):
+        """Veritabanı görünürken Ctrl+Z, arkadaki sayfayı değiştirmez."""
+        self.write("değişti")
+        self.frame.database_view.data.save(self.beta, Database.new())
+        self.frame.open_page(self.beta)
+        self.frame.undo("Undo")
+        self.assertFalse(self.frame.dirty)
+        self.assertEqual((self.text(self.alfa), self.text(self.beta)), ("değişti", "beta yazısı"))
+
+    def test_title(self):
+        self.frame.page_menu.to_database()
+        self.frame.database_title.SetValue("Ödevler")
+        self.frame.database_view.new_row()    # listeyi yeniler; yazılan ad kaybolmamalı
+        self.assertEqual(self.title(self.alfa), "Ödevler")
+        self.assertEqual(self.frame.database_title.GetValue(), "Ödevler")
+        self.assertEqual(self.text(self.alfa), "alfa yazısı")
+
+
+class MenuTest(FrameCase):
+    def test_items(self):
+        labels = [item[0] for item in self.frame.page_menu.items() if item]
+        self.assertIn("Sürüm geçmişi", labels)
+        self.assertIn("2 kelime, 11 karakter", labels)
+
+    def test_backlinks(self):
+        self.store.save_blocks(self.beta, [Block("page", "Alfa", page=self.alfa)])
+        items = dict(item for item in self.frame.page_menu.items() if item)
+        items["    Beta"]()
+        self.assertEqual(self.frame.current_page_id, self.beta)
+
+    def test_history(self):
+        self.write("")
+        self.frame.save_now()
+        version = self.frame.history.versions(self.alfa)[-1][0]
+        self.frame.editor.restore(self.frame.history.load(version))
+        self.frame.save_now()
+        self.assertEqual(self.text(self.alfa), "alfa yazısı")
+
+    def test_markdown(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "sayfa.md"
+            self.frame.page_menu.write_file(path, "# Ğüzel\n\n- madde\n")
+            self.frame.page_menu.read_file(path)
+            self.assertEqual(self.frame.title, "Ğüzel")
+            self.assertEqual(self.frame.document.blocks, [Block("bullet", "madde")])
+            path.write_bytes(b"\xff\xfe\xfa")
+            count = len(self.frame.page_titles())
+            self.frame.page_menu.read_file(path)
+            self.assertEqual(len(self.errors), 1)
+            self.assertEqual(len(self.frame.page_titles()), count)
+
+
+class PopupTest(FrameCase):
+    def press(self, dialog, key):
+        event = wx.KeyEvent(wx.wxEVT_CHAR_HOOK)
+        event.SetKeyCode(key)
+        dialog.on_key(event)
+
+    def test_quick_find(self):
+        dialog = QuickFind(self.frame, self.store, self.frame.sidebar.list, [self.alfa])
+        self.addCleanup(dialog.Destroy)
+        dialog.EndModal = lambda code: None    # pencere testte modal açılmaz
+        self.assertEqual([page[0] for page in dialog.list.pages], [self.alfa])
+        dialog.box.SetValue("YAZI")
+        self.assertEqual([page[1:3] for page in dialog.list.pages], [("Alfa", ""), ("İç", "Alfa"), ("Beta", "")])
+        self.press(dialog, wx.WXK_DOWN)
+        self.press(dialog, wx.WXK_RETURN)
+        self.assertEqual(dialog.page_id, self.ic)
+        dialog.box.SetValue("olmayan")
+        self.assertEqual(dialog.message.GetLabel(), "Sonuç yok")
+
+    def test_delete_after_search(self):
+        """Aramadan açılan sayfa listede de seçilidir; Delete başka sayfayı silmez."""
+        self.frame.open_page(self.beta)
+        pages = self.frame.sidebar.list
+        self.assertEqual(pages.rows[pages.GetSelection()].id, self.beta)
+        event = wx.KeyEvent(wx.wxEVT_KEY_DOWN)
+        event.SetKeyCode(wx.WXK_DELETE)
+        pages.GetEventHandler().ProcessEvent(event)
+        self.assertEqual(list(self.frame.page_titles()), [self.alfa, self.ic])
+
+    def test_trash(self):
+        self.frame.sidebar.delete_page(self.beta)
+        self.frame.sidebar.delete_page(self.alfa)
+        dialog = TrashDialog(self.frame, self.store)
+        self.addCleanup(dialog.Destroy)
+        dialog.box.SetValue("beta")
+        self.assertEqual([page[0] for page in dialog.list.pages], [self.beta])
+        self.press(dialog, wx.WXK_RETURN)
+        self.assertIn(self.beta, self.frame.page_titles())
+        dialog.box.SetValue("alfa")
+        dialog.box.SetInsertionPointEnd()    # imleç yazının içindeyken Delete harf siler
+        self.yes = False
+        self.press(dialog, wx.WXK_DELETE)
+        self.assertEqual(len(self.store.trashed_pages()), 2)
+        self.yes = True
+        self.press(dialog, wx.WXK_DELETE)
+        self.assertEqual(self.store.trashed_pages(), [])
+        self.assertTrue(dialog.changed)
+
+
+if __name__ == "__main__":
+    unittest.main()

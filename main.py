@@ -23,6 +23,7 @@ def main():
     store = Store(str(db_path))
     app = wx.App()
     app.SetAppName("Notion Klon")
+    app.SetAppearance(app.Appearance.Dark)    # menüler ve başlık çubuğu; pencere kurulmadan önce olmalı
     frame = MainFrame(store)
     frame.Show()
     app.MainLoop()
