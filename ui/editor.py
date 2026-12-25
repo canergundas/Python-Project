@@ -11,7 +11,7 @@ from core.styles import BOLD, CODE, DIGITS, ITALIC, STRIKE, UNDERLINE, fill
 from ui.block_menu import BlockMenu
 from ui.block_row import BlockRow
 from ui.slash_menu import SlashMenu
-from ui.theme import LIGHT
+from ui.theme import LIGHT, PAGE_TOP, PAGE_WIDTH, color_scrollbar
 
 ENTER = (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
 STEPS = {wx.WXK_UP: -1, wx.WXK_DOWN: 1}
@@ -37,7 +37,12 @@ class Editor(ScrolledPanel):
         self.drag_y = 0
         self.drop_line = wx.Panel(self, size=(-1, 3))
         self.drop_line.Hide()
-        self.SetSizer(wx.BoxSizer(wx.VERTICAL))
+        self.page = wx.BoxSizer(wx.VERTICAL)    # satırlar burada dizilir
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        sizer.AddSpacer(PAGE_TOP)
+        self.page_item = sizer.Add(self.page, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 20)
+        sizer.AddSpacer(PAGE_TOP)
+        self.SetSizer(sizer)
         self.SetupScrolling(scroll_x=False)
         # Kaydırma çubuğu hep durur: sonradan belirse genişlik değişir, bütün satırları yeniden ölçmek gerekirdi.
         self.ShowScrollbars(wx.SHOW_SB_NEVER, wx.SHOW_SB_ALWAYS)
@@ -69,6 +74,8 @@ class Editor(ScrolledPanel):
         self.theme = theme
         self.SetBackgroundColour(theme["back"])
         self.drop_line.SetBackgroundColour(theme["accent"])
+        self.menu.set_theme(theme)
+        color_scrollbar(self, theme)
         self.show_blocks(range(len(self.rows)))
         self.Refresh()
 
@@ -128,11 +135,11 @@ class Editor(ScrolledPanel):
         row.handle.Bind(wx.EVT_LEFT_DOWN, self.on_drag_start)
         row.marker.Bind(wx.EVT_LEFT_DOWN, self.on_marker_click)
         self.rows.insert(i, row)
-        self.GetSizer().Insert(i, row, 0, wx.EXPAND | wx.TOP | wx.RIGHT, 4)
+        self.page.Insert(i, row, 0, wx.EXPAND)
 
     def remove_row(self, i):
         row = self.rows.pop(i)
-        self.GetSizer().Detach(row)
+        self.page.Detach(row)
         row.Hide()
         wx.CallAfter(row.Destroy)    # satır şu an kendi tuş olayının içinde olabilir
 
@@ -142,6 +149,7 @@ class Editor(ScrolledPanel):
 
     def on_size(self, event):
         event.Skip()
+        self.page_item.SetBorder(max(20, (self.GetClientSize().width - PAGE_WIDTH) // 2))    # sayfayı ortalar
         wx.CallAfter(self.fit_all)
 
     def fit_all(self):
@@ -525,8 +533,8 @@ class Editor(ScrolledPanel):
                 wx.LaunchDefaultBrowser(link)
 
     def on_empty_click(self, event):
-        """Blokların altındaki boşluğa tıklayınca son bloğa geçer."""
-        if self.rows:
+        """Blokların altındaki boşluğa tıklayınca son bloğa geçer; yanlardaki boşluk bir şey yapmaz."""
+        if self.rows and event.GetPosition().y > self.page_bottom():
             i = len(self.rows) - 1
             self.focus(i, len(self.document.blocks[i].text))
 
@@ -550,12 +558,15 @@ class Editor(ScrolledPanel):
             self.Scroll(-1, self.GetViewStart()[1] + (-1 if y < 20 else 1))
         gap = self.gap_at(y)
         if gap < len(self.rows):
-            line_y = self.rows[gap].GetPosition().y - 3
+            line_y = self.rows[gap].GetPosition().y - 2
         else:
-            line_y = max(row.GetRect().GetBottom() for row in self.rows if row.IsShown())
-        self.drop_line.SetSize(30, line_y, self.GetClientSize().width - 40, 3)
+            line_y = self.page_bottom()
+        self.drop_line.SetSize(self.rows[0].GetPosition().x, line_y, self.rows[0].GetSize().width, 3)
         self.drop_line.Show()
         self.drop_line.Raise()
+
+    def page_bottom(self):
+        return max(row.GetRect().GetBottom() for row in self.rows if row.IsShown())
 
     def gap_at(self, y):
         """Bırakılan bloğun önüne geleceği satırın sırası."""
