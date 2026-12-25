@@ -3,7 +3,7 @@ import wx
 
 from core.links import fold
 from ui.menu import GLYPHS, draw_block_icon
-from ui.theme import BODY_FONT, COLOR_NAMES, DARK, ROW_HEIGHT, UI_SIZE, color_scrollbar, face, round_corners
+from ui.theme import BODY_FONT, COLOR_NAMES, ROW_HEIGHT, THEME, UI_SIZE, color_scrollbar, face, round_corners
 from ui.widgets import draw_icon
 
 TYPES = [
@@ -47,7 +47,7 @@ class MenuList(wx.VListBox):
     def __init__(self, parent):
         super().__init__(parent, size=(WIDTH, 12 * ROW_HEIGHT), style=wx.BORDER_NONE)
         self.items = []
-        self.theme = DARK
+        self.theme = THEME
         self.name_font = wx.Font(wx.FontInfo(UI_SIZE).FaceName(face(BODY_FONT)))
         self.small_font = wx.Font(wx.FontInfo(9).FaceName(face(BODY_FONT)).Weight(500))
 

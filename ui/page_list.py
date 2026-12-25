@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 import wx
 
-from ui.theme import DARK as theme
+from ui.theme import THEME as theme
 from ui.theme import GAP, ROW_HEIGHT, color_scrollbar
 from ui.widgets import draw_icon, draw_round, draw_text, ui_font
 

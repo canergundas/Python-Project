@@ -1,7 +1,7 @@
 """Ctrl+K ve çöp kutusu pencerelerinin sayfa listesi ile ortak pencere kabuğu."""
 import wx
 
-from ui.theme import DARK as theme
+from ui.theme import THEME as theme
 from ui.theme import FONT_SIZE, GAP, color_scrollbar, round_corners
 from ui.widgets import draw_icon, draw_round, draw_text, ui_font
 

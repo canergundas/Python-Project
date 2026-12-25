@@ -2,6 +2,8 @@ import wx
 
 from core.document import Document
 from core.history import History
+from core.links import backlinks
+from core.settings import Settings
 from core.store import StoreError
 from ui.block_row import BlockRow
 from ui.database_view import SIDE, DatabaseView
@@ -10,8 +12,8 @@ from ui.editor import Editor
 from ui.page_menu import PageMenu
 from ui.quick_find import QuickFind
 from ui.sidebar import Sidebar
-from ui.theme import DARK as theme
-from ui.theme import GAP, TITLE_SIZE
+from ui.theme import THEME as theme
+from ui.theme import GAP, TITLE_SIZE, color_title_bar, use_theme
 from ui.top_bar import TopBar
 from ui.widgets import FlatButton, ui_font
 
@@ -23,6 +25,9 @@ class MainFrame(wx.Frame):
     def __init__(self, store):
         super().__init__(None, title="Notion Klon", size=(1200, 800))
         self.SetMinSize((640, 420))
+        self.settings = Settings(store.db)
+        use_theme(self.settings.get("theme", "dark"))
+        color_title_bar(self)
         self.SetBackgroundColour(theme["back"])
 
         self.store = store
@@ -69,8 +74,10 @@ class MainFrame(wx.Frame):
         self.SetSizer(sizer)
         self._build_shortcuts()
 
+        self.sidebar.list.open |= {tuple(key) for key in self.settings.get("open", [])}
         self.sidebar.refresh()
-        self.open_page(next(iter(self.page_titles()), None))
+        titles, last = self.page_titles(), self.settings.get("page", None)
+        self.open_page(last if last in titles else next(iter(titles), None))
 
     def _build_empty(self):
         """Hiç sayfa yokken görünen yazı ve düğme."""
@@ -103,6 +110,7 @@ class MainFrame(wx.Frame):
             (wx.ACCEL_ALT, wx.WXK_LEFT, lambda: self.go(-1)),
             (wx.ACCEL_ALT, wx.WXK_RIGHT, lambda: self.go(1)),
             (wx.ACCEL_CTRL, ord("\\"), self.toggle_sidebar),
+            (shift, ord("L"), self.toggle_theme),
         ):
             id = wx.NewIdRef()
             self.Bind(wx.EVT_MENU, lambda event, action=action: action(), id=id)
@@ -124,6 +132,9 @@ class MainFrame(wx.Frame):
             raise
         self.sidebar.refresh()
         return page_id
+
+    def backlinks(self):
+        return backlinks(self.store.db, self.current_page_id)
 
     def _on_database_title(self, event):
         # Windows yazı rengi değişince de bu olayı gönderir; o zaman ad aynıdır
@@ -217,6 +228,7 @@ class MainFrame(wx.Frame):
         if page_id is not None and self.visited[self.place:self.place + 1] != [page_id]:
             self.place += 1
             self.visited[self.place:] = [page_id]
+            self.settings.set("page", page_id)
         self.sidebar.list.show_current(page_id)
         self._show_path()
         return True
@@ -231,6 +243,9 @@ class MainFrame(wx.Frame):
         pages = self.sidebar.list
         path = [(id, pages.titles[id]) for id in pages.path(self.current_page_id)]
         self.top_bar.show_page(path, self.current_page_id in pages.favorites)
+        for button, step in ((self.top_bar.back, -1), (self.top_bar.forward, 1)):
+            button.Enable(self.next_place(step) is not None)
+            button.Refresh()
 
     def pages_changed(self):
         """Sayfa listesi değişti. Açık sayfa baştan yüklenmez, yoksa geri alma geçmişi silinirdi."""
@@ -250,14 +265,18 @@ class MainFrame(wx.Frame):
             self.editor.sync()    # adı değişen sayfalara giden bağlantılar yenilensin
         self._show_path()
 
-    def go(self, step):
-        """Geri (-1) ya da ileri (1) gider; silinmiş sayfaları atlar."""
-        titles, i = self.page_titles(), self.place + step
+    def next_place(self, step):
+        """Geri (-1) ya da ileri (1) gidince visited içinde varılacak yer; silinmiş sayfalar atlanır. Yoksa None."""
+        titles, i = self.sidebar.list.titles, self.place + step
         while 0 <= i < len(self.visited) and self.visited[i] not in titles:
             i += step
-        if 0 <= i < len(self.visited):
-            old, self.place = self.place, i
-            if not self.open_page(self.visited[i]):
+        return i if 0 <= i < len(self.visited) else None
+
+    def go(self, step):
+        place = self.next_place(step)
+        if place is not None:
+            old, self.place = self.place, place
+            if not self.open_page(self.visited[place]):
                 self.place = old
 
     # --- Kısayollar ve üst çubuk ---
@@ -282,6 +301,24 @@ class MainFrame(wx.Frame):
         self.top_bar.Layout()
         self.Layout()
 
+    def toggle_theme(self):
+        """Pencereyi öbür renklerle baştan kurar: her parça rengini kurulurken alır."""
+        self.database_view.commit()
+        if not self.save_now():
+            return
+        self.settings.set("theme", "light" if self.settings.get("theme", "dark") == "dark" else "dark")
+        self._remember()
+        frame = MainFrame(self.store)
+        frame.SetRect(self.GetRect())
+        frame.Maximize(self.IsMaximized())
+        frame.Show()
+        self.Destroy()
+
+    def _remember(self):
+        """Sonraki açılış için açık dalları ve kenar çubuğunun genişliğini saklar."""
+        self.settings.set("open", list(self.sidebar.list.open))
+        self.settings.set("sidebar", self.sidebar.GetSize().width)
+
     def open_search(self):
         if not self.save_now():    # son yazılanlar da aransın
             return
@@ -301,5 +338,6 @@ class MainFrame(wx.Frame):
                 event.Veto()
                 return
         self.timer.Stop()
+        self._remember()
         self.store.close()
         event.Skip()

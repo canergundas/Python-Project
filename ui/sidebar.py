@@ -4,12 +4,13 @@ from core.store import StoreError
 from ui.dialogs import ask, show_error
 from ui.menu import show_menu
 from ui.page_list import PageList
-from ui.theme import DARK as theme
+from ui.theme import THEME as theme
 from ui.theme import GAP, ROW_HEIGHT, SIDEBAR_WIDTH
 from ui.trash_dialog import TrashDialog
 from ui.widgets import FlatButton, draw_round, draw_text, ui_font
 
 NAME = "Notion Klon"
+NARROWEST, WIDEST = 200, 480    # sürüklerken genişliğin sınırları
 
 
 class Workspace(wx.Panel):
@@ -35,19 +36,49 @@ class Workspace(wx.Panel):
         draw_text(dc, NAME, wx.Rect(36, 0, width - 36, height))
 
 
+class Edge(wx.Panel):
+    """Kenar çubuğunun sağ kenarı; sürüklenince genişlik değişir."""
+
+    def __init__(self, parent):
+        super().__init__(parent, size=(4, -1))
+        self.SetCursor(wx.Cursor(wx.CURSOR_SIZEWE))
+        self.set_lit(False)
+        self.Bind(wx.EVT_ENTER_WINDOW, lambda event: self.set_lit(True))
+        self.Bind(wx.EVT_LEAVE_WINDOW, lambda event: self.set_lit(self.HasCapture()))
+        self.Bind(wx.EVT_LEFT_DOWN, lambda event: self.CaptureMouse())
+        self.Bind(wx.EVT_MOTION, self.on_motion)
+        self.Bind(wx.EVT_LEFT_UP, self.on_release)
+        self.Bind(wx.EVT_MOUSE_CAPTURE_LOST, lambda event: self.set_lit(False))
+
+    def set_lit(self, lit):
+        self.SetBackgroundColour(theme["line" if lit else "side"])
+        self.Refresh()
+
+    def on_motion(self, event):
+        if self.HasCapture():
+            self.GetParent().set_width(self.GetPosition().x + event.GetPosition().x)
+
+    def on_release(self, event):
+        if self.HasCapture():
+            self.ReleaseMouse()
+        self.set_lit(False)
+
+
 class Sidebar(wx.Panel):
     def __init__(self, parent, store, frame):
         """frame: ana pencere; sayfa açma, kaydetme ve yenileme işlevleri kullanılır."""
-        super().__init__(parent, size=(SIDEBAR_WIDTH, -1))
+        super().__init__(parent)
+        self.set_width(frame.settings.get("sidebar", SIDEBAR_WIDTH))
         self.SetBackgroundColour(theme["side"])
         self.store = store
         self.frame = frame
 
         top = wx.BoxSizer(wx.HORIZONTAL)
         top.Add(Workspace(self), 1, wx.ALIGN_CENTRE_VERTICAL)
-        top.Add(self.button("", "left", frame.toggle_sidebar, "Kenar çubuğunu gizle (Ctrl+\\)"))
+        top.Add(self.button("", "hide", frame.toggle_sidebar, "Kenar çubuğunu gizle (Ctrl+\\)"))
         top.Add(self.button("", "edit", self.add_page, "Yeni sayfa (Ctrl+N)"))
         search = self.button("Ara", "search", frame.open_search, "Sayfalarda ara (Ctrl+K)")
+        settings = self.button("Ayarlar", "settings", self.open_settings)
         trash = self.button("Çöp kutusu", "trash", self.open_trash)
         self.list = PageList(self, self)
 
@@ -56,8 +87,16 @@ class Sidebar(wx.Panel):
         sizer.Add(search, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, GAP)
         sizer.AddSpacer(GAP)
         sizer.Add(self.list, 1, wx.EXPAND)
-        sizer.Add(trash, 0, wx.EXPAND | wx.ALL, GAP)
-        self.SetSizer(sizer)
+        sizer.Add(settings, 0, wx.EXPAND | wx.LEFT | wx.TOP | wx.RIGHT, GAP)
+        sizer.Add(trash, 0, wx.EXPAND | wx.LEFT | wx.BOTTOM | wx.RIGHT, GAP)
+        outer = wx.BoxSizer(wx.HORIZONTAL)
+        outer.Add(sizer, 1, wx.EXPAND)
+        outer.Add(Edge(self), 0, wx.EXPAND)
+        self.SetSizer(outer)
+
+    def set_width(self, width):
+        self.SetMinSize((min(max(width, NARROWEST), WIDEST), -1))
+        self.GetParent().Layout()
 
     def button(self, label, icon, action, tip=""):
         button = FlatButton(self, label, icon)
@@ -138,6 +177,17 @@ class Sidebar(wx.Panel):
             ("Yeniden adlandır\tF2", lambda: self.list.edit_title(page_id), "edit"),
             None,
             ("Çöp kutusuna taşı\tDel", lambda: self.delete_page(page_id), "trash"),
+        ])
+
+    def open_settings(self):
+        dark = self.frame.settings.get("theme", "dark") == "dark"
+        change = self.frame.toggle_theme
+        show_menu(self, [
+            ("Görünüm", None),
+            ("Koyu" + "\t✓" * dark, (lambda: None) if dark else change, "theme"),
+            ("Açık" + "\t✓" * (not dark), change if dark else (lambda: None), "sun"),
+            None,
+            ("Temayı değiştir: Ctrl+Shift+L", None),
         ])
 
     def open_trash(self):

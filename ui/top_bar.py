@@ -1,7 +1,7 @@
 """Sayfanın üstündeki çubuk: solda sayfa yolu, sağda kayıt hatası, yıldız ve "⋯"."""
 import wx
 
-from ui.theme import DARK as theme
+from ui.theme import THEME as theme
 from ui.theme import PATH_HEIGHT
 from ui.widgets import FlatButton, ui_font
 
@@ -15,12 +15,14 @@ def shorten(title):
 
 class TopBar(wx.Panel):
     def __init__(self, parent, frame):
-        """frame: ana pencere; open_page, toggle_sidebar, toggle_favorite ve page_menu.show kullanılır."""
+        """frame: ana pencere; open_page, go, toggle_sidebar, toggle_favorite ve page_menu.show kullanılır."""
         super().__init__(parent, size=(-1, PATH_HEIGHT))
         self.SetBackgroundColour(theme["back"])
         self.frame = frame
         self.show_sidebar = self.button("", "right", frame.toggle_sidebar, "Kenar çubuğunu göster (Ctrl+\\)")
         self.show_sidebar.Hide()
+        self.back = self.button("", "back", lambda: frame.go(-1), "Geri (Alt+Sol)")
+        self.forward = self.button("", "forward", lambda: frame.go(1), "İleri (Alt+Sağ)")
         path_panel = wx.Panel(self)
         path_panel.SetBackgroundColour(theme["back"])
         self.path = wx.BoxSizer(wx.HORIZONTAL)
@@ -32,7 +34,8 @@ class TopBar(wx.Panel):
         self.more = self.button("", "more", frame.page_menu.show, "Sayfa menüsü")
 
         sizer = wx.BoxSizer(wx.HORIZONTAL)
-        sizer.Add(self.show_sidebar, 0, wx.ALIGN_CENTRE_VERTICAL | wx.LEFT, 8)
+        for window in (self.show_sidebar, self.back, self.forward):
+            sizer.Add(window, 0, wx.ALIGN_CENTRE_VERTICAL | wx.LEFT, 8)
         sizer.Add(path_panel, 1, wx.ALIGN_CENTRE_VERTICAL | wx.LEFT, 8)
         # Dar pencerede yolun sonu kesilir; hata yazısı ve düğmeler hep görünür
         sizer.SetItemMinSize(path_panel, 0, 28)

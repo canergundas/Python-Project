@@ -1,7 +1,7 @@
 """Satırlarını kendi çizen liste: panonun kartları, liste görünümü ve sürüm geçmişi."""
 import wx
 
-from ui.theme import DARK, GAP, color_scrollbar
+from ui.theme import GAP, THEME, color_scrollbar
 from ui.widgets import draw_icon, draw_round, draw_tag, draw_text, tag_width, ui_font
 
 LINE_HEIGHT = 24
@@ -16,7 +16,7 @@ class CardList(wx.VListBox):
     def __init__(self, parent, cards, flat=False, add=False, icon="page", back="back"):
         super().__init__(parent, style=wx.BORDER_NONE)
         self.cards, self.flat, self.icon, self.back = cards, flat, icon, back
-        self.theme = DARK
+        self.theme = THEME
         self.hovered = wx.NOT_FOUND
         self.SetItemCount(len(cards) + add)
         self.Bind(wx.EVT_MOTION, lambda event: self.set_hovered(event, self.row_at(event.GetPosition())))
@@ -108,7 +108,7 @@ class ColumnHeading(wx.Panel):
     def __init__(self, parent, name, color, count):
         super().__init__(parent, size=(-1, 32))
         self.name, self.color, self.count = name, color, count
-        self.theme = DARK
+        self.theme = THEME
         self.Bind(wx.EVT_PAINT, self.on_paint)
 
     def set_theme(self, theme):

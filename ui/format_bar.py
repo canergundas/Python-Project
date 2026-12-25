@@ -3,7 +3,7 @@ import wx
 
 from core.styles import BOLD, CODE, ITALIC, STRIKE, UNDERLINE, has_style, letter_color
 from ui.slash_menu import TYPES
-from ui.theme import DARK, round_corners
+from ui.theme import THEME, round_corners
 from ui.widgets import draw_icon, draw_round, draw_text, ui_font
 
 HEIGHT = 36
@@ -18,7 +18,7 @@ class FormatBar(wx.PopupWindow):
     def __init__(self, parent, on_type, on_style, on_color):
         super().__init__(parent)
         self.on_type, self.on_style, self.on_color = on_type, on_style, on_color
-        self.theme = DARK
+        self.theme = THEME
         self.row = self.block = None    # seçimin olduğu satır ve bloğu
         self.start = self.end = 0
         self.hovered = -1

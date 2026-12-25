@@ -4,8 +4,8 @@ from dataclasses import replace
 import wx
 
 from core.styles import ALL, BOLD, CODE, COLORS, ITALIC, STRIKE, UNDERLINE, runs
-from ui.theme import (BODY_FONT, CODE_FONT, DARK, EMOJI_FONT, FONT_SIZE, HANDLES_WIDTH, HEADING_FONT, HEADING_SIZES,
-                      HEADING_WEIGHT, LINE_ICONS, face, icon, icon_font)
+from ui.theme import (BODY_FONT, CODE_FONT, EMOJI_FONT, FONT_SIZE, HANDLES_WIDTH, HEADING_FONT, HEADING_SIZES,
+                      HEADING_WEIGHT, LINE_ICONS, THEME, face, icon, icon_font)
 
 INDENT_WIDTH = 28    # liste işaretinin genişliği de bu: içerideki blok, üstündekinin yazısıyla hizalanır
 EDGE = 4             # zeminin sol kenarı ile işaret arası; kenar çizgisi ve alıntı çubuğu burada görünür
@@ -22,7 +22,7 @@ class Marker(wx.Panel):
 
     def __init__(self, parent):
         super().__init__(parent)
-        self.accent = DARK["accent"]
+        self.accent = THEME["accent"]
         self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
         self.Bind(wx.EVT_PAINT, self.on_paint)
 

@@ -1,7 +1,7 @@
 """Soru, hata ve yazı isteme kutuları."""
 import wx
 
-from ui.theme import DARK as theme
+from ui.theme import THEME as theme
 from ui.theme import round_corners
 from ui.widgets import FlatButton, ui_font
 
