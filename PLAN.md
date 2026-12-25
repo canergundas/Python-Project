@@ -69,7 +69,6 @@ ui/result_list.py    B    arama kutulu pencerelerin ortak kabuğu ve listesi
 ui/quick_find.py     B    Ctrl+K penceresi
 ui/trash_dialog.py   B    çöp kutusu
 ui/dialogs.py        B    menü, soru ve hata kutusu
-ui/board.py          B    eski pano; bağlı değil, yerini veritabanı görünümü aldı
 gunluk/                   yapılanların günlük kaydı
 tests/__init__.py         boş dosya, testlerin bulunması için gerekli
 tests/test_document.py  test_styles.py  test_markdown.py  test_editor.py  test_history.py

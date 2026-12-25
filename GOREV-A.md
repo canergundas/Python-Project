@@ -18,6 +18,15 @@
 - [ ] B'nin menüsüne bağlanacaklar: geri al / yinele, Markdown dışa aktarma, koyu tema
 - [ ] Bütün A dosyalarını satır satır anlatabilme
 
+## Arka uçtan gelenler
+
+Verisi ve testleri hazır, arayüze bağlanacak olanlar. Bağlananı işaretleyin.
+
+- [ ] **Sayfa simgesi:** `store.icons()` → `{id: emoji}`, `store.set_icon(id, emoji)`; boş yazı simgeyi kaldırır
+- [ ] **Son açılanlar:** sayfa açılınca `store.mark_opened(id)`; Ctrl+K boşken `store.recent()` → `(id, ad)` listesi. Program kapanınca da hatırlanır, `visited` ise unutulur
+- [ ] **Ayrıntılı arama:** `store.find(yazı)` → `(id, ad, bulunan satır, düzenlenme zamanı)`. Adında geçenler önce gelir. Zaman ISO yazısıdır, eski sayfalarda boştur
+- [ ] **Mac:** `ui/history_dialog.py` içindeki `ctypes.windll` yalnızca Windows'ta var; Linux'ta sürüm geçmişi açılırken hata veriyor, Caner'in Mac'inde de verir
+
 ## Elle deneme
 
 | Yapılacak | Beklenen |
