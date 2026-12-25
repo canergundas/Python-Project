@@ -46,6 +46,7 @@ core/document.py     A    blok işlemleri, geri al
 core/styles.py       A    yazı biçimleri (kalın, italik...)
 core/markdown.py     A    Markdown'a ve Markdown'dan çevirme
 core/database.py     A    veritabanı: özellikler, filtre, sıralama
+core/links.py        A    sayfa bağlantıları
 core/history.py      A    sayfanın eski sürümleri
 core/store.py        B    veritabanı, arama
 ui/editor.py         A    blokları dizer, klavye ve odak

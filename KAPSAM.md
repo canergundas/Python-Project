@@ -46,7 +46,7 @@ Markdown'da karşılığı olmayanlar dışa aktarınca kaybolur: altı çizili,
 | Çöp kutusu, geri yükleme | `GOREV-B.md` | ◐ |
 | Sayfa simgesi, favoriler, son açılanlar, sayfa çoğaltma | Sonra | ◐ |
 | Hızlı geçiş (Ctrl+K), ileri/geri, üst sayfa yolu | Sonra | ◐ |
-| `[[` ile sayfa bağlantısı ve geri bağlantılar | Sonra | ◐ |
+| `[[` ile sayfa bağlantısı ve geri bağlantılar | A yazdı, pencereye B bağlayacak | ◐ |
 | Markdown içe/dışa aktarma | Dönüştürücü A'da, menü B'de | ◐ |
 | Sürüm geçmişi | Son 100 sürüm, süre sınırı yok; menüye bağlaması B'de | ◐ |
 
@@ -62,7 +62,7 @@ Markdown'da karşılığı olmayanlar dışa aktarınca kaybolur: altı çizili,
 
 ## Bölüm 6: Ek bloklar (süre kalırsa)
 
-Basit tablo, görsel, içindekiler tablosu.
+İçindekiler `/` menüsünde ✔. Basit tablo ve görsel duruyor.
 
 ## Yapılmayacaklar
 

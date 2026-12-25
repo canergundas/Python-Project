@@ -10,6 +10,7 @@ Bu bölüm A'nın her gönderiminde yenilenir. Eski kayıtlar `gunluk/` klasör�
 - **Düzenleme:** blok seçme, kopyala/yapıştır, çoğaltma, renk, ⋮⋮ menüsü
 - **Yazı:** kalın, italik, altı ve üstü çizili, kod, tıklanabilir web adresi
 - **Markdown:** `from_markdown(text)` eklendi, artık içe aktarma da yapılabilir
+- **Sayfa bağlantıları (yeni):** `[[` ile bağlantı, `/` menüsünden alt sayfa ve içindekiler. Pencereye bağlanması 6. iş
 - **Veritabanı (yeni):** bir sayfa tablo, liste ya da pano olabiliyor; alt sayfaları satır oluyor. Pencereye bağlanması 5. iş
 - **Sürüm geçmişi (yeni):** sayfanın eski hâllerini saklar, eskisine döner. Pencereye bağlanması 4. iş
 - **Sözleşme:** `Block.extra()` ve `Block.load(...)` eklendi (`PLAN.md` bölüm 5)
@@ -22,12 +23,12 @@ Bu bölüm A'nın her gönderiminde yenilenir. Eski kayıtlar `gunluk/` klasör�
 | `core/markdown.py` | `to_markdown` ve `from_markdown`; menüye bağlayacaksın |
 | `core/history.py`, `ui/history_dialog.py` | Kaç dakikada bir sürüm açıldığı ve `HistoryDialog`; menüye bağlayacaksın |
 | `ui/database_view.py` | `DatabaseView(parent, store, on_open, on_change)`, `show(page_id)` ve `commit()`. `Store`'dan yalnızca `add_page`, `rename_page`, `trash_page` ve `db` kullanır |
-| `ui/theme.py` | `LIGHT` ve `DARK` renkleri. Çini tasarımı uygulanıyor, renkler değişecek |
+| `ui/theme.py` | `LIGHT` ve `DARK` renkleri. Şu an Çini renkleri var ama **değişecek**: görünüş Notion'un koyu temasına çevriliyor |
 | `KAPSAM.md` | Notion'un hangi özelliklerini yapıyoruz, hangilerini yapmıyoruz |
 
 **Sana düşen:** Önce 1. iş (`extra` sütunu); o bitene kadar girinti, renk ve kalın/italik sayfa yeniden açılınca kayboluyor. Hemen ardından "Düzeltilecek hatalar", ilk ikisi yanlış sayfayı silebiliyor ya da yazıyı ezebiliyor.
 
-**A'da yapılıyor (sen başlama):** sayfa bağlantıları (`[[`) ve geri bağlantılar. Kendi dosyalarında yazılıyor; pencereye nasıl bağlanacağı bitince burada yazacak.
+**A'da yapılıyor (sen başlama):** Notion görünüşü. Bitince burada yazacak.
 
 **Denenmeyen:** Editör yalnızca Windows'ta çalıştırıldı. Mac'te açarsan gördüğün farkları yaz.
 
@@ -46,7 +47,7 @@ git merge origin/a/notion-kapsam
 
 ## Kararlar
 
-- **Tasarım: Çini.** Lacivert kenar çubuğu, turkuaz işaretler, kırmızı alıntı çizgisi, tırnaklı başlıklar. Renkleri A `ui/theme.py` içinde hazırlıyor; kenar çubuğu, pano ve pencere bunları kullanacak. Kendi renginizi yazmayın, dosya gelene kadar 1. ve 3. işle ilerleyin.
+- **Tasarım: Notion'un koyu teması.** Çini'den vazgeçildi. Renkleri ve ölçüleri A `ui/theme.py` içinde hazırlıyor; kenar çubuğu, pano ve pencere bunları kullanacak. Kendi renginizi yazmayın ve görünüşe başlamayın; dosya gelene kadar 1. işle ve hatalarla ilerleyin.
 - **Masaüstü, internetsiz, tek kullanıcı.** Hesap, paylaşım, yorum ve yapay zekâ yok. Tam liste: `KAPSAM.md`.
 - **Yazı biçimi ve renk A'nın verisi.** `Store` bunları okumadan `extra` sütununda saklar.
 - **Veritabanı, sürüm geçmişi ve sayfa bağlantıları A'da.** Kendi tablolarını kendileri kurar, `Store` değişmez.
@@ -84,7 +85,7 @@ Her düzeltmenin `core/` tarafında testi olsun.
 - [ ] **Markdown dışa aktar:** `to_markdown(title, blocks)` metin döndürür; `wx.FileDialog` ile `.md` olarak UTF-8 kaydedin
 - [ ] **Markdown içe aktar:** `from_markdown(text)` blok listesi döndürür; yeni sayfa açıp `save_blocks` ile yazın
 - [ ] **Koyu tema:** `editor.set_theme(DARK)` ya da `LIGHT` (`ui/theme.py`). Pencerenin geri kalanı da renklerini buradan alır
-- [ ] **Çini tasarımı:** A'nın renkleri gelince kenar çubuğu, arama kutusu, düğmeler ve panoya uygulayın
+- [ ] **Notion görünüşü:** A'nın renkleri gelince kenar çubuğu, arama kutusu, düğmeler ve panoya uygulayın
 
 ## 3. Sayfalar için yeni Store fonksiyonları
 
@@ -132,6 +133,16 @@ Deneme: bir sayfaya yazın, hepsini silin, eski sürüme dönün, programı kapa
 - [ ] Sizin `ui/board.py` panonuz şimdilik kalsın. Bu bağlanınca ikisini karşılaştırıp birini seçeceğiz
 
 Deneme: sayfayı veritabanına çevirin, iki satır ekleyin, tarih yazın, panoda kart taşıyın, kapatıp açın; hepsi durmalı.
+
+## 6. Sayfa bağlantılarını bağlama
+
+1. iş bittikten sonra; bağlantının hedefi `extra` sütununda durur.
+
+- [ ] Editörü `Editor(parent, on_change, pages)` ile kurun. `pages` üç fonksiyonu olan bir nesnedir, pencerenin kendisi olabilir:
+  - `page_titles()` silinmemiş sayfaları `{id: ad}` olarak verir
+  - `open_page(id)` sayfayı açar ve ağaçta seçer
+  - `create_page(title)` açık sayfanın altına sayfa ekler, ağacı yeniler, id döndürür. Açık sayfayı yeniden yüklemez
+- [ ] Sayfanın altında "Bu sayfaya bağlantı verenler": `core.links.backlinks(self.store.db, page_id)` → `(id, ad)` listesi
 
 ## Sunumda size gelebilecek sorular
 
