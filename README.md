@@ -1,2 +1,94 @@
-# Python-Project
-Python Project Notion Clone
+# Notion Klon
+
+Python, `wxPython` ve `sqlite3` ile geliştirilmiş, iç içe sayfalara ve blok tabanlı içerik yapısına sahip masaüstü not uygulaması.
+
+## Gereksinimler
+
+- **Python 3.11+** (`wxPython 4.4.0` Python 3.11–3.15 destekler)
+- `wxPython==4.4.0` (kurulacak tek uygulama kütüphanesi; `sqlite3` ve `unittest` Python ile gelir)
+
+## Kurulum
+
+### macOS / Linux
+
+```bash
+git clone https://github.com/canergundas/Python-Project.git
+cd Python-Project
+python3 -m venv .venv
+.venv/bin/python -m pip install wxPython==4.4.0
+```
+
+### Windows (PowerShell)
+
+```powershell
+git clone https://github.com/canergundas/Python-Project.git
+cd Python-Project
+py -3 -m venv .venv
+.venv\Scripts\python -m pip install wxPython==4.4.0
+```
+
+## Çalıştırma
+
+Varsayılan veritabanı kullanıcı klasöründe `NotionKlon/notlar.db` olarak oluşturulur:
+
+```bash
+# macOS / Linux
+.venv/bin/python main.py
+
+# Windows
+.venv\Scripts\python main.py
+```
+
+Deneme veya demo için farklı bir `.db` dosyası verebilirsiniz:
+
+```bash
+.venv/bin/python demo_data.py demo.db
+.venv/bin/python main.py demo.db
+```
+
+## Otomatik Testler
+
+```bash
+# macOS / Linux
+.venv/bin/python -m unittest -v
+
+# Windows
+.venv\Scripts\python -m unittest -v
+```
+
+## Özellikler
+
+- **İç içe sayfalar:** Sayfa ekleme, alt sayfa ekleme, adlandırma, sürükle-bırak ile taşıma ve onaylı silme.
+- **Otomatik kayıt:** Son tuştan 0,8 saniye sonra otomatik kaydeder; sayfa değiştirirken ve pencere kapanırken beklemeden kaydeder. Kilitli/hatalı kayıtta yazıyı ekranda korur ve yeniden dener.
+- **Türkçe uyumlu arama:** `İ`, `I`, `ı` harflerini doğru eşleştirir (`ISI` ↔ `ısı`, `İstanbul` ↔ `istanbul`), özel karakterleri (`%50`) düz yazı gibi arar ve aramadan önce bekleyen değişiklikleri kaydeder.
+- **Pano (Kanban):** Açık sayfanın alt sayfalarını `Yapılacak`, `Sürüyor`, `Bitti` sütunlarında kart olarak gösterir; sürükle-bırak ile durum değiştirir, karttan editöre geçip geri dönmeyi destekler.
+- **Çöp Kutusu:** Silinen sayfalar alt sayfalarıyla birlikte çöp kutusuna taşınır; geri yüklenebilir (üst sayfası çöpteyse en üste gelir) veya onayla kalıcı olarak silinebilir.
+- **Menü ve kısayollar:** Yeni Sayfa (`Ctrl/⌘+N`), Yeni Alt Sayfa (`Ctrl/⌘+Shift+N`), Çöp Kutusu, Geri Al (`Ctrl/⌘+Z`), Yinele (`Ctrl/⌘+Shift+Z`), Ara (`Ctrl/⌘+F`), Çıkış (`Ctrl/⌘+Q`).
+
+## Paketleme (PyInstaller)
+
+PyInstaller yalnızca paketlerken kurulur:
+
+```bash
+.venv/bin/python -m pip install pyinstaller
+```
+
+### Windows (`.exe`)
+
+```powershell
+.venv\Scripts\pyinstaller --onefile --windowed --name NotionKlon main.py
+```
+
+Çıktı `dist\NotionKlon.exe` olarak üretilir.
+
+### macOS (`.app`)
+
+```bash
+.venv/bin/pyinstaller --onedir --windowed --name NotionKlon main.py
+```
+
+Çıktı `dist/NotionKlon.app` olarak üretilir.
+
+## Bilinen Sınırlar
+
+- Birden çok blok birlikte seçilemez, çünkü her blok ayrı bir metin kutusudur.
