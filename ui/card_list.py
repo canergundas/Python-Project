@@ -1,67 +1,124 @@
-"""Satırlarını kart olarak çizen liste: veritabanının liste ve pano görünümü, sürüm geçmişi."""
+"""Satırlarını kendi çizen liste: panonun kartları, liste görünümü ve sürüm geçmişi."""
 import wx
 
-from ui.theme import BODY_FONT, GAP, LIGHT, color_scrollbar, face
+from ui.theme import DARK, GAP, color_scrollbar
+from ui.widgets import draw_icon, draw_round, draw_tag, draw_text, tag_width, ui_font
 
-LINE_HEIGHT = 22
-
-
-def draw_text(dc, text, rect):
-    """Yazıyı dikeyde ortalar; sığmazsa sonunu … ile kısaltır."""
-    text = wx.Control.Ellipsize(text, dc, wx.ELLIPSIZE_END, rect.width, wx.ELLIPSIZE_FLAGS_NONE)
-    dc.DrawLabel(text, rect, wx.ALIGN_CENTRE_VERTICAL)
-
-
-def draw_tag(dc, text, rect, color):
-    """Yazıyı renkli etiket olarak çizer."""
-    width = min(dc.GetTextExtent(text).width + 12, rect.width)
-    dc.SetPen(wx.TRANSPARENT_PEN)
-    dc.SetBrush(wx.Brush(color))
-    dc.DrawRectangle(rect.x, rect.y + 2, width, rect.height - 4)
-    draw_text(dc, text, wx.Rect(rect.x + 6, rect.y, width - 12, rect.height))
+LINE_HEIGHT = 24
+FLAT_HEIGHT = 34
 
 
 class CardList(wx.VListBox):
-    """cards: (başlık, [(değer yazısı, etiket rengi ya da "")]) listesi."""
+    """cards: (başlık, [(değer yazısı, etiket rengi ya da "")]) listesi.
 
-    def __init__(self, parent, cards):
+    flat: kart yerine düz satır, değerler sağda. add: sonda "+ Yeni sayfa" satırı. icon: başlığın simgesi."""
+
+    def __init__(self, parent, cards, flat=False, add=False, icon="page", back="back"):
         super().__init__(parent, style=wx.BORDER_NONE)
-        self.cards = cards
-        self.theme = LIGHT
-        self.title_font = wx.Font(wx.FontInfo(10).FaceName(face(BODY_FONT)).Bold())
-        self.value_font = wx.Font(wx.FontInfo(9).FaceName(face(BODY_FONT)))
-        self.SetItemCount(len(cards))
+        self.cards, self.flat, self.icon, self.back = cards, flat, icon, back
+        self.theme = DARK
+        self.hovered = wx.NOT_FOUND
+        self.SetItemCount(len(cards) + add)
+        self.Bind(wx.EVT_MOTION, lambda event: self.set_hovered(event, self.row_at(event.GetPosition())))
+        self.Bind(wx.EVT_LEAVE_WINDOW, lambda event: self.set_hovered(event, wx.NOT_FOUND))
 
     def set_theme(self, theme):
         self.theme = theme
-        self.SetBackgroundColour(theme["column"])
+        self.set_drop(False)
         color_scrollbar(self, theme)
+
+    def set_drop(self, active):
+        """Sürüklenen kart bu sütunun üstündeyken zemini renklenir."""
+        self.SetBackgroundColour(self.theme["drop" if active else self.back])
         self.Refresh()
 
+    def set_hovered(self, event, n):
+        event.Skip()
+        if n != self.hovered:
+            self.hovered = n
+            self.Refresh()
+
     def row_at(self, point):
-        """Noktadaki kartın sırası ya da wx.NOT_FOUND. (VListBox'ın HitTest'i satır değil, pencere bölgesi verir.)"""
+        """Noktadaki satırın sırası ya da wx.NOT_FOUND. (VListBox'ın HitTest'i satır değil, pencere bölgesi verir.)"""
         return self.VirtualHitTest(point[1])
 
     def OnMeasureItem(self, n):
-        return GAP + 12 + LINE_HEIGHT * (1 + len(self.cards[n][1]))
+        if self.flat or n == len(self.cards):
+            return FLAT_HEIGHT
+        return GAP + 16 + LINE_HEIGHT * (1 + len(self.cards[n][1]))
 
     def OnDrawBackground(self, dc, rect, n):
-        """Kartın zemini; üstte ve yanlarda sütunun rengi görünür."""
-        dc.SetPen(wx.Pen(self.theme["accent" if self.IsSelected(n) else "line"]))
-        dc.SetBrush(wx.Brush(self.theme["select" if self.IsSelected(n) else "card"]))
-        dc.DrawRectangle(rect.x + GAP, rect.y + GAP, rect.width - 2 * GAP, rect.height - GAP)
+        pass    # zemini OnDrawItem çizer
 
     def OnDrawItem(self, dc, rect, n):
-        title, values = self.cards[n]
-        line = wx.Rect(rect.x + GAP + 10, rect.y + GAP + 6, rect.width - 2 * GAP - 20, LINE_HEIGHT)
-        dc.SetFont(self.title_font)
-        dc.SetTextForeground(self.theme["card_text"])
-        draw_text(dc, title, line)
-        dc.SetFont(self.value_font)
+        theme, lit = self.theme, n == self.hovered or self.IsSelected(n)
+        if n == len(self.cards):
+            if lit:
+                draw_round(dc, rect, 6, theme["hover"])
+            draw_icon(dc, "add", wx.Rect(rect.x + 8, rect.y, 18, rect.height), theme["faint"])
+            dc.SetFont(ui_font())
+            draw_text(dc, "Yeni sayfa", wx.Rect(rect.x + 32, rect.y, rect.width - 32, rect.height))
+        elif self.flat:
+            if lit:
+                draw_round(dc, rect, 6, theme["hover"])
+            self.draw_flat(dc, wx.Rect(rect.x + 8, rect.y, rect.width - 16, rect.height), *self.cards[n])
+        else:
+            card = wx.Rect(rect.x, rect.y, rect.width, rect.height - GAP)
+            draw_round(dc, card, 8, theme["hover" if lit else "card"], theme["accent" if self.IsSelected(n) else "line"])
+            self.draw_card(dc, wx.Rect(card.x + 10, card.y + 8, card.width - 20, LINE_HEIGHT), *self.cards[n])
+
+    def draw_title(self, dc, title, line):
+        x = 0
+        if self.icon:
+            draw_icon(dc, self.icon, wx.Rect(line.x, line.y, 18, line.height), self.theme["faint"])
+            x = 24
+        dc.SetFont(ui_font(weight=500 if self.flat else 600))
+        dc.SetTextForeground(self.theme["text"])
+        draw_text(dc, title, wx.Rect(line.x + x, line.y, line.width - x, line.height))
+
+    def draw_card(self, dc, line, title, values):
+        self.draw_title(dc, title, line)
         for text, color in values:
             line.y += LINE_HEIGHT
-            dc.SetTextForeground(self.theme["card_text" if color or self.IsSelected(n) else "faint"])
-            if color:
-                draw_tag(dc, text, line, self.theme[color])
-            else:
-                draw_text(dc, text, line)
+            self.draw_value(dc, text, color, line)
+
+    def draw_flat(self, dc, line, title, values):
+        """Değerler sağdan sola dizilir, kalan yer başlığındır."""
+        dc.SetFont(ui_font(9))
+        for text, color in reversed(values):
+            width = tag_width(dc, text)
+            if line.width - width < 160:    # dar pencerede başlığa yer kalsın
+                break
+            self.draw_value(dc, text, color, wx.Rect(line.x + line.width - width, line.y, width, line.height))
+            line.width -= width + 6
+        self.draw_title(dc, title, line)
+
+    def draw_value(self, dc, text, color, line):
+        dc.SetFont(ui_font(9))
+        if color:
+            draw_tag(dc, text, line, self.theme[color], self.theme["text"])
+        else:
+            dc.SetTextForeground(self.theme["soft"])
+            draw_text(dc, text, line)
+
+
+class ColumnHeading(wx.Panel):
+    """Pano sütununun başlığı: seçeneğin renkli etiketi ve kart sayısı."""
+
+    def __init__(self, parent, name, color, count):
+        super().__init__(parent, size=(-1, 32))
+        self.name, self.color, self.count = name, color, count
+        self.theme = DARK
+        self.Bind(wx.EVT_PAINT, self.on_paint)
+
+    def set_theme(self, theme):
+        self.theme = theme
+        self.SetBackgroundColour(theme["back"])
+
+    def on_paint(self, event):
+        dc = wx.PaintDC(self)
+        dc.SetFont(ui_font())
+        width, height = self.GetClientSize()
+        used = draw_tag(dc, self.name, wx.Rect(0, 0, width - 40, height), self.theme[self.color], self.theme["text"])
+        dc.SetTextForeground(self.theme["faint"])
+        draw_text(dc, str(self.count), wx.Rect(used + 8, 0, 32, height))
