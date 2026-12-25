@@ -25,7 +25,7 @@ Web'in tek belirgin üstünlüğü görünüm. Karşılığında projenin en ön
 
 ## 2. Kapsam
 
-Notion'un özelliklerinin tam listesi, hangilerini yaptığımız ve yapmayacaklarımız: [KAPSAM.md](KAPSAM.md). Bölüm 1-3 A'nın, Bölüm 4 B'nin işi. Bölüm 5 (veritabanı) iki kısım birleşince başlar.
+Notion'un özelliklerinin tam listesi, hangilerini yaptığımız ve yapmayacaklarımız: [KAPSAM.md](KAPSAM.md). Bölüm 1-3 A'nın, Bölüm 4 B'nin işi. Bölüm 5'i (veritabanı) A yazdı, pencereye B bağlar.
 
 ## 3. Kullanılan araçlar
 
@@ -45,12 +45,14 @@ main.py              B    uygulamayı başlatır
 core/document.py     A    blok işlemleri, geri al
 core/styles.py       A    yazı biçimleri (kalın, italik...)
 core/markdown.py     A    Markdown'a ve Markdown'dan çevirme
+core/database.py     A    veritabanı: özellikler, filtre, sıralama
 core/history.py      A    sayfanın eski sürümleri
 core/store.py        B    veritabanı, arama
 ui/editor.py         A    blokları dizer, klavye ve odak
 ui/block_row.py      A    tek bloğun görünümü
 ui/slash_menu.py     A    "/" menüsü
 ui/block_menu.py     A    ⋮⋮ menüsü
+ui/database_view.py  A    tablo, liste ve pano görünümleri
 ui/history_dialog.py A    sürüm geçmişi penceresi
 ui/theme.py          A    açık ve koyu renkler; bütün pencereler buradan alır
 ui/main_frame.py     B    ana pencere, otomatik kayıt
@@ -58,7 +60,8 @@ ui/sidebar.py        B    sayfa ağacı, arama kutusu
 ui/board.py          B    pano (Aşama 4)
 gunluk/                   yapılanların günlük kaydı
 tests/__init__.py         boş dosya, testlerin bulunması için gerekli
-tests/test_document.py  test_styles.py  test_markdown.py  test_editor.py  test_history.py   A
+tests/test_document.py  test_styles.py  test_markdown.py  test_editor.py  test_history.py
+tests/test_database.py  test_database_view.py    A
 tests/test_store.py                              B
 ```
 

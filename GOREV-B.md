@@ -10,6 +10,7 @@ Bu bölüm A'nın her gönderiminde yenilenir. Eski kayıtlar `gunluk/` klasör�
 - **Düzenleme:** blok seçme, kopyala/yapıştır, çoğaltma, renk, ⋮⋮ menüsü
 - **Yazı:** kalın, italik, altı ve üstü çizili, kod, tıklanabilir web adresi
 - **Markdown:** `from_markdown(text)` eklendi, artık içe aktarma da yapılabilir
+- **Veritabanı (yeni):** bir sayfa tablo, liste ya da pano olabiliyor; alt sayfaları satır oluyor. Pencereye bağlanması 5. iş
 - **Sürüm geçmişi (yeni):** sayfanın eski hâllerini saklar, eskisine döner. Pencereye bağlanması 4. iş
 - **Sözleşme:** `Block.extra()` ve `Block.load(...)` eklendi (`PLAN.md` bölüm 5)
 
@@ -20,12 +21,13 @@ Bu bölüm A'nın her gönderiminde yenilenir. Eski kayıtlar `gunluk/` klasör�
 | `core/document.py` | Yalnızca `Block` sınıfı: `extra()` ve `load()`. Kaydederken bunları kullanacaksın |
 | `core/markdown.py` | `to_markdown` ve `from_markdown`; menüye bağlayacaksın |
 | `core/history.py`, `ui/history_dialog.py` | Kaç dakikada bir sürüm açıldığı ve `HistoryDialog`; menüye bağlayacaksın |
+| `ui/database_view.py` | `DatabaseView(parent, store, on_open, on_change)`, `show(page_id)` ve `commit()`. `Store`'dan yalnızca `add_page`, `rename_page`, `trash_page` ve `db` kullanır |
 | `ui/theme.py` | `LIGHT` ve `DARK` renkleri. Çini tasarımı uygulanıyor, renkler değişecek |
 | `KAPSAM.md` | Notion'un hangi özelliklerini yapıyoruz, hangilerini yapmıyoruz |
 
 **Sana düşen:** Önce 1. iş (`extra` sütunu); o bitene kadar girinti, renk ve kalın/italik sayfa yeniden açılınca kayboluyor. Hemen ardından "Düzeltilecek hatalar", ilk ikisi yanlış sayfayı silebiliyor ya da yazıyı ezebiliyor.
 
-**A'da yapılıyor (sen başlama):** veritabanı görünümleri, sayfa bağlantıları (`[[`) ve geri bağlantılar. Kendi dosyalarında yazılıyor; pencereye nasıl bağlanacağı bitince burada yazacak.
+**A'da yapılıyor (sen başlama):** sayfa bağlantıları (`[[`) ve geri bağlantılar. Kendi dosyalarında yazılıyor; pencereye nasıl bağlanacağı bitince burada yazacak.
 
 **Denenmeyen:** Editör yalnızca Windows'ta çalıştırıldı. Mac'te açarsan gördüğün farkları yaz.
 
@@ -117,6 +119,19 @@ with HistoryDialog(self, self.history, self.current_page_id) as dialog:
 ```
 
 Deneme: bir sayfaya yazın, hepsini silin, eski sürüme dönün, programı kapatıp açın; yazı durmalı.
+
+## 5. Veritabanını bağlama
+
+1. iş ve "Düzeltilecek hatalar" bittikten sonra. Tabloları `DatabaseView` kendisi kurar, `Store` değişmez.
+
+- [ ] Editörün yanına, gizli: `self.database_view = DatabaseView(parent, self.store, self.open_page, on_change)`. `on_change` sayfa ağacını yeniler ama açık sayfayı yeniden yüklemez
+- [ ] Sayfa açılınca: `self.database_view.data.load(page_id)` `None` değilse editör yerine `DatabaseView` görünür ve `show(page_id)` çağrılır
+- [ ] Sayfa menüsüne "Veritabanına çevir": `self.database_view.data.save(page_id, Database.new())`, sonra sayfa yeniden açılır
+- [ ] Sayfa menüsüne "Normal sayfaya çevir": **önce onay sorun**, sonra `data.remove(page_id)`. Satırlar sayfa olarak kalır ama Durum, Tarih gibi bütün değerleri silinir
+- [ ] Pencere kapanmadan ve başka sayfaya geçmeden önce `self.database_view.commit()`; yoksa yarım yazılmış hücre kaybolur
+- [ ] Sizin `ui/board.py` panonuz şimdilik kalsın. Bu bağlanınca ikisini karşılaştırıp birini seçeceğiz
+
+Deneme: sayfayı veritabanına çevirin, iki satır ekleyin, tarih yazın, panoda kart taşıyın, kapatıp açın; hepsi durmalı.
 
 ## Sunumda size gelebilecek sorular
 

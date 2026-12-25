@@ -50,11 +50,11 @@ Markdown'da karşılığı olmayanlar dışa aktarınca kaybolur: altı çizili,
 | Markdown içe/dışa aktarma | Dönüştürücü A'da, menü B'de | ◐ |
 | Sürüm geçmişi | Son 100 sürüm, süre sınırı yok; menüye bağlaması B'de | ◐ |
 
-## Bölüm 5: Veritabanı (birleştirmeden sonra)
+## Bölüm 5: Veritabanı (A yazdı, pencereye B bağlayacak)
 
 | Notion'daki özellik | Bizde | Durum |
 |---|---|---|
-| Pano görünümü | Alt sayfalar kart olur | ◐ |
+| Pano görünümü | Alt sayfalar kart olur; editör tarafı hazır, pencereye bağlaması B'de | ◐ |
 | Tablo ve liste görünümü | Aynı kayıtların diğer görünümleri | ◐ |
 | Özellikler: metin, sayı, seçim, tarih, kutu | Bu beşi | ◐ |
 | Filtre, sıralama, gruplama | Tek koşullu | ◐ |
