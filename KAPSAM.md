@@ -2,7 +2,7 @@
 
 Kaynak: Notion yardım merkezi, 25 Aralık 2026'da tarayıcıda incelendi (sayfalar en altta).
 
-**Seçim ölçütü:** Tek kişinin bilgisayarında, internetsiz, saf Python ile çalışabilen ve sunumda satır satır anlatılabilen özellikler. Durum: ✔ hazır, ◐ sırada, ✘ yapılmayacak.
+**Seçim ölçütü:** Tek kişinin bilgisayarında, internetsiz, saf Python ile çalışabilen ve sunumda satır satır anlatılabilen özellikler. Durum: ✔ hazır, ◐ verisi ve testleri hazır, arayüze bağlanacak, ✘ yapılmayacak.
 
 ## Bölüm 1: Blok türleri ve iç içe yapı (A)
 
@@ -42,27 +42,33 @@ Markdown'da karşılığı olmayanlar dışa aktarınca kaybolur: altı çizili,
 
 | Notion'daki özellik | Bizde | Durum |
 |---|---|---|
-| İç içe sayfalar, sürükleyerek taşıma, arama | `GOREV-B.md` | ◐ |
-| Çöp kutusu, geri yükleme | `GOREV-B.md` | ◐ |
-| Sayfa simgesi, favoriler, son açılanlar, sayfa çoğaltma | Sonra | ◐ |
-| Hızlı geçiş (Ctrl+K), ileri/geri, üst sayfa yolu | Sonra | ◐ |
-| `[[` ile sayfa bağlantısı ve geri bağlantılar | A yazdı, pencereye B bağlayacak | ◐ |
-| Markdown içe/dışa aktarma | Dönüştürücü A'da, menü B'de | ◐ |
-| Sürüm geçmişi | Son 100 sürüm, süre sınırı yok; menüye bağlaması B'de | ◐ |
+| İç içe sayfalar, sürükleyerek taşıma, arama | Aynı | ✔ |
+| Çöp kutusu, geri yükleme | Aynı | ✔ |
+| Favoriler, sayfa çoğaltma | Aynı | ✔ |
+| Sayfa simgesi, kapanınca da hatırlanan son açılanlar, bulunan satırı gösteren arama | `core/store.py` | ◐ |
+| Yedek | Her gün bir kopya, son 7 gün (`core/backup.py`) | ◐ |
+| Hızlı geçiş (Ctrl+K), ileri/geri, üst sayfa yolu | Aynı | ✔ |
+| `[[` ile sayfa bağlantısı ve geri bağlantılar | Aynı | ✔ |
+| Markdown içe/dışa aktarma | "⋯" menüsünde | ✔ |
+| Sürüm geçmişi | Son 100 sürüm, süre sınırı yok | ✔ |
 
-## Bölüm 5: Veritabanı (A yazdı, pencereye B bağlayacak)
+## Bölüm 5: Veritabanı
 
 | Notion'daki özellik | Bizde | Durum |
 |---|---|---|
-| Pano görünümü | Alt sayfalar kart olur; editör tarafı hazır, pencereye bağlaması B'de | ◐ |
-| Tablo ve liste görünümü | Aynı kayıtların diğer görünümleri | ◐ |
-| Özellikler: metin, sayı, seçim, tarih, kutu | Bu beşi | ◐ |
-| Filtre, sıralama, gruplama | Tek koşullu | ◐ |
+| Pano görünümü | Alt sayfalar kart olur | ✔ |
+| Tablo ve liste görünümü | Aynı kayıtların diğer görünümleri | ✔ |
+| Takvim ve galeri görünümü | `core/database.py` | ◐ |
+| Özellikler: metin, sayı, seçim, tarih, kutu | Bu beşi | ✔ |
+| Çoklu seçim | `core/database.py` | ◐ |
+| Filtre, sıralama, gruplama | Tek koşullu | ✔ |
+| Birden çok filtre ve sıralama | `core/database.py` | ◐ |
+| CSV içe ve dışa aktarma | `core/csv_file.py` | ◐ |
 | İlişki, rollup, formül, zaman çizelgesi, grafik | | ✘ |
 
 ## Bölüm 6: Ek bloklar (süre kalırsa)
 
-İçindekiler `/` menüsünde ✔. Basit tablo ve görsel duruyor.
+İçindekiler `/` menüsünde ✔. Basit tablo (`core/table.py`) ve görsel (`core/images.py`) ◐.
 
 ## Yapılmayacaklar
 
