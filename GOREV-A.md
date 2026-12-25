@@ -33,6 +33,7 @@
 | Açılır listeyi okundan kapat | Altındaki bloklar gizlenir |
 | Yazı seçip Ctrl+B, sonra `**kalın**` yaz | İkisi de kalın olur, işaretler silinir |
 | Yazıdaki web adresine tıkla | Tarayıcıda açılır |
+| AltGr ile `@ # { €` yaz | Harfler çıkar, blok değişmez |
 
 ## Sunumda size gelebilecek sorular
 
