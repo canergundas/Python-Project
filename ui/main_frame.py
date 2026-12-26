@@ -188,9 +188,8 @@ class MainFrame(wx.Frame):
         )
 
     def commit(self):
-        """A half-typed cell or property must not be lost."""
-        self.database_view.commit()
-        self.editor.commit()
+        """A half-typed cell or property must not be lost; returns False if saving one failed."""
+        return self.database_view.commit() and self.editor.commit()
 
     def backlinks(self):
         return backlinks(self.store.db, self.current_page_id)
@@ -261,8 +260,7 @@ class MainFrame(wx.Frame):
 
         If it cannot be opened, the old page stays on the screen and it returns False.
         """
-        self.commit()
-        if not self.save_now():
+        if not self.commit() or not self.save_now():
             return False
         try:
             titles = self.page_titles()
@@ -298,8 +296,10 @@ class MainFrame(wx.Frame):
             self.place += 1
             self.visited[self.place :] = [page_id]
         if page_id is not None:  # also when going back or forward
-            self.settings.set("page", page_id)
-            self.store.mark_opened(page_id)
+            # The page is already on the screen; at worst the next start opens an older one
+            with suppress(StoreError):
+                self.settings.set("page", page_id)
+                self.store.mark_opened(page_id)
         self.sidebar.list.show_current(page_id)
         self._show_path()
         return True
@@ -395,23 +395,41 @@ class MainFrame(wx.Frame):
 
         Each part takes its color when it is created.
         """
-        self.commit()
-        if not self.save_now():
+        if not self.commit() or not self.save_now():
             return
-        self.settings.set(
-            "theme", "light" if self.settings.get("theme", "dark") == "dark" else "dark"
-        )
+        try:
+            self.settings.set(
+                "theme", "light" if self.settings.get("theme", "dark") == "dark" else "dark"
+            )
+        except StoreError as err:
+            show_error(self, f"Could not change the theme: {err}")
+            return
         self._remember()
         frame = MainFrame(self.store)
+        frame.continue_from(self)
         frame.SetRect(self.GetRect())
         frame.Maximize(self.IsMaximized())
         frame.Show()
         self.Destroy()
 
+    def continue_from(self, old):
+        """Takes over the open page of the old window with its undo steps and visited pages."""
+        if self.current_page_id != old.current_page_id:
+            self.open_page(old.current_page_id)
+        self.visited, self.place = old.visited, old.place
+        if old.document:
+            self.document = old.document
+            self.editor.show(self.document, self.title)
+        self._show_path()  # the back and forward buttons
+
     def _remember(self):
-        """Saves the open branches and the sidebar width for the next start."""
-        self.settings.set("open", list(self.sidebar.list.open))
-        self.settings.set("sidebar", self.sidebar.GetSize().width)
+        """Saves the open branches and the sidebar width for the next start.
+
+        If that fails they are lost, which must not keep the window from closing.
+        """
+        with suppress(StoreError):
+            self.settings.set("open", list(self.sidebar.list.open))
+            self.settings.set("sidebar", self.sidebar.GetSize().width)
 
     def open_search(self):
         if not self.save_now():  # so that the latest text is searched too
@@ -423,13 +441,14 @@ class MainFrame(wx.Frame):
             self.open_page(page_id)
 
     def _on_close(self, event):
-        self.commit()
-        if not self.save_now() and event.CanVeto():
+        committed = self.commit()
+        if not (self.save_now() and committed) and event.CanVeto():
             question = "The latest changes could not be saved. Do you still want to exit?"
             if not ask(self, question, "Exit anyway"):
                 event.Veto()
                 return
         self.timer.Stop()
+        self.database_view.timer.Stop()
         self._remember()
         self.store.close()
         event.Skip()

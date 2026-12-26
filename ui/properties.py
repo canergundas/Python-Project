@@ -3,11 +3,10 @@
 Clicking a value changes it.
 """
 
-from functools import partial
-
 import wx
 
 from core.database import parse_value, show_value
+from core.store import StoreError
 from ui.date_picker import pick_date
 from ui.dialogs import ask_text, show_error
 from ui.menu import show_menu
@@ -79,13 +78,25 @@ class PropertyPanel(wx.Panel):
     # --- Changing ---
 
     def set_value(self, prop, stored):
-        self.frame.database_view.data.set_value(self.database_id, self.row.id, prop.id, stored)
+        self.write("set_value", self.row.id, prop.id, stored)
         self.show()
 
+    def save_database(self):
+        return self.write("save", self.database)
+
+    def write(self, name, *values):
+        """Calls this DatabaseStore function; reports an error and returns False."""
+        try:
+            getattr(self.frame.database_view.data, name)(self.database_id, *values)
+        except StoreError as error:
+            # A dialog cannot open inside a focus event
+            wx.CallAfter(self.show_error, f"Could not save the value: {error}")
+            return False
+        return True
+
     def edit(self, n):
-        if n < 0:
+        if n < 0 or not self.commit():
             return
-        self.commit()
         prop = self.database.properties[n]
         stored = self.row.value(prop.id)
         row = self.row
@@ -101,8 +112,7 @@ class PropertyPanel(wx.Panel):
         elif prop.type == "date":
             self.pick_date(stored, on_set, point)
         elif prop.type in ("select", "multi_select"):
-            save = partial(self.frame.database_view.data.save, self.database_id, self.database)
-            self.popup(option_items(self, prop, stored, on_set, save), point)
+            self.popup(option_items(self, prop, stored, on_set, self.save_database), point)
         else:
             self.editing = prop
             rect = self.value_rect(n)
@@ -116,27 +126,36 @@ class PropertyPanel(wx.Panel):
             self.box.SelectAll()
 
     def commit(self):
-        """Stores the text in the box; if it is not valid, the old value stays."""
-        prop, self.editing = self.editing, None
+        """Stores the text in the box; if it is not valid, the old value stays.
+
+        Returns False if it could not be saved; the box stays open with the text.
+        """
+        prop = self.editing
         if not prop:
-            return
-        self.box.Hide()
+            return True
         try:
             stored = parse_value(prop, self.box.GetValue())
         except ValueError as error:
             # A dialog cannot open inside a focus event
             wx.CallAfter(self.show_error, str(error))
-            return
-        self.frame.database_view.data.set_value(self.database_id, self.row.id, prop.id, stored)
+            self.close_box()
+            return True
+        if not self.write("set_value", self.row.id, prop.id, stored):
+            return False
+        self.close_box()
         self.row.values[prop.id] = stored
         self.Refresh()
+        return True
+
+    def close_box(self):
+        self.editing = None  # first, because hiding the box takes its focus and calls commit
+        self.box.Hide()
 
     def on_box_key(self, event):
         if event.GetKeyCode() in ENTER:
             self.commit()
         elif event.GetKeyCode() == wx.WXK_ESCAPE:
-            self.editing = None
-            self.box.Hide()
+            self.close_box()
         else:
             event.Skip()
 

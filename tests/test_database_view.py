@@ -9,7 +9,7 @@ import wx
 import wx.grid
 
 from core.database import TITLE, Database, parse_value, show_value
-from core.store import Store
+from core.store import Store, StoreError
 from tests import test_menu
 from ui.database_view import TYPE_NAMES, UNTITLED, VIEW_NAMES, DatabaseView, split_options
 from ui.table import open_button, tag_color
@@ -499,6 +499,54 @@ class TableTest(ViewCase):
 
     def test_split_options(self):
         self.assertEqual(split_options(" , a,b , a"), ["a", "b"])
+
+
+class LockedFileTest(ViewCase):
+    """Nothing the user typed may be lost while the notes file cannot be written."""
+
+    def locked(self, target, name):
+        return patch.object(target, name, side_effect=StoreError("locked"))
+
+    def test_cell_is_kept_and_saved_later(self):
+        [row] = self.open("a")
+        self.view.database.add_property("Note", "text")
+        self.view.save()
+        self.run_later()
+        with self.locked(self.view.data, "set_value"):
+            self.edit(0, 3, "important")
+            self.view.refresh()
+            self.assertEqual(self.view.grid.GetCellValue(0, 3), "important")
+            self.assertEqual(len(self.errors), 1)
+            self.assertTrue(self.view.timer.IsRunning())
+            self.assertFalse(self.view.commit())
+        self.view.on_retry(None)
+        self.run_later()
+        self.assertEqual(self.view.data.rows(self.page)[0].value(3), "important")
+        self.assertFalse(self.view.timer.IsRunning())
+        self.assertTrue(self.view.commit())
+        self.check_screen()
+
+    def test_title_is_kept_and_saved_later(self):
+        self.open("old")
+        with self.locked(self.store, "rename_page"):
+            self.edit(0, 0, "new")
+            self.assertEqual((self.view.grid.GetCellValue(0, 0), self.changes), ("new", 0))
+        self.assertTrue(self.view.commit())
+        self.run_later()
+        self.assertEqual(([r.title for r in self.view.rows], self.changes), (["new"], 1))
+
+    def test_other_changes_report_the_error(self):
+        self.open("a")
+        with self.locked(self.view.data, "save"):
+            self.choose_view("board")
+        self.assertEqual(self.view.database.view, "table")  # as it is in the file
+        with self.locked(self.view.data, "add_rows"):
+            self.view.new_row()
+        with self.locked(self.store, "trash_page"):
+            self.view.delete_row(self.view.rows[0])
+        self.run_later()
+        self.assertEqual((len(self.errors), self.changes), (3, 0))
+        self.check_screen()
 
 
 class ListBoardTest(ViewCase):

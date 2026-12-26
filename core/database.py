@@ -327,9 +327,13 @@ class DatabaseStore:
                 row.values[property_id] = value
         return list(found.values())
 
-    def add_rows(self, page_id: int, rows: list[tuple[str, dict[int, str]]]) -> None:
-        """Adds many rows in one transaction. rows: list of (name, {property id: stored text})."""
+    def add_rows(self, page_id: int, rows: list[tuple[str, dict[int, str]]]) -> list[int]:
+        """Adds many rows in one transaction and returns their ids.
+
+        rows: list of (name, {property id: stored text}).
+        """
         now = datetime.now().isoformat()
+        row_ids = []
         with self.db:
             place = self.db.execute(
                 "SELECT COALESCE(MAX(pos), -1) + 1 FROM page WHERE parent_id = ?", (page_id,)
@@ -339,6 +343,7 @@ class DatabaseStore:
                     "INSERT INTO page (parent_id, title, pos, edited) VALUES (?, ?, ?, ?)",
                     (page_id, title, pos, now),
                 ).lastrowid
+                row_ids.append(row_id)
                 self.db.executemany(
                     "INSERT INTO value (page_id, database_id, property_id, value) "
                     "VALUES (?, ?, ?, ?)",
@@ -348,6 +353,7 @@ class DatabaseStore:
                         if value
                     ],
                 )
+        return row_ids
 
     def previews(self, page_id: int, length: int = 200) -> dict[int, str]:
         """The previews on the gallery cards: {row id: start of the text}."""

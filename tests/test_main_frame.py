@@ -108,6 +108,32 @@ class PageTest(FrameCase):
         self.assertEqual(self.frame.top_bar.error.GetLabel(), "")
         self.assertEqual(self.text(self.alpha), "urgent")
 
+    def test_close_while_file_is_locked(self):
+        with patch.object(self.frame.settings, "set", side_effect=StoreError("locked")):
+            self.frame.Close()
+        wx.Yield()
+        self.assertFalse(self.frame, "the window must be gone")
+
+    def test_exit_anyway_while_file_is_locked(self):
+        self.write("urgent")
+        with (
+            patch.object(self.store, "save_blocks", side_effect=StoreError("locked")),
+            patch.object(self.frame.settings, "set", side_effect=StoreError("locked")),
+        ):
+            self.yes = False
+            self.frame.Close()
+            self.assertTrue(self.frame.IsShown())
+            self.yes = True
+            self.frame.Close()
+        wx.Yield()
+        self.assertEqual(len(self.questions), 2)
+        self.assertFalse(self.frame, "the window must be gone")
+
+    def test_open_page_while_file_is_locked(self):
+        with patch.object(self.frame.settings, "set", side_effect=StoreError("locked")):
+            self.assertTrue(self.frame.open_page(self.beta))
+        self.assertEqual(self.frame.sidebar.list.current, self.beta)
+
     def test_title(self):
         self.frame.editor.title.SetValue("New name")
         self.assertIn("New name", [row.title for row in self.frame.sidebar.list.rows])
@@ -213,6 +239,25 @@ class PageTest(FrameCase):
         self.open_frame()
         self.assertEqual(self.frame.editor.GetBackgroundColour(), wx.Colour(LIGHT["back"]))
         self.assertEqual(self.frame.sidebar.GetBackgroundColour(), wx.Colour(LIGHT["side"]))
+
+    def test_theme_keeps_undo_and_visited_pages(self):
+        self.addCleanup(use_theme, "dark")
+        self.frame.open_page(self.beta)
+        self.write("changed")
+        old = self.frame
+        old.toggle_theme()
+        [self.frame] = [
+            window
+            for window in wx.GetTopLevelWindows()
+            if isinstance(window, MainFrame) and window != old
+        ]
+        self.assertEqual(self.frame.current_page_id, self.beta)
+        self.assertTrue(self.frame.top_bar.back.IsEnabled())
+        self.frame.editor.undo()
+        self.frame.save_now()
+        self.assertEqual(self.text(self.beta), "beta text")
+        self.frame.go(-1)
+        self.assertEqual(self.frame.current_page_id, self.alpha)
 
     def test_favorite_and_path(self):
         self.frame.open_page(self.inner)
@@ -370,6 +415,22 @@ class PropertyTest(FrameCase):
         self.assertEqual(self.frame.database_view.rows[0].values, {3: "12"})
         self.frame.open_page(self.alpha)
         self.assertFalse(self.panel.IsShown())
+
+    def test_value_is_kept_while_file_is_locked(self):
+        self.write(2, "12")
+        data = self.frame.database_view.data
+        with patch.object(data, "set_value", side_effect=StoreError("locked")):
+            self.assertFalse(self.frame.open_page(self.alpha))
+            self.yes = False
+            self.frame.Close()
+            wx.Yield()
+        self.assertEqual(len(self.questions), 1)
+        self.assertGreaterEqual(len(self.errors), 1)
+        self.assertEqual(self.frame.current_page_id, self.row)
+        self.assertTrue(self.panel.box.IsShown())
+        self.assertEqual(self.panel.box.GetValue(), "12")
+        self.assertTrue(self.frame.open_page(self.alpha))
+        self.assertEqual(self.values(), {3: "12"})
 
     def test_wrong_value(self):
         self.write(2, "on")

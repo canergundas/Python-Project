@@ -1,10 +1,11 @@
 """Starting the program and making demo files from the command line."""
 
 import sqlite3
+import subprocess
 import unittest
 from contextlib import closing
 
-from desktop import DesktopCase
+from desktop import DesktopCase, difference, small_screenshot, wait_until, wait_until_still
 
 
 class ProgramTest(DesktopCase):
@@ -35,6 +36,27 @@ class ProgramTest(DesktopCase):
         self.assertEqual(len(backups), 1, "one backup for each day")
         with closing(sqlite3.connect(backups[0])) as db:
             self.assertEqual(db.execute("PRAGMA integrity_check").fetchone(), ("ok",))
+
+    def test_same_file_opens_once(self):
+        """A second window would overwrite the notes of the first one."""
+        self.start()
+        self.add_page("Hello")
+        before = small_screenshot()
+        second = subprocess.Popen(
+            **self.python("main.py", self.file), stdout=self.log, stderr=self.log
+        )
+        self.addCleanup(second.wait)
+        self.addCleanup(second.kill)
+        # Only a small message, not a second window
+        wait_until(lambda: len(difference(before, small_screenshot())) > 100, "the message")
+        wait_until_still()
+        self.assertLess(len(difference(before, small_screenshot())), 0.2 * len(before))
+        self.press("Enter")
+        self.assertEqual(second.wait(15), 0, self.read_log())
+        self.press("Enter")
+        self.type("still here")
+        self.wait_for(lambda: self.blocks("Hello")[-1:], [("text", "still here")])
+        self.close()
 
     def test_help(self):
         done = self.run_script("main.py", "--help")
