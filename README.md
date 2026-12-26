@@ -2,6 +2,28 @@
 
 A desktop note-taking app with nested pages and block-based content, written in Python with `wxPython` and `sqlite3`.
 
+## Contents
+
+- [Download for Windows](#download-for-windows)
+- [Features](#features)
+- [Installation](#installation)
+- [Running](#running)
+- [Tests](#tests)
+- [Project structure](#project-structure)
+- [Packaging](#packaging)
+- [Known limitations](#known-limitations)
+- [AI usage](#ai-usage)
+
+## Download for Windows
+
+**[Download the latest release](https://github.com/canergundas/Python-Project/releases/latest)**
+
+1. On the release page, click `NotionClone.exe` under **Assets**.
+2. Open the downloaded file. You do not need to install Python or anything else.
+3. Windows may show a warning because the file is not signed. Choose **More info**, then **Run anyway**.
+
+On macOS and Linux, follow the [installation steps](#installation) instead.
+
 ## Features
 
 - **Nested pages:** add, rename, duplicate and delete pages and subpages, and move them by drag and drop.
@@ -30,7 +52,7 @@ On a Mac, press `Cmd` instead of `Ctrl`.
 
 ## Installation
 
-You need Python 3.11 or newer. `wxPython` 4.4.0 is the only package to install; `sqlite3` and `unittest` come with Python.
+These steps are for running the program from its source code. You need Python 3.11 or newer. `wxPython` 4.4.0 is the only package to install; `sqlite3` and `unittest` come with Python.
 
 ### Windows (PowerShell)
 
@@ -135,9 +157,7 @@ PyInstaller is needed only to build a package:
 .venv/bin/pyinstaller --onedir --windowed --name NotionClone main.py
 ```
 
-A ready-made Windows package, [`NotionClone.exe`](https://github.com/canergundas/Python-Project/raw/main/NotionClone.exe), opens without Python. Windows may show a warning because it is not signed; choose **More info**, then **Run anyway**.
-
-When the tests run on GitHub Actions, they also build the Windows package and test it. To update `NotionClone.exe`, open the latest run of `main` on the [Actions page](https://github.com/canergundas/Python-Project/actions), download `NotionClone-windows` and replace the file with the one inside. To test a package on your own computer:
+When the tests run on GitHub Actions, they also build the Windows package and test it. To publish a new version, open the latest run of `main` on the [Actions page](https://github.com/canergundas/Python-Project/actions), download `NotionClone-windows`, attach the `NotionClone.exe` inside it to a [new release](https://github.com/canergundas/Python-Project/releases/new) and replace the one in the repository. To test a package on your own computer:
 
 ```powershell
 $env:NOTION_CLONE_EXE = "dist\NotionClone.exe"
