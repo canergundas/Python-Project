@@ -1,22 +1,34 @@
-# Notion Klon
+# Notion Clone
 
-Python, `wxPython` ve `sqlite3` ile geliştirilmiş, iç içe sayfalara ve blok tabanlı içerik yapısına sahip masaüstü not uygulaması.
+A desktop note-taking app with nested pages and block-based content, written in Python with `wxPython` and `sqlite3`.
 
-## Gereksinimler
+## Features
 
-- **Python 3.11+** (`wxPython 4.4.0` Python 3.11–3.15 destekler)
-- `wxPython==4.4.0` (kurulacak tek uygulama kütüphanesi; `sqlite3` ve `unittest` Python ile gelir)
+- **Nested pages:** add, rename, duplicate and delete pages and subpages, and move them by drag and drop.
+- **Autosave:** saves 0.8 seconds after the last key, and immediately when you switch pages or close the window. If a save fails, for example because the file is locked, your text stays on the screen and the program tries again.
+- **Block editor:** a `/` menu, nested blocks, tables, images, text styles and colors, block selection, dragging and undo.
+- **Databases:** a page can be a table, board, calendar, list or gallery, with its subpages as rows. It has properties, several filters and sorts at once, and CSV import and export.
+- **Search that knows Turkish:** matches `İ`, `I` and `ı` correctly (`ISI` finds `ısı`, `istanbul` finds `İstanbul`) and treats special characters such as `%50` as plain text.
+- **Page links:** `[[` links to another page. The link keeps working when that page is renamed.
+- **Page look:** icon, cover, font, full width, and a light and a dark theme.
+- **Version history:** keeps older versions of a page and restores them.
+- **Trash:** deleted pages go to the trash with their subpages. You can restore them or delete them permanently.
+- **Markdown:** exports a page to `.md` and imports it back.
+- **Daily backup:** the last 7 daily copies are kept next to the notes file.
 
-## Kurulum
+| Shortcut | Action |
+|---|---|
+| `Ctrl/⌘+N` | New page |
+| `Ctrl/⌘+Shift+N` | New subpage |
+| `Ctrl/⌘+K` | Search |
+| `Ctrl/⌘+Z`, `Ctrl/⌘+Shift+Z` | Undo, redo |
+| `Alt+←`, `Alt+→` | Back, forward |
+| `Ctrl/⌘+\` | Show or hide the sidebar |
+| `Ctrl/⌘+Shift+L` | Light or dark theme |
 
-### macOS / Linux
+## Installation
 
-```bash
-git clone https://github.com/canergundas/Python-Project.git
-cd Python-Project
-python3 -m venv .venv
-.venv/bin/python -m pip install wxPython==4.4.0
-```
+You need Python 3.11 or newer. `wxPython` 4.4.0 is the only package to install; `sqlite3` and `unittest` come with Python.
 
 ### Windows (PowerShell)
 
@@ -24,45 +36,59 @@ python3 -m venv .venv
 git clone https://github.com/canergundas/Python-Project.git
 cd Python-Project
 py -3 -m venv .venv
-.venv\Scripts\python -m pip install wxPython==4.4.0
+.venv\Scripts\python -m pip install -r requirements.txt
 ```
 
-## Çalıştırma
-
-Varsayılan veritabanı kullanıcı klasöründe `NotionKlon/notlar.db` olarak oluşturulur:
+### macOS and Linux
 
 ```bash
-# macOS / Linux
-.venv/bin/python main.py
-
-# Windows
-.venv\Scripts\python main.py
+git clone https://github.com/canergundas/Python-Project.git
+cd Python-Project
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
 ```
 
-Deneme veya demo için farklı bir `.db` dosyası verebilirsiniz:
+On Linux, wxPython also needs a few system libraries. On Ubuntu 24.04:
+
+```bash
+sudo apt-get install libnotify4 libwebkit2gtk-4.1-0 libjavascriptcoregtk-4.1-0 libegl1 libopengl0 libxtst6 libsdl2-2.0-0
+```
+
+## Running
+
+The commands below are for macOS and Linux. On Windows, write `.venv\Scripts\python` instead of `.venv/bin/python`.
+
+```bash
+.venv/bin/python main.py             # opens your own notes
+.venv/bin/python main.py test.db     # opens another notes file, or makes it
+```
+
+Your notes are in `NotionClone/notes.db` in your home folder, and the backups are in `NotionClone/notes-backup`. If you used the earlier Turkish version, the program keeps using your existing `NotionKlon/notlar.db`.
+
+To try the program with sample content:
 
 ```bash
 .venv/bin/python demo_data.py demo.db
 .venv/bin/python main.py demo.db
 ```
 
-## Otomatik Testler
+## Tests
+
+### Unit tests
 
 ```bash
-# macOS / Linux
 .venv/bin/python -m unittest -v
-
-# Windows
-.venv\Scripts\python -m unittest -v
 ```
+
+These tests expect Windows fonts. On Linux, some font and drawing checks in `test_editor` and `test_widgets` fail.
 
 ### End-to-end tests
 
 These tests start the real program with an empty notes file, press keys, click, and check what was saved. They cover the command line, pages and writing.
 
 ```bash
-python e2e               # all of them, about a minute on Linux and three on Windows
-python e2e test_pages    # one file
+.venv/bin/python e2e               # all of them, about a minute on Linux and three on Windows
+.venv/bin/python e2e test_pages    # one file
 ```
 
 - **Windows:** the tests use your real keyboard and mouse, so do not touch them until the tests end.
@@ -71,47 +97,53 @@ python e2e test_pages    # one file
 
 GitHub Actions runs the unit tests on Windows and the end-to-end tests on Windows and Linux after every push.
 
-## Özellikler
+## Project structure
 
-- **İç içe sayfalar:** Sayfa ekleme, alt sayfa ekleme, adlandırma, sürükle-bırak ile taşıma ve onaylı silme.
-- **Otomatik kayıt:** Son tuştan 0,8 saniye sonra otomatik kaydeder; sayfa değiştirirken ve pencere kapanırken beklemeden kaydeder. Kilitli/hatalı kayıtta yazıyı ekranda korur ve yeniden dener.
-- **Türkçe uyumlu arama:** `İ`, `I`, `ı` harflerini doğru eşleştirir (`ISI` ↔ `ısı`, `İstanbul` ↔ `istanbul`), özel karakterleri (`%50`) düz yazı gibi arar ve aramadan önce bekleyen değişiklikleri kaydeder.
-- **Blok editörü:** `/` menüsü, iç içe bloklar, tablo ve görsel, yazı biçimleri ve renkler, blok seçme ve sürükleme, geri alma.
-- **Veritabanı:** Bir sayfa tablo, pano, takvim, liste ya da galeri olur; alt sayfaları satırlarıdır. Özellikler, birden çok filtre ve sıralama, CSV alma ve verme.
-- **Sürüm geçmişi:** Sayfanın eski hâllerini saklar ve geri getirir.
-- **Sayfa bağlantıları:** `[[` ile başka sayfaya bağlantı; ad değişince bozulmaz.
-- **Sayfa görünüşü:** Simge, kapak, yazı tipi, tam genişlik; açık ve koyu tema (`Ctrl/⌘+Shift+L`).
-- **Günlük yedek:** Not dosyasının yanındaki `notlar-yedek` klasöründe son 7 gün.
-- **Markdown:** Sayfayı `.md` olarak dışa ve içe aktarma.
-- **Çöp Kutusu:** Silinen sayfalar alt sayfalarıyla birlikte çöp kutusuna taşınır; geri yüklenebilir (üst sayfası çöpteyse en üste gelir) veya onayla kalıcı olarak silinebilir.
-- **Kısayollar:** Yeni sayfa (`Ctrl/⌘+N`), alt sayfa (`Ctrl/⌘+Shift+N`), ara (`Ctrl/⌘+K`), geri al (`Ctrl/⌘+Z`), yinele (`Ctrl/⌘+Shift+Z`), geri ve ileri (`Alt+←`, `Alt+→`), kenar çubuğu (`Ctrl/⌘+\`).
+| Path | Contents |
+|---|---|
+| `main.py` | Starts the program |
+| `core/` | Data and rules: pages, blocks, databases, import and export. Knows nothing about the screen |
+| `ui/` | Windows, drawing and events. Contains no SQL |
+| `tests/` | Unit tests |
+| `e2e/` | End-to-end tests |
+| `demo_data.py` | Makes sample content |
+| `docs/` | Plan, team rules and work journal |
 
-## Paketleme (PyInstaller)
+The code follows [PEP 8](https://peps.python.org/pep-0008/) with lines of at most 99 characters. To check it, install [Ruff](https://docs.astral.sh/ruff/) with `pip install ruff` and run `ruff check .` and `ruff format .`. The settings are in `pyproject.toml`.
 
-PyInstaller yalnızca paketlerken kurulur:
+## Packaging
+
+PyInstaller is needed only to build a package:
 
 ```bash
 .venv/bin/python -m pip install pyinstaller
 ```
 
-### Windows (`.exe`)
-
-Hazır paket depoda: [`NotionKlon.exe`](https://github.com/canergundas/Python-Project/raw/main/NotionKlon.exe). Python kurmadan açılır. İmzasız olduğu için Windows uyarı gösterebilir. Kod değişince kendiliğinden yenilenmez; yeniden üretmek için:
+**Windows** (makes `dist\NotionClone.exe`):
 
 ```powershell
-.venv\Scripts\pyinstaller --onefile --windowed --name NotionKlon main.py
+.venv\Scripts\pyinstaller --onefile --windowed --name NotionClone main.py
 ```
 
-Çıktı `dist\NotionKlon.exe` olarak üretilir.
-
-### macOS (`.app`)
+**macOS** (makes `dist/NotionClone.app`):
 
 ```bash
-.venv/bin/pyinstaller --onedir --windowed --name NotionKlon main.py
+.venv/bin/pyinstaller --onedir --windowed --name NotionClone main.py
 ```
 
-Çıktı `dist/NotionKlon.app` olarak üretilir.
+A ready-made Windows package, [`NotionKlon.exe`](https://github.com/canergundas/Python-Project/raw/main/NotionKlon.exe), opens without Python. It is an earlier build whose interface is still in Turkish. Windows may show a warning because it is not signed.
 
-## Bilinen Sınırlar
+## Known limitations
 
-- Bloklar bütün olarak seçilir; seçim bir bloğun ortasından başlayıp diğerinin ortasında bitemez, çünkü her blok ayrı bir metin kutusudur.
+- Blocks are selected as a whole. A selection cannot start in the middle of one block and end in the middle of another, because each block is a separate text box.
+
+## AI usage
+
+We used [Claude](https://claude.com), the AI assistant made by Anthropic, while working on this project. Claude helped us with:
+
+- writing the automated tests and the GitHub Actions workflow
+- finding and fixing bugs
+- translating the project from Turkish into English
+- bringing the code in line with Python conventions
+
+We decided what to build, gave Claude the tasks and reviewed the results. We are responsible for the code.
