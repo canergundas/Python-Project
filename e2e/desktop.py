@@ -48,6 +48,9 @@ def start_hidden_screen():
     with os.fdopen(read_end) as pipe:
         os.environ["DISPLAY"] = ":" + pipe.readline().strip()
     os.environ["GDK_BACKEND"] = "x11"
+    # The desktop services of a real login do not run on this screen; without these lines GTK can wait for them
+    os.environ["DBUS_SESSION_BUS_ADDRESS"] = "disabled:"
+    os.environ["NO_AT_BRIDGE"] = "1"
     windows = subprocess.Popen(["openbox"], stderr=subprocess.DEVNULL)    # gives windows focus, like a real desktop
     atexit.register(windows.terminate)
     return Path(folder.name) / "Xvfb_screen0"
@@ -91,7 +94,7 @@ def wait_until(condition, message="the expected result"):
         if value:
             return value
         wx.MilliSleep(50)
-    raise AssertionError(f"Waited {TIMEOUT} seconds for {message}")
+    raise AssertionError(f"Waited {TIMEOUT} seconds for {message() if callable(message) else message}")
 
 
 def wait_until_still():
@@ -147,7 +150,7 @@ class DesktopCase(unittest.TestCase):
                 self.fail(f"The program closed by itself with code {self.process.returncode}:\n{self.read_log()}")
             return len(difference(before, small_screenshot())) > 0.2 * len(before)
 
-        wait_until(is_open, "the window to open")
+        wait_until(is_open, lambda: f"the window to open. The program printed:\n{self.read_log()}")
         wait_until_still()
         self.maximize(before)
 
@@ -185,8 +188,9 @@ class DesktopCase(unittest.TestCase):
         return self.log.read()
 
     def check_no_error(self):
-        """wx only prints an error in an event handler, the program goes on. The tests must not miss it."""
-        self.assertNotIn("Traceback", self.read_log())
+        """An error in an event handler or while drawing is only printed and the program goes on. The tests must not miss it."""
+        for sign in ("Traceback", "drawing failure"):
+            self.assertNotIn(sign, self.read_log())
 
     def run(self, result=None):
         self.result = result or self.defaultTestResult()
