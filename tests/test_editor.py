@@ -939,6 +939,12 @@ class SimpleTableTest(EditorCase):
     def text(self):
         return self.editor.document.blocks[1].text
 
+    def test_height_fits_text(self):
+        self.open(("table", "a\tb\nc\td"))
+        wx.Yield()
+        row = self.editor.rows[0]
+        self.assertLess(row.content.GetMinSize().height, 6 * row.box.GetCharHeight())
+
     def test_insert_from_menu(self):
         self.open(("text", ""))
         self.type(0, "/table")

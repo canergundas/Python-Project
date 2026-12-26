@@ -56,6 +56,21 @@ Deneme veya demo için farklı bir `.db` dosyası verebilirsiniz:
 .venv\Scripts\python -m unittest -v
 ```
 
+### End-to-end tests
+
+These tests start the real program with an empty notes file, press keys, click, and check what was saved. They cover the command line, pages and writing.
+
+```bash
+python e2e               # all of them, about a minute on Linux and three on Windows
+python e2e test_pages    # one file
+```
+
+- **Windows:** the tests use your real keyboard and mouse, so do not touch them until the tests end.
+- **Linux:** the tests run on their own hidden screen. Install it once with `sudo apt-get install xvfb openbox`.
+- The screen of every failed test is saved in `e2e/screenshots`.
+
+GitHub Actions runs the unit tests on Windows and the end-to-end tests on Windows and Linux after every push.
+
 ## Özellikler
 
 - **İç içe sayfalar:** Sayfa ekleme, alt sayfa ekleme, adlandırma, sürükle-bırak ile taşıma ve onaylı silme.

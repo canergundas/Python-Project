@@ -36,6 +36,16 @@ class ProgramTest(DesktopCase):
         with closing(sqlite3.connect(backups[0])) as db:
             self.assertEqual(db.execute("PRAGMA integrity_check").fetchone(), ("ok",))
 
+    def test_help(self):
+        done = self.run_script("main.py", "--help")
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        self.assertIn("file", done.stdout)
+
+    def test_unknown_option(self):
+        done = self.run_script("main.py", "--wrong")
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("--wrong", done.stderr)
+
 
 class DemoDataTest(DesktopCase):
     def test_demo_file(self):

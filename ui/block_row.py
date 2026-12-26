@@ -88,11 +88,14 @@ class Marker(wx.Panel):
         self.Bind(wx.EVT_PAINT, self.on_paint)
 
     def on_paint(self, event):
+        width, height = self.GetClientSize()
+        if not width:  # an empty buffer makes GTK stop drawing the rest of the window
+            wx.PaintDC(self)
+            return
         dc = wx.BufferedPaintDC(self)
         dc.SetBackground(wx.Brush(self.GetBackgroundColour()))
         dc.Clear()
         label, color = self.GetLabel(), self.GetForegroundColour()
-        width, height = self.GetClientSize()
         # emoji: the icon of the callout or of the linked page
         if label and label not in SHAPES and not label[0].isdigit():
             dc.SetTextForeground(color)

@@ -1,3 +1,4 @@
+import argparse
 import ctypes
 import sqlite3
 import sys
@@ -18,10 +19,15 @@ from ui.main_frame import MainFrame
 
 
 def main():
-    if len(sys.argv) > 1:
-        db_path = Path(sys.argv[1])
-    else:
-        db_path = default_notes_file(Path.home())
+    parser = argparse.ArgumentParser(description="Notion Clone")
+    parser.add_argument(
+        "file",
+        nargs="?",
+        type=Path,
+        default=default_notes_file(Path.home()),
+        help="notes file (.db) to open; made if it does not exist (default: %(default)s)",
+    )
+    db_path = parser.parse_args().file
     db_path.parent.mkdir(parents=True, exist_ok=True)
 
     store = Store(str(db_path))

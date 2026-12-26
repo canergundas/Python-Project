@@ -28,6 +28,16 @@ class TextBox(wx.TextCtrl):
         self.hint_text = ""
         self.hint_always = False  # False: visible only while the cursor is in the box
         self.hint_color = None
+        if GTK:
+            self.Bind(wx.EVT_SIZE, self.on_grow)
+
+    def on_grow(self, event):
+        """Scrolls back to the first line once the box has grown.
+
+        GTK scrolls to a new line before the box grows, which hides the first line.
+        """
+        event.Skip()
+        wx.CallLater(50, lambda: self and self.ShowPosition(0))
 
     def SetFont(self, font):
         """GTK empties and refills the box to change its font.
