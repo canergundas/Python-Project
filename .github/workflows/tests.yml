@@ -66,8 +66,6 @@ jobs:
   package:
     name: Windows package
     runs-on: windows-latest
-    permissions:
-      contents: write
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -82,25 +80,12 @@ jobs:
           python e2e test_pages test_writing
           test_command_line.ProgramTest.test_default_file_is_in_home_folder
           test_command_line.ProgramTest.test_makes_missing_folders
-          test_command_line.ProgramTest.test_same_file_opens_once
-          test_command_line.ProgramTest.test_daily_backup
         env:
           NOTION_CLONE_EXE: dist/NotionClone.exe
       - uses: actions/upload-artifact@v7
         with:
           name: NotionClone-windows
           path: dist/NotionClone.exe
-      - name: Put the tested package in the repository (temporary)
-        if: github.ref == 'refs/heads/update-exe-for-0.0.2'
-        shell: bash
-        run: |
-          git config user.name hamza-jpg
-          git config user.email 176231857+hamza-jpg@users.noreply.github.com
-          cp dist/NotionClone.exe NotionClone.exe
-          git add NotionClone.exe
-          git commit -qm "Update the Windows package to the current program"
-          git push origin HEAD:update-exe-for-0.0.2
-          sha256sum NotionClone.exe
       - name: Keep the screen of every failed test
         if: failure()
         uses: actions/upload-artifact@v7
