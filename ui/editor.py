@@ -212,6 +212,8 @@ class Editor(ScrolledPanel):
         self.place_rows()
         if self.IsFrozen():
             self.Thaw()
+        if GTK and changed:    # new text boxes know their width only after this event
+            wx.CallAfter(self.fit_all)
         return min(start, len(new) - 1)
 
     def show_blocks(self, numbers):
