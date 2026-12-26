@@ -240,6 +240,25 @@ class PageTest(FrameCase):
         self.assertEqual(self.frame.editor.GetBackgroundColour(), wx.Colour(LIGHT["back"]))
         self.assertEqual(self.frame.sidebar.GetBackgroundColour(), wx.Colour(LIGHT["side"]))
 
+    def test_theme_keeps_undo_and_visited_pages(self):
+        self.addCleanup(use_theme, "dark")
+        self.frame.open_page(self.beta)
+        self.write("changed")
+        old = self.frame
+        old.toggle_theme()
+        [self.frame] = [
+            window
+            for window in wx.GetTopLevelWindows()
+            if isinstance(window, MainFrame) and window != old
+        ]
+        self.assertEqual(self.frame.current_page_id, self.beta)
+        self.assertTrue(self.frame.top_bar.back.IsEnabled())
+        self.frame.editor.undo()
+        self.frame.save_now()
+        self.assertEqual(self.text(self.beta), "beta text")
+        self.frame.go(-1)
+        self.assertEqual(self.frame.current_page_id, self.alpha)
+
     def test_favorite_and_path(self):
         self.frame.open_page(self.inner)
         self.frame.toggle_favorite()

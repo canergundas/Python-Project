@@ -406,10 +406,21 @@ class MainFrame(wx.Frame):
             return
         self._remember()
         frame = MainFrame(self.store)
+        frame.continue_from(self)
         frame.SetRect(self.GetRect())
         frame.Maximize(self.IsMaximized())
         frame.Show()
         self.Destroy()
+
+    def continue_from(self, old):
+        """Takes over the open page of the old window with its undo steps and visited pages."""
+        if self.current_page_id != old.current_page_id:
+            self.open_page(old.current_page_id)
+        self.visited, self.place = old.visited, old.place
+        if old.document:
+            self.document = old.document
+            self.editor.show(self.document, self.title)
+        self._show_path()  # the back and forward buttons
 
     def _remember(self):
         """Saves the open branches and the sidebar width for the next start.

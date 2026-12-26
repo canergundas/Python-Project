@@ -114,6 +114,17 @@ class PagesTest(DesktopCase):
         self.assertEqual(self.setting("theme"), "light")
         self.close()
 
+    def test_theme_keeps_undo(self):
+        self.start()
+        self.add_page("Draft", "one")
+        self.press("Ctrl+Shift+1")
+        self.wait_for(lambda: self.blocks("Draft"), [("h1", "one")])
+        self.press("Ctrl+Shift+L")
+        self.wait_for(lambda: self.setting("theme"), "light")
+        self.press("Ctrl+Z")
+        self.wait_for(lambda: self.blocks("Draft"), [("text", "one")])
+        self.close()
+
     def test_every_demo_page_opens(self):
         """Every kind of block and a database are drawn without an error."""
         self.assertEqual(self.run_script("demo_data.py", self.file).returncode, 0)
