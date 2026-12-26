@@ -406,9 +406,7 @@ class MainFrame(wx.Frame):
     def _show_path(self):
         pages = self.sidebar.list
         page_id = self.current_page_id
-        path = [
-            (pid, pages.titles[pid], pages.icon(pid)) for pid in pages.path(page_id)
-        ]
+        path = [(pid, pages.titles[pid], pages.icon(pid)) for pid in pages.path(page_id)]
         lock_state, lock_tip = "", ""
         if page_id is not None:
             if self.locks.locked_ancestor(page_id) is not None:

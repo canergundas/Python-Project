@@ -109,12 +109,8 @@ class Sidebar(wx.Panel):
     def refresh(self):
         pages = self.store.pages()
         databases = {row[0] for row in pages if self.frame.is_database(row[0])}
-        locked = {
-            row[0] for row in pages if self.frame.locks.locked_ancestor(row[0]) is not None
-        }
-        self.list.show_pages(
-            pages, self.store.favorites(), databases, self.store.icons(), locked
-        )
+        locked = {row[0] for row in pages if self.frame.locks.locked_ancestor(row[0]) is not None}
+        self.list.show_pages(pages, self.store.favorites(), databases, self.store.icons(), locked)
 
     def change(self, action, *values):
         """Saves the open page, performs the Store operation and refreshes the list.
