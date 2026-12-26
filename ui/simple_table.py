@@ -4,8 +4,9 @@ import wx
 from core.table import cells, insert_column, insert_row, remove_column, remove_row, set_cell
 from ui.menu import show_menu
 from ui.text_box import TextBox, is_altgr
+from ui.theme import px
 
-PAD_X, PAD_Y = 9, 7
+PAD_X, PAD_Y = px(9), px(7)
 
 
 class SimpleTable(wx.Panel):
@@ -68,7 +69,7 @@ class SimpleTable(wx.Panel):
         self.ys = [0]
         for row in self.cells:
             for c, box in enumerate(row):
-                box.SetSize(self.xs[c] + PAD_X, self.ys[-1] + PAD_Y, max(self.xs[c + 1] - self.xs[c] - 2 * PAD_X, 10), -1)
+                box.SetSize(self.xs[c] + PAD_X, self.ys[-1] + PAD_Y, max(self.xs[c + 1] - self.xs[c] - 2 * PAD_X, px(10)), -1)
                 box.fit_height()
             height = max(box.GetMinSize().height for box in row)
             for box in row:

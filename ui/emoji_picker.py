@@ -5,12 +5,12 @@ import wx
 
 from core.emojis import find_emojis
 from ui.popup import Popup
-from ui.theme import GAP, color_scrollbar
+from ui.theme import GAP, color_scrollbar, px
 from ui.theme import THEME as theme
 from ui.widgets import draw_icon, draw_round, draw_text, ui_font
 
-COLUMNS, CELL = 10, 36
-HEIGHT = 380
+COLUMNS, CELL = 10, px(36)
+HEIGHT = px(380)
 STEPS = {wx.WXK_LEFT: -1, wx.WXK_RIGHT: 1, wx.WXK_UP: -COLUMNS, wx.WXK_DOWN: COLUMNS}
 
 
@@ -55,7 +55,7 @@ class EmojiList(wx.VListBox):
         return self.rows[n][0] + column
 
     def OnMeasureItem(self, n):
-        return 28 if isinstance(self.rows[n], str) else CELL
+        return px(28) if isinstance(self.rows[n], str) else CELL
 
     def OnDrawBackground(self, dc, rect, n):
         pass    # seçim satırın değil, tek emojinin zeminidir
@@ -64,13 +64,13 @@ class EmojiList(wx.VListBox):
         if isinstance(self.rows[n], str):
             dc.SetFont(ui_font(9))
             dc.SetTextForeground(theme["faint"])
-            draw_text(dc, self.rows[n], wx.Rect(rect.x + GAP + 6, rect.y, rect.width, rect.height))
+            draw_text(dc, self.rows[n], wx.Rect(rect.x + GAP + px(6), rect.y, rect.width, rect.height))
             return
         first, emojis = self.rows[n]
         for i, emoji in enumerate(emojis):
             cell = wx.Rect(rect.x + GAP + i * CELL, rect.y, CELL, CELL)
             if first + i == self.chosen:
-                draw_round(dc, cell, 6, theme["hover"])
+                draw_round(dc, cell, px(6), theme["hover"])
             draw_icon(dc, emoji, cell, theme["text"], 16)
 
 
@@ -83,14 +83,14 @@ class EmojiPicker(Popup):
         self.remove = self.button("Kaldır", lambda: self.pick(""))
         self.remove.Show(removable)
         top = wx.BoxSizer(wx.HORIZONTAL)
-        top.Add(self.box, 1, wx.ALIGN_CENTRE_VERTICAL | wx.LEFT, 6)
+        top.Add(self.box, 1, wx.ALIGN_CENTRE_VERTICAL | wx.LEFT, px(6))
         top.Add(self.button("Rastgele", lambda: self.pick(random.choice(self.list.emojis or [""]))))
         top.Add(self.remove)
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(top, 0, wx.EXPAND | wx.ALL, GAP)
         sizer.Add(self.list, 1, wx.EXPAND | wx.BOTTOM, GAP)
         self.body.SetSizer(sizer)
-        self.finish((COLUMNS * CELL + 2 * GAP + 20, HEIGHT))    # 20: kaydırma çubuğu
+        self.finish((COLUMNS * CELL + 2 * GAP + px(20), HEIGHT))    # 20: kaydırma çubuğu
         self.search()
         self.box.Bind(wx.EVT_TEXT, lambda event: self.search())
         self.list.Bind(wx.EVT_MOTION, lambda event: self.list.choose(self.list.at(event.GetPosition())))

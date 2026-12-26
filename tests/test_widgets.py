@@ -36,6 +36,18 @@ class EmojiPaintTest(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertIn("📚", drawn)
 
+    def test_background_stays(self):
+        bitmap = wx.Bitmap(60, 60)
+        dc = wx.MemoryDC(bitmap)
+        dc.SetBackground(wx.Brush("red"))
+        dc.Clear()
+        draw_emoji(dc, "📚", wx.Rect(10, 10, 40, 40), 16)
+        dc.SelectObject(wx.NullBitmap)
+        image = bitmap.ConvertToImage()
+        colors = {tuple(image.GetData()[i:i + 3]) for i in range(0, 3 * 60 * 60, 3)}
+        self.assertEqual((image.GetRed(0, 0), image.GetGreen(0, 0), image.GetBlue(0, 0)), (255, 0, 0))
+        self.assertGreater(len(colors), 1)    # emoji de çizilmiş
+
     def test_button(self):
         self.check_paint(FlatButton(self.frame, "Sayfa", "📚"))
 

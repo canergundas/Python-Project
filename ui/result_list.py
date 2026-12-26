@@ -2,11 +2,11 @@
 import wx
 
 from ui.theme import THEME as theme
-from ui.theme import FONT_SIZE, GAP, color_scrollbar, round_corners
+from ui.theme import FONT_SIZE, GAP, color_scrollbar, round_corners, px
 from ui.widgets import draw_icon, draw_round, draw_text, ui_font
 
-LINE = 36
-BUTTON = 28
+LINE = px(36)
+BUTTON = px(28)
 
 
 class ResultList(wx.VListBox):
@@ -63,19 +63,19 @@ class ResultList(wx.VListBox):
         box = wx.Rect(rect.x + GAP, rect.y, rect.width - 2 * GAP, rect.height)
         right = box.x + box.width - GAP
         if self.IsSelected(n):
-            draw_round(dc, box, 6, theme["hover"])
+            draw_round(dc, box, px(6), theme["hover"])
             if self.buttons:
                 right = self.buttons_x()
             for i, (name, action) in enumerate(self.buttons):
                 draw_icon(dc, name, wx.Rect(right + i * BUTTON, box.y, BUTTON, box.height), theme["soft"])
-        draw_icon(dc, icon, wx.Rect(box.x + 6, box.y, 24, box.height), theme["faint"])
-        x = box.x + 36
+        draw_icon(dc, icon, wx.Rect(box.x + px(6), box.y, px(24), box.height), theme["faint"])
+        x = box.x + px(36)
         dc.SetFont(ui_font(weight=500))
         dc.SetTextForeground(theme["text"])
         title = title.strip() or "Adsız"
         draw_text(dc, title, wx.Rect(x, box.y, right - x, box.height))
         x += min(dc.GetTextExtent(title).width, right - x)
-        if note and right - x > 40:
+        if note and right - x > px(40):
             dc.SetFont(ui_font(9))
             dc.SetTextForeground(theme["faint"])
             draw_text(dc, " — " + note.replace("\n", " "), wx.Rect(x, box.y, right - x, box.height))
@@ -102,9 +102,9 @@ class SearchPopup(wx.Dialog):
         self.message.SetForegroundColour(theme["faint"])
 
         sizer = wx.BoxSizer(wx.VERTICAL)
-        sizer.Add(self.box, 0, wx.EXPAND | wx.ALL, 14)
+        sizer.Add(self.box, 0, wx.EXPAND | wx.ALL, px(14))
         sizer.Add(line, 0, wx.EXPAND)
-        sizer.Add(self.message, 0, wx.LEFT | wx.TOP, 16)
+        sizer.Add(self.message, 0, wx.LEFT | wx.TOP, px(16))
         sizer.AddSpacer(GAP)
         sizer.Add(self.list, 1, wx.EXPAND | wx.BOTTOM, GAP)
         body.SetSizer(sizer)

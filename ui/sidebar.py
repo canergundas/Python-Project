@@ -5,12 +5,12 @@ from ui.dialogs import ask, show_error
 from ui.menu import show_menu
 from ui.page_list import PageList
 from ui.theme import THEME as theme
-from ui.theme import GAP, ROW_HEIGHT, SIDEBAR_WIDTH
+from ui.theme import GAP, ROW_HEIGHT, SIDEBAR_WIDTH, px
 from ui.trash_dialog import TrashDialog
 from ui.widgets import FlatButton, draw_round, draw_text, ui_font
 
 NAME = "Notion Klon"
-NARROWEST, WIDEST = 200, 480    # sürüklerken genişliğin sınırları
+NARROWEST, WIDEST = px(200), px(480)    # sürüklerken genişliğin sınırları
 
 
 class Workspace(wx.Panel):
@@ -26,21 +26,21 @@ class Workspace(wx.Panel):
         dc.SetBackground(wx.Brush(theme["side"]))
         dc.Clear()
         width, height = self.GetClientSize()
-        box = wx.Rect(8, (height - 20) // 2, 20, 20)
-        draw_round(dc, box, 4, theme["gray_back"])
+        box = wx.Rect(px(8), (height - px(20)) // 2, px(20), px(20))
+        draw_round(dc, box, px(4), theme["gray_back"])
         dc.SetFont(ui_font(9, 600))
         dc.SetTextForeground(theme["side_text"])
         draw_text(dc, NAME[0], box, wx.ALIGN_CENTRE_HORIZONTAL)
         dc.SetFont(ui_font(weight=600))
         dc.SetTextForeground(theme["side_text_select"])
-        draw_text(dc, NAME, wx.Rect(36, 0, width - 36, height))
+        draw_text(dc, NAME, wx.Rect(px(36), 0, width - px(36), height))
 
 
 class Edge(wx.Panel):
     """Kenar çubuğunun sağ kenarı; sürüklenince genişlik değişir."""
 
     def __init__(self, parent):
-        super().__init__(parent, size=(4, -1))
+        super().__init__(parent, size=(px(4), -1))
         self.SetCursor(wx.Cursor(wx.CURSOR_SIZEWE))
         self.set_lit(False)
         self.Bind(wx.EVT_ENTER_WINDOW, lambda event: self.set_lit(True))

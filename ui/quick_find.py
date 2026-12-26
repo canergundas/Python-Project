@@ -3,9 +3,9 @@ import wx
 
 from core.store import StoreError
 from ui.result_list import SearchPopup
-from ui.theme import QUICK_WIDTH
+from ui.theme import QUICK_WIDTH, px
 
-HEIGHT = 460
+HEIGHT = px(460)
 
 
 class QuickFind(SearchPopup):

@@ -1,11 +1,11 @@
 """Satırlarını kendi çizen liste: panonun kartları, liste görünümü ve sürüm geçmişi."""
 import wx
 
-from ui.theme import GAP, THEME, color_scrollbar
+from ui.theme import GAP, THEME, color_scrollbar, px
 from ui.widgets import draw_icon, draw_round, draw_tag, draw_text, tag_width, ui_font
 
-LINE_HEIGHT = 24
-FLAT_HEIGHT = 34
+LINE_HEIGHT = px(24)
+FLAT_HEIGHT = px(34)
 
 
 class CardList(wx.VListBox):
@@ -45,7 +45,7 @@ class CardList(wx.VListBox):
     def OnMeasureItem(self, n):
         if self.flat or n == len(self.cards):
             return FLAT_HEIGHT
-        return GAP + 16 + LINE_HEIGHT * (1 + len(self.cards[n][1]))
+        return GAP + px(16) + LINE_HEIGHT * (1 + len(self.cards[n][1]))
 
     def OnDrawBackground(self, dc, rect, n):
         pass    # zemini OnDrawItem çizer
@@ -54,24 +54,24 @@ class CardList(wx.VListBox):
         theme, lit = self.theme, n == self.hovered or self.IsSelected(n)
         if n == len(self.cards):
             if lit:
-                draw_round(dc, rect, 6, theme["hover"])
-            draw_icon(dc, "add", wx.Rect(rect.x + 8, rect.y, 18, rect.height), theme["faint"])
+                draw_round(dc, rect, px(6), theme["hover"])
+            draw_icon(dc, "add", wx.Rect(rect.x + px(8), rect.y, px(18), rect.height), theme["faint"])
             dc.SetFont(ui_font())
-            draw_text(dc, "Yeni sayfa", wx.Rect(rect.x + 32, rect.y, rect.width - 32, rect.height))
+            draw_text(dc, "Yeni sayfa", wx.Rect(rect.x + px(32), rect.y, rect.width - px(32), rect.height))
         elif self.flat:
             if lit:
-                draw_round(dc, rect, 6, theme["hover"])
-            self.draw_flat(dc, wx.Rect(rect.x + 8, rect.y, rect.width - 16, rect.height), *self.cards[n])
+                draw_round(dc, rect, px(6), theme["hover"])
+            self.draw_flat(dc, wx.Rect(rect.x + px(8), rect.y, rect.width - px(16), rect.height), *self.cards[n])
         else:
             card = wx.Rect(rect.x, rect.y, rect.width, rect.height - GAP)
-            draw_round(dc, card, 8, theme["hover" if lit else "card"], theme["accent" if self.IsSelected(n) else "line"])
-            self.draw_card(dc, wx.Rect(card.x + 10, card.y + 8, card.width - 20, LINE_HEIGHT), *self.cards[n])
+            draw_round(dc, card, px(8), theme["hover" if lit else "card"], theme["accent" if self.IsSelected(n) else "line"])
+            self.draw_card(dc, wx.Rect(card.x + px(10), card.y + px(8), card.width - px(20), LINE_HEIGHT), *self.cards[n])
 
     def draw_title(self, dc, title, line, icon):
         x = 0
         if icon:
-            draw_icon(dc, icon, wx.Rect(line.x, line.y, 18, line.height), self.theme["faint"])
-            x = 24
+            draw_icon(dc, icon, wx.Rect(line.x, line.y, px(18), line.height), self.theme["faint"])
+            x = px(24)
         dc.SetFont(ui_font(weight=500 if self.flat else 600))
         dc.SetTextForeground(self.theme["text"])
         draw_text(dc, title, wx.Rect(line.x + x, line.y, line.width - x, line.height))
@@ -87,10 +87,10 @@ class CardList(wx.VListBox):
         dc.SetFont(ui_font(9))
         for text, color in reversed(values):
             width = tag_width(dc, text)
-            if line.width - width < 160:    # dar pencerede başlığa yer kalsın
+            if line.width - width < px(160):    # dar pencerede başlığa yer kalsın
                 break
             self.draw_value(dc, text, color, wx.Rect(line.x + line.width - width, line.y, width, line.height))
-            line.width -= width + 6
+            line.width -= width + px(6)
         self.draw_title(dc, title, line, icon)
 
     def draw_value(self, dc, text, color, line):
@@ -106,7 +106,7 @@ class ColumnHeading(wx.Panel):
     """Pano sütununun başlığı: seçeneğin renkli etiketi ve kart sayısı."""
 
     def __init__(self, parent, name, color, count):
-        super().__init__(parent, size=(-1, 32))
+        super().__init__(parent, size=(-1, px(32)))
         self.name, self.color, self.count = name, color, count
         self.theme = THEME
         self.Bind(wx.EVT_PAINT, self.on_paint)
@@ -119,6 +119,6 @@ class ColumnHeading(wx.Panel):
         dc = wx.PaintDC(self)
         dc.SetFont(ui_font())
         width, height = self.GetClientSize()
-        used = draw_tag(dc, self.name, wx.Rect(0, 0, width - 40, height), self.theme[self.color], self.theme["text"])
+        used = draw_tag(dc, self.name, wx.Rect(0, 0, width - px(40), height), self.theme[self.color], self.theme["text"])
         dc.SetTextForeground(self.theme["faint"])
-        draw_text(dc, str(self.count), wx.Rect(used + 8, 0, 32, height))
+        draw_text(dc, str(self.count), wx.Rect(used + px(8), 0, px(32), height))

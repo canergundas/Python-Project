@@ -1,8 +1,12 @@
+import ctypes
 import sqlite3
 import sys
 from pathlib import Path
 
 import wx
+
+if sys.platform == "win32":    # %125 gibi ölçeklerde yazı bulanık olmasın; ui/theme.py ölçeği okumadan önce söylenmeli
+    ctypes.windll.shcore.SetProcessDpiAwareness(1)
 
 from core.backup import daily_backup
 from core.settings import Settings

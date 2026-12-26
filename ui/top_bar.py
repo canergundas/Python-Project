@@ -2,7 +2,7 @@
 import wx
 
 from ui.theme import THEME as theme
-from ui.theme import PATH_HEIGHT
+from ui.theme import PATH_HEIGHT, px
 from ui.widgets import FlatButton, ui_font
 
 LONGEST = 24    # yoldaki bir ad en çok bu kadar harf görünür
@@ -35,12 +35,12 @@ class TopBar(wx.Panel):
 
         sizer = wx.BoxSizer(wx.HORIZONTAL)
         for window in (self.show_sidebar, self.back, self.forward):
-            sizer.Add(window, 0, wx.ALIGN_CENTRE_VERTICAL | wx.LEFT, 8)
-        sizer.Add(path_panel, 1, wx.ALIGN_CENTRE_VERTICAL | wx.LEFT, 8)
+            sizer.Add(window, 0, wx.ALIGN_CENTRE_VERTICAL | wx.LEFT, px(8))
+        sizer.Add(path_panel, 1, wx.ALIGN_CENTRE_VERTICAL | wx.LEFT, px(8))
         # Dar pencerede yolun sonu kesilir; hata yazısı ve düğmeler hep görünür
-        sizer.SetItemMinSize(path_panel, 0, 28)
+        sizer.SetItemMinSize(path_panel, 0, px(28))
         for window in (self.error, self.star, self.more):
-            sizer.Add(window, 0, wx.ALIGN_CENTRE_VERTICAL | wx.RIGHT, 8)
+            sizer.Add(window, 0, wx.ALIGN_CENTRE_VERTICAL | wx.RIGHT, px(8))
         self.SetSizer(sizer)
 
     def button(self, label, icon, action, tip="", parent=None):

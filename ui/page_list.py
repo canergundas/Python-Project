@@ -4,12 +4,12 @@ from dataclasses import dataclass
 import wx
 
 from ui.theme import THEME as theme
-from ui.theme import GAP, ROW_HEIGHT, color_scrollbar
+from ui.theme import GAP, ROW_HEIGHT, color_scrollbar, px
 from ui.widgets import draw_icon, draw_round, draw_text, ui_font
 
 FAVORITES, PRIVATE = "Favoriler", "Özel"
-INDENT = 12          # her iç sayfa bu kadar sağdan başlar
-BUTTON = 24          # "⋯", "+" ve açma okunun genişliği
+INDENT = px(12)          # her iç sayfa bu kadar sağdan başlar
+BUTTON = px(24)          # "⋯", "+" ve açma okunun genişliği
 DRAG_START = 5       # fare bu kadar piksel oynayınca tıklama sürüklemeye döner
 ENTER = (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
 
@@ -140,11 +140,11 @@ class PageList(wx.VListBox):
         lit = hovered or (self.IsSelected(n) and self.HasFocus())
         current = row.kind == "page" and row.id == self.current
         if self.drop == (n, False):
-            draw_round(dc, box, 6, theme["drop"])
+            draw_round(dc, box, px(6), theme["drop"])
         elif current or (lit and row.kind != "empty"):
-            draw_round(dc, box, 6, theme["side_select"])
+            draw_round(dc, box, px(6), theme["side_select"])
         if self.drop == (n, True):
-            draw_round(dc, wx.Rect(box.x, box.y, box.width, 4), 1, theme["accent"])
+            draw_round(dc, wx.Rect(box.x, box.y, box.width, px(4)), 1, theme["accent"])
 
         x = self.arrow_x(row)
         right = box.x + box.width
@@ -156,13 +156,13 @@ class PageList(wx.VListBox):
             name = row.icon if not lit or row.id in self.databases else "down" if row.key in self.open else "right"
             draw_icon(dc, name, wx.Rect(x, box.y, BUTTON, box.height), theme["faint"])
         if row.kind != "section":
-            x += BUTTON + 4
+            x += BUTTON + px(4)
         dc.SetFont(ui_font(9, 500) if row.kind == "section" else ui_font(weight=500))
         dc.SetTextForeground(theme["side_text_select" if current else "side_text" if row.kind == "page" else "faint"])
-        draw_text(dc, row.title or "Adsız", wx.Rect(x, box.y, right - x - 4, box.height))
+        draw_text(dc, row.title or "Adsız", wx.Rect(x, box.y, right - x - px(4), box.height))
 
     def arrow_x(self, row):
-        return GAP + (8 if row.kind == "section" else 4 + row.depth * INDENT)
+        return GAP + (px(8) if row.kind == "section" else px(4) + row.depth * INDENT)
 
     def buttons(self, row):
         """Satırın sağındaki düğmeler, sağdan sola."""

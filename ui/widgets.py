@@ -1,9 +1,10 @@
 """Ortak çizimler (yuvarlak kutu, etiket, onay kutusu) ve Notion'un çerçevesiz düğmesi."""
 from functools import cache
+from math import ceil
 
 import wx
 
-from ui.theme import BODY_FONT, EMOJI_FONT, ICONS, THEME, UI_SIZE, face, icon, icon_font
+from ui.theme import BODY_FONT, EMOJI_FONT, ICONS, THEME, UI_SIZE, face, icon, icon_font, px
 
 ICONS.update({
     "table": ("\uE80A", "▦"), "board": ("\uECA5", "▥"), "list": ("\uE8FD", "☰"), "filter": ("\uE71C", "▽"),
@@ -32,16 +33,34 @@ def draw_text(dc, text, rect, align=wx.ALIGN_LEFT):
     dc.DrawLabel(text, rect, align | wx.ALIGN_CENTRE_VERTICAL)
 
 
-def draw_emoji(dc, emoji, rect, size):
+@cache
+def emoji_bitmap(emoji, size):
+    """Emojinin saydam zeminli renkli resmi; Direct2D yoksa (Mac) None.
+
+    Windows'ta emojiyi renkli çizen tek yol Direct2D'dir. Pencereye doğrudan çizdirilmez: AutoBufferedPaintDC'yi tanımıyor.
+    """
+    direct = wx.GraphicsRenderer.GetDirect2DRenderer()
+    if not direct:
+        return None
     font = wx.Font(wx.FontInfo(size).FaceName(face(EMOJI_FONT)))
-    direct = wx.GraphicsRenderer.GetDirect2DRenderer()    # Windows'ta emojiyi renkli çizen tek yol; Mac'te yoktur, gerekmez
-    if direct:
-        context = direct.CreateContextFromUnknownDC(dc)    # CreateContext, AutoBufferedPaintDC türünü tanımıyor
-        context.SetFont(font, wx.BLACK)
-        width, height = context.GetTextExtent(emoji)
-        context.DrawText(emoji, rect.x + (rect.width - width) / 2, rect.y + (rect.height - height) / 2)
+    ruler = direct.CreateMeasuringContext()
+    ruler.SetFont(font, wx.BLACK)
+    width, height = (ceil(length) for length in ruler.GetTextExtent(emoji))
+    image = wx.Image(width, height)
+    image.SetAlpha(bytes(width * height))    # bütün noktalar saydam
+    context = direct.CreateContextFromImage(image)
+    context.SetFont(font, wx.BLACK)
+    context.DrawText(emoji, 0, 0)
+    del context    # çizilen ancak şimdi resme geçer
+    return wx.Bitmap(image)
+
+
+def draw_emoji(dc, emoji, rect, size):
+    bitmap = emoji_bitmap(emoji, size)
+    if bitmap:
+        dc.DrawBitmap(bitmap, rect.x + (rect.width - bitmap.GetWidth()) // 2, rect.y + (rect.height - bitmap.GetHeight()) // 2)
     else:
-        dc.SetFont(font)
+        dc.SetFont(wx.Font(wx.FontInfo(size).FaceName(face(EMOJI_FONT))))
         dc.DrawLabel(emoji, rect, wx.ALIGN_CENTRE)
 
 
@@ -57,20 +76,20 @@ def draw_icon(dc, name, rect, color, size=UI_SIZE):
 
 
 def tag_width(dc, text):
-    return dc.GetTextExtent(text).width + 12
+    return dc.GetTextExtent(text).width + px(12)
 
 
 def draw_tag(dc, text, rect, fill, color):
     """Renkli etiketi rect'in soluna çizer, genişliğini döndürür."""
     width = min(tag_width(dc, text), rect.width)
-    draw_round(dc, wx.Rect(rect.x, rect.y + (rect.height - 20) // 2, width, 20), 3, fill)
+    draw_round(dc, wx.Rect(rect.x, rect.y + (rect.height - px(20)) // 2, width, px(20)), 3, fill)
     dc.SetTextForeground(color)
-    draw_text(dc, text, wx.Rect(rect.x + 6, rect.y, width - 12, rect.height))
+    draw_text(dc, text, wx.Rect(rect.x + px(6), rect.y, width - px(12), rect.height))
     return width
 
 
 def draw_check(dc, x, y, checked, theme):
-    box = wx.Rect(x, y, 16, 16)
+    box = wx.Rect(x, y, px(16), px(16))
     draw_round(dc, box, 3, theme["accent"] if checked else theme["back"], theme["accent"] if checked else theme["soft"])
     if checked:
         draw_icon(dc, "check", box, wx.WHITE, 8)
@@ -78,8 +97,8 @@ def draw_check(dc, x, y, checked, theme):
 
 def draw_switch(dc, x, y, on, theme):
     """Menüdeki açma düğmesi."""
-    draw_round(dc, wx.Rect(x, y, 26, 14), 6.5, theme["accent" if on else "faint"])
-    draw_round(dc, wx.Rect(x + (14 if on else 2), y + 2, 11, 11), 5, wx.WHITE)
+    draw_round(dc, wx.Rect(x, y, px(26), px(14)), px(7), theme["accent" if on else "faint"])
+    draw_round(dc, wx.Rect(x + (px(14) if on else 2), y + 2, px(11), px(11)), px(5), wx.WHITE)
 
 
 class FlatButton(wx.Control):
@@ -107,8 +126,8 @@ class FlatButton(wx.Control):
         self.SetLabel(label)
         dc = wx.ClientDC(self)
         dc.SetFont(ui_font())
-        width = (dc.GetTextExtent(label).width if label else 0) + (22 if self.icon else 0) + (16 if label else 6)
-        size = wx.Size(width, 24 if self.kind == "chip" else 28)
+        width = (dc.GetTextExtent(label).width if label else 0) + (px(22) if self.icon else 0) + (px(16) if label else px(6))
+        size = wx.Size(width, px(24) if self.kind == "chip" else px(28))
         self.SetMinSize(size)
         self.SetSize(size)
 
@@ -150,11 +169,11 @@ class FlatButton(wx.Control):
             color, fill = theme["accent"], theme["select"]
         elif self.kind == "primary" and self.IsEnabled():
             color, fill = wx.WHITE, theme["accent"]
-        draw_round(dc, rect, 12 if self.kind == "chip" else 6, fill, theme["accent"] if self.HasFocus() else None)
-        x = 8 if self.GetLabel() else 0
+        draw_round(dc, rect, px(12) if self.kind == "chip" else px(6), fill, theme["accent"] if self.HasFocus() else None)
+        x = px(8) if self.GetLabel() else 0
         if self.icon:
-            draw_icon(dc, self.icon, wx.Rect(x, 0, 16 if x else rect.width, rect.height), color)
-            x += 22
+            draw_icon(dc, self.icon, wx.Rect(x, 0, px(16) if x else rect.width, rect.height), color)
+            x += px(22)
         dc.SetFont(ui_font())
         dc.SetTextForeground(color)
         draw_text(dc, self.GetLabel(), wx.Rect(x, 0, rect.width - x, rect.height))

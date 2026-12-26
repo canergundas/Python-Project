@@ -4,16 +4,16 @@ import wx
 from core.document import Document
 from ui.card_list import CardList
 from ui.editor import Editor
-from ui.theme import GAP, THEME, color_title_bar
+from ui.theme import GAP, THEME, color_title_bar, px
 from ui.widgets import FlatButton, ui_font
 
-LIST_WIDTH = 240
+LIST_WIDTH = px(240)
 
 
 class HistoryDialog(wx.Dialog):
     def __init__(self, parent, history, page_id, pages=None):
         """pages: editöre verilen pencere; önizlemede görseller ve bağlantı adları görünsün."""
-        super().__init__(parent, title="Sürüm geçmişi", size=(1080, 680))
+        super().__init__(parent, title="Sürüm geçmişi", size=(px(1080), px(680)))
         color_title_bar(self)
         self.history = history
         self.versions = history.versions(page_id)
@@ -41,9 +41,9 @@ class HistoryDialog(wx.Dialog):
         side.Add(buttons, 0, wx.EXPAND)
         sizer = wx.BoxSizer(wx.HORIZONTAL)
         sizer.Add(self.preview, 1, wx.EXPAND)
-        sizer.Add(self.message, 1, wx.ALL, 32)
+        sizer.Add(self.message, 1, wx.ALL, px(32))
         sizer.Add(self.line, 0, wx.EXPAND)
-        sizer.Add(side, 0, wx.EXPAND | wx.ALL, 12)
+        sizer.Add(side, 0, wx.EXPAND | wx.ALL, px(12))
         self.SetSizer(sizer)
         self.Layout()
 

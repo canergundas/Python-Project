@@ -23,10 +23,10 @@ from ui.pictures import pick_image
 from ui.properties import PropertyPanel
 from ui.slash_menu import ITEMS, PAGE_ITEMS, SlashMenu, find_items
 from ui.text_box import TextBox, is_altgr
-from ui.theme import BODY_FONT, HANDLES_WIDTH, PAGE_FONTS, PAGE_TOP, PAGE_WIDTH, SMALL, THEME, TITLE_SIZE, color_scrollbar, face
+from ui.theme import BODY_FONT, HANDLES_WIDTH, PAGE_FONTS, PAGE_TOP, PAGE_WIDTH, SMALL, THEME, TITLE_SIZE, color_scrollbar, face, px
 from ui.widgets import FlatButton
 
-WIDE_SIDE = 96    # "Tam genişlik" açıkken iki yandaki boşluk
+WIDE_SIDE = px(96)    # "Tam genişlik" açıkken iki yandaki boşluk
 ENTER = (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
 STEPS = {wx.WXK_UP: -1, wx.WXK_DOWN: 1}
 TYPE_KEYS = dict(zip("012345678", ("text", "h1", "h2", "h3", "todo", "bullet", "number", "toggle", "code")))
@@ -73,10 +73,10 @@ class Editor(ScrolledPanel):
         self.page = wx.BoxSizer(wx.VERTICAL)    # satırlar burada dizilir
         column = wx.BoxSizer(wx.VERTICAL)
         column.Add(self.title, 0, wx.EXPAND | wx.LEFT, HANDLES_WIDTH + EDGE)
-        column.Add(self.links, 0, wx.LEFT, HANDLES_WIDTH + EDGE - 6)
+        column.Add(self.links, 0, wx.LEFT, HANDLES_WIDTH + EDGE - px(6))
         if self.properties:
             column.Add(self.properties, 0, wx.EXPAND | wx.LEFT, HANDLES_WIDTH + EDGE)
-        column.AddSpacer(12)
+        column.AddSpacer(px(12))
         column.Add(self.page, 0, wx.EXPAND)
         center = wx.BoxSizer(wx.HORIZONTAL)    # yanlardaki boşluklar sayfayı ortalar
         self.left_space = center.Add((0, 0))
@@ -297,7 +297,7 @@ class Editor(ScrolledPanel):
     def scroll_to_cursor(self, box):
         """İmleç görünen alanın dışındaysa sayfayı kaydırır."""
         y = self.ScreenToClient(box.ClientToScreen(box.PositionToCoords(box.GetInsertionPoint()))).y
-        below = y + box.GetCharHeight() + 12 - self.GetClientSize().height
+        below = y + box.GetCharHeight() + px(12) - self.GetClientSize().height
         unit = self.GetScrollPixelsPerUnit()[1]
         if y < 0:
             self.Scroll(-1, self.GetViewStart()[1] + y // unit)
@@ -729,7 +729,7 @@ class Editor(ScrolledPanel):
 
     def open_backlinks(self):
         show_menu(self, [(title.strip() or "Adsız", lambda id=id: self.pages.open_page(id), "page")
-                         for id, title in self.pages.backlinks()], self.links.ClientToScreen((0, 32)))
+                         for id, title in self.pages.backlinks()], self.links.ClientToScreen((0, px(32))))
 
     def menu_key(self, key):
         """Tuş menüye aitse işler ve True döndürür."""
@@ -876,8 +876,8 @@ class Editor(ScrolledPanel):
         y = event.GetPosition().y
         if not self.drop_line.IsShown() and abs(y - self.drag_y) < 4:    # tıklarken el titremesi sürükleme sayılmaz
             return
-        if y < 20 or y > self.GetClientSize().height - 20:    # kenarda sayfa kayar
-            self.Scroll(-1, self.GetViewStart()[1] + (-1 if y < 20 else 1))
+        if y < px(20) or y > self.GetClientSize().height - px(20):    # kenarda sayfa kayar
+            self.Scroll(-1, self.GetViewStart()[1] + (-1 if y < px(20) else 1))
         gap = self.gap_at(y)
         if gap < len(self.rows):
             line_y = self.rows[gap].GetPosition().y - 2

@@ -2,10 +2,10 @@
 import wx
 
 from ui.theme import THEME as theme
-from ui.theme import round_corners
+from ui.theme import round_corners, px
 from ui.widgets import FlatButton, ui_font
 
-WIDTH = 280    # soru yazısının en geniş hâli
+WIDTH = px(280)    # soru yazısının en geniş hâli
 
 
 class MessageBox(wx.Dialog):
@@ -23,14 +23,14 @@ class MessageBox(wx.Dialog):
         text.SetForegroundColour(theme["text"])
         text.Wrap(WIDTH)
         sizer = wx.BoxSizer(wx.VERTICAL)
-        sizer.Add(text, 0, wx.ALIGN_CENTRE | wx.ALL, 20)
+        sizer.Add(text, 0, wx.ALIGN_CENTRE | wx.ALL, px(20))
         for n, (label, id) in enumerate(buttons):
             button = FlatButton(body, label, kind="" if n else "primary", id=id)
             button.color = "text"
             button.set_theme(theme, "popup")
             button.Bind(wx.EVT_BUTTON, lambda event, id=id: self.EndModal(id))
-            sizer.Add(button, 0, wx.ALIGN_CENTRE | wx.BOTTOM, 10)
-        sizer.SetMinSize((WIDTH + 40, -1))
+            sizer.Add(button, 0, wx.ALIGN_CENTRE | wx.BOTTOM, px(10))
+        sizer.SetMinSize((WIDTH + px(40), -1))
         body.SetSizer(sizer)
         outer = wx.BoxSizer()
         outer.Add(body, 1, wx.EXPAND | wx.ALL, 1)
@@ -52,14 +52,14 @@ class TextQuestion(MessageBox):
 
     def __init__(self, parent, title, value):
         super().__init__(parent, title, [("Tamam", wx.ID_OK), ("Vazgeç", wx.ID_CANCEL)])
-        frame = wx.Panel(self.body, size=(WIDTH, 34))
+        frame = wx.Panel(self.body, size=(WIDTH, px(34)))
         frame.SetBackgroundColour(theme["search"])
-        self.box = wx.TextCtrl(frame, value=value, pos=(8, 7), size=(WIDTH - 16, 22), style=wx.BORDER_NONE | wx.TE_PROCESS_ENTER)
+        self.box = wx.TextCtrl(frame, value=value, pos=(px(8), px(7)), size=(WIDTH - px(16), px(22)), style=wx.BORDER_NONE | wx.TE_PROCESS_ENTER)
         self.box.SetFont(ui_font())
         self.box.SetBackgroundColour(theme["search"])
         self.box.SetForegroundColour(theme["search_text"])
         self.box.Bind(wx.EVT_TEXT_ENTER, lambda event: self.EndModal(wx.ID_OK))
-        self.body.GetSizer().Insert(1, frame, 0, wx.ALIGN_CENTRE | wx.BOTTOM, 14)
+        self.body.GetSizer().Insert(1, frame, 0, wx.ALIGN_CENTRE | wx.BOTTOM, px(14))
         self.Fit()
         self.CentreOnParent()
         self.box.SelectAll()

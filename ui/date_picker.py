@@ -7,11 +7,11 @@ import wx
 from core.database import MONTHS, Property, parse_value, show_value
 from ui.calendar_view import DAYS, other_month
 from ui.popup import Popup
-from ui.theme import GAP
+from ui.theme import GAP, px
 from ui.theme import THEME as theme
 from ui.widgets import draw_round, draw_text, ui_font
 
-CELL = 32
+CELL = px(32)
 STEPS = {wx.WXK_UP: -7, wx.WXK_DOWN: 7}
 DATE = Property(0, "", "date")
 
@@ -63,7 +63,7 @@ class Month(wx.Panel):
             for d, day in enumerate(week):
                 cell = wx.Rect(d * CELL + 1, w * CELL + 1, CELL - 2, CELL - 2)
                 if day == self.day or day == self.hovered:
-                    draw_round(dc, cell, 5, theme["accent" if day == self.day else "hover"])
+                    draw_round(dc, cell, px(5), theme["accent" if day == self.day else "hover"])
                 dc.SetFont(ui_font(9.5, 700 if day == date.today() else 400))
                 dc.SetTextForeground(wx.WHITE if day == self.day else theme["text" if day.month == self.day.month else "faint"])
                 dc.DrawLabel(str(day.day), cell, wx.ALIGN_CENTRE)
@@ -81,14 +81,14 @@ class DatePicker(Popup):
         self.month = Month(self.body, date.fromisoformat(stored) if stored else date.today(),
                            lambda day: self.pick(day.isoformat()))
         months = wx.BoxSizer(wx.HORIZONTAL)
-        months.Add(self.name, 1, wx.ALIGN_CENTRE_VERTICAL | wx.LEFT, 8)
+        months.Add(self.name, 1, wx.ALIGN_CENTRE_VERTICAL | wx.LEFT, px(8))
         months.Add(self.button("", lambda: self.step_month(-1), "left"))
         months.Add(self.button("", lambda: self.step_month(1), "right"))
         buttons = wx.BoxSizer(wx.HORIZONTAL)
         buttons.Add(self.button("Bugün", lambda: self.pick(date.today().isoformat())))
         buttons.Add(self.button("Temizle", lambda: self.pick("")))
         sizer = wx.BoxSizer(wx.VERTICAL)
-        sizer.Add(self.box, 0, wx.EXPAND | wx.ALL, GAP + 4)
+        sizer.Add(self.box, 0, wx.EXPAND | wx.ALL, GAP + px(4))
         sizer.Add(months, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, GAP)
         sizer.Add(self.month, 0, wx.LEFT | wx.RIGHT, GAP)
         sizer.Add(buttons, 0, wx.ALL, GAP)

@@ -7,11 +7,11 @@ from ui.dialogs import ask_text, show_error
 from ui.menu import show_menu
 from ui.options import option_items
 from ui.table import draw_tags
-from ui.theme import THEME
+from ui.theme import THEME, px
 from ui.widgets import draw_check, draw_icon, draw_round, draw_text, ui_font
 
-LINE = 34
-NAMES = 170    # özellik adlarının genişliği
+LINE = px(34)
+NAMES = px(170)    # özellik adlarının genişliği
 ENTER = (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
 
 
@@ -58,7 +58,7 @@ class PropertyPanel(wx.Panel):
         self.database_id, self.database, self.row = found or (None, None, None)
         self.Show(bool(found and self.database.properties))
         if self.IsShown():
-            self.SetMinSize((-1, LINE * len(self.database.properties) + 14))
+            self.SetMinSize((-1, LINE * len(self.database.properties) + px(14)))
         self.Refresh()
 
     def set_theme(self, theme):
@@ -68,7 +68,7 @@ class PropertyPanel(wx.Panel):
         self.Refresh()
 
     def value_rect(self, n):
-        return wx.Rect(NAMES, n * LINE, max(self.GetClientSize().width - NAMES, 40), LINE)
+        return wx.Rect(NAMES, n * LINE, max(self.GetClientSize().width - NAMES, px(40)), LINE)
 
     # --- Değiştirme ---
 
@@ -99,8 +99,8 @@ class PropertyPanel(wx.Panel):
         else:
             self.editing = property
             rect = self.value_rect(n)
-            height = self.box.GetCharHeight() + 4
-            self.box.SetSize(rect.x + 8, rect.y + (LINE - height) // 2, rect.width - 16, height)
+            height = self.box.GetCharHeight() + px(4)
+            self.box.SetSize(rect.x + px(8), rect.y + (LINE - height) // 2, rect.width - px(16), height)
             self.box.ChangeValue(show_value(property, stored))
             self.box.Show()
             self.box.SetFocus()
@@ -152,14 +152,14 @@ class PropertyPanel(wx.Panel):
             return
         for n, property in enumerate(self.database.properties):
             y = n * LINE
-            draw_icon(dc, property.type, wx.Rect(0, y, 18, LINE), theme["faint"])
+            draw_icon(dc, property.type, wx.Rect(0, y, px(18), LINE), theme["faint"])
             dc.SetFont(ui_font())
             dc.SetTextForeground(theme["faint"])
-            draw_text(dc, property.name, wx.Rect(26, y, NAMES - 34, LINE))
+            draw_text(dc, property.name, wx.Rect(px(26), y, NAMES - px(34), LINE))
             rect = self.value_rect(n)
             if n == self.hovered or property is self.editing:
-                draw_round(dc, wx.Rect(rect.x, y + 1, rect.width - 1, LINE - 3), 5, theme["hover"])
-            self.draw_value(dc, property, wx.Rect(rect.x + 8, y, rect.width - 16, LINE))
+                draw_round(dc, wx.Rect(rect.x, y + 1, rect.width - 1, LINE - 3), px(5), theme["hover"])
+            self.draw_value(dc, property, wx.Rect(rect.x + px(8), y, rect.width - px(16), LINE))
         dc.SetPen(wx.Pen(theme["line"]))
         y = self.GetClientSize().height - 1
         dc.DrawLine(0, y, self.GetClientSize().width, y)
@@ -168,7 +168,7 @@ class PropertyPanel(wx.Panel):
         stored = self.row.value(property.id)
         dc.SetFont(ui_font())
         if property.type == "checkbox":
-            draw_check(dc, rect.x, rect.y + (LINE - 16) // 2, bool(stored), self.theme)
+            draw_check(dc, rect.x, rect.y + (LINE - px(16)) // 2, bool(stored), self.theme)
         elif not stored:
             dc.SetTextForeground(self.theme["faint"])
             draw_text(dc, "Boş", rect)

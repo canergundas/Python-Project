@@ -9,12 +9,12 @@ from core.page_look import Look
 from ui.emoji_picker import pick_emoji
 from ui.menu import show_menu
 from ui.pictures import fill_area, pick_image, read_image
-from ui.theme import COLOR_NAMES, PAGE_TOP, THEME
+from ui.theme import COLOR_NAMES, PAGE_TOP, THEME, px
 from ui.widgets import FlatButton, draw_icon
 
-COVER = 200          # kapağın boyu
-ICON = 78            # büyük simgenin kutusu
-BUTTONS = 32         # düğmelerin satırı
+COVER = px(200)          # kapağın boyu
+ICON = px(78)            # büyük simgenin kutusu
+BUTTONS = px(32)         # düğmelerin satırı
 MIXES = [("Gün batımı", "orange-pink"), ("Gece", "blue-purple"), ("Orman", "green-blue"), ("Şafak", "yellow-red")]
 
 
@@ -56,7 +56,7 @@ class PageHead(wx.Panel):
     # --- Yerleşim ---
 
     def icon_box(self):
-        return wx.Rect(self.left - 4, COVER - ICON // 2 if self.look.cover else self.top - 20, ICON, ICON)
+        return wx.Rect(self.left - px(4), COVER - ICON // 2 if self.look.cover else self.top - px(20), ICON, ICON)
 
     def show(self, look):
         if look.cover != self.look.cover or not look.cover:
@@ -73,12 +73,12 @@ class PageHead(wx.Panel):
         """Sayfa ortalandığı için yazının başladığı yer pencere genişliğiyle değişir."""
         self.left = left
         y = self.GetMinSize().height - BUTTONS + 2
-        x = left - 6
+        x = left - px(6)
         if not self.look.icon:
             self.add_icon.SetPosition((x, y))
             x += self.add_icon.GetSize().width
         self.add_cover.SetPosition((x, y))
-        self.change_cover.SetPosition((self.GetClientSize().width - self.change_cover.GetSize().width - 24, COVER - 40))
+        self.change_cover.SetPosition((self.GetClientSize().width - self.change_cover.GetSize().width - px(24), COVER - px(40)))
         self.Refresh()
 
     def on_size(self, event):
@@ -126,7 +126,7 @@ class PageHead(wx.Panel):
             ("Renk geçişi", [(name, lambda value=value: self.change(cover=value)) for name, value in MIXES], "color"),
             None,
             ("Kapağı kaldır", lambda: self.change(cover=""), "trash"),
-        ], self.change_cover.ClientToScreen((0, 32)))
+        ], self.change_cover.ClientToScreen((0, px(32))))
 
     def pick_cover(self):
         name = pick_image(self, self.frame.images)

@@ -17,7 +17,7 @@ from ui.quick_find import QuickFind
 from ui.sidebar import Sidebar
 from ui.simple_table import SimpleTable
 from ui.theme import THEME as theme
-from ui.theme import GAP, TITLE_SIZE, color_title_bar, use_theme
+from ui.theme import GAP, TITLE_SIZE, color_title_bar, use_theme, px
 from ui.top_bar import TopBar
 from ui.widgets import FlatButton, ui_font
 
@@ -27,8 +27,8 @@ class MainFrame(wx.Frame):
     RETRY_MS = 2000
 
     def __init__(self, store):
-        super().__init__(None, title="Notion Klon", size=(1200, 800))
-        self.SetMinSize((640, 420))
+        super().__init__(None, title="Notion Klon", size=(px(1200), px(800)))
+        self.SetMinSize((px(640), px(420)))
         self.settings = Settings(store.db)
         use_theme(self.settings.get("theme", "dark"))
         color_title_bar(self)

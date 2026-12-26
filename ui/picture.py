@@ -1,12 +1,13 @@
 """Görsel bloğu: genişliği sağ kenarından sürüklenir."""
 import wx
+from ui.theme import px
 
 from ui.pictures import read_image
 from ui.widgets import draw_round, draw_text, ui_font
 
-EDGE = 14                   # sağ kenarın tutulabilen kısmı
+EDGE = px(14)                   # sağ kenarın tutulabilen kısmı
 SMALLEST = 10               # yüzde
-MISSING = (300, 60)         # dosyası bulunamayan görselin yerindeki kutu
+MISSING = (px(300), px(60))         # dosyası bulunamayan görselin yerindeki kutu
 
 
 class Picture(wx.Panel):
@@ -56,10 +57,10 @@ class Picture(wx.Panel):
         dc.Clear()
         width, height = self.size()
         if not self.image:
-            draw_round(dc, wx.Rect(0, 0, width, height), 6, self.theme["code"], self.theme["line"])
+            draw_round(dc, wx.Rect(0, 0, width, height), px(6), self.theme["code"], self.theme["line"])
             dc.SetFont(ui_font())
             dc.SetTextForeground(self.theme["faint"])
-            draw_text(dc, "Görsel bulunamadı", wx.Rect(16, 0, width - 32, height))
+            draw_text(dc, "Görsel bulunamadı", wx.Rect(px(16), 0, width - px(32), height))
             return
         if self.bitmap is None or self.bitmap.GetSize() != (width, height):
             self.bitmap = wx.Bitmap(self.image.Scale(width, height, wx.IMAGE_QUALITY_HIGH))
@@ -69,7 +70,7 @@ class Picture(wx.Panel):
             dc.SetBrush(wx.TRANSPARENT_BRUSH)
             dc.DrawRectangle(1, 1, width - 1, height - 1)
         if self.hovered or self.HasCapture():    # sürüklenecek yeri gösteren çubuk
-            draw_round(dc, wx.Rect(width - 10, max(height // 2 - 24, 2), 6, min(48, height - 4)), 3, "white", self.theme["faint"])
+            draw_round(dc, wx.Rect(width - px(10), max(height // 2 - px(24), 2), px(6), min(px(48), height - px(4))), 3, "white", self.theme["faint"])
 
     # --- Fare ---
 

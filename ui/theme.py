@@ -5,6 +5,15 @@ from functools import cache
 
 import wx
 
+# Ekran ölçeği: Windows'ta %125 için 1,25. Mac ölçeklemeyi kendisi yapar.
+SCALE = ctypes.windll.user32.GetDpiForSystem() / 96 if sys.platform == "win32" else 1
+
+
+def px(size):
+    """%100 ölçekteki piksel ölçüsünü ekranın ölçeğine çevirir. Yazıların boyu punto olduğu için kendiliğinden büyür."""
+    return round(size * SCALE)
+
+
 # (Windows'ta, Mac'te ya da ilki yoksa); face() bilgisayarda bulunanı seçer
 BODY_FONT = ("Segoe UI", "Helvetica Neue")
 HEADING_FONT = ("Segoe UI Semibold", "Helvetica Neue")    # metin kutusu 600 kalınlığını ancak ayrı yazı tipiyle gösterir
@@ -22,14 +31,14 @@ UI_SIZE = 10.5         # kenar çubuğu, menüler, üst çubuk
 
 PAGE_FONTS = {"serif": SERIF_FONT, "mono": CODE_FONT}    # sayfanın "⋯" menüsünden seçilen yazı tipi
 SMALL = 0.875          # "Küçük yazı" açıkken bütün yazıların oranı
-PAGE_WIDTH = 708       # geniş pencerede sayfa ortalanır, satırlar daha fazla uzamaz
-PAGE_TOP = 60
-HANDLES_WIDTH = 48     # sayfanın solundaki "+" ve tutamak
-SIDEBAR_WIDTH = 240
-ROW_HEIGHT = 30        # kenar çubuğu ve menü satırları
-PATH_HEIGHT = 44       # üst çubuk
-QUICK_WIDTH = 600      # Ctrl+K penceresi
-GAP = 8                # bileşenler arası boşluk
+PAGE_WIDTH = px(708)       # geniş pencerede sayfa ortalanır, satırlar daha fazla uzamaz
+PAGE_TOP = px(60)
+HANDLES_WIDTH = px(48)     # sayfanın solundaki "+" ve tutamak
+SIDEBAR_WIDTH = px(240)
+ROW_HEIGHT = px(30)        # kenar çubuğu ve menü satırları
+PATH_HEIGHT = px(44)       # üst çubuk
+QUICK_WIDTH = px(600)      # Ctrl+K penceresi
+GAP = px(8)                # bileşenler arası boşluk
 
 # Koyu renkler Notion'un kendi sayfasındaki renk değişkenlerinden okundu.
 DARK = {

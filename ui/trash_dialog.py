@@ -3,10 +3,11 @@ import wx
 
 from core.links import fold
 from core.store import StoreError
+from ui.theme import px
 from ui.dialogs import ask, show_error
 from ui.result_list import SearchPopup
 
-SIZE = (420, 460)
+SIZE = (px(420), px(460))
 
 
 class TrashDialog(SearchPopup):
@@ -16,7 +17,7 @@ class TrashDialog(SearchPopup):
         self.store = store
         self.changed = False
         area = parent.GetClientRect()
-        corner = parent.ClientToScreen((area.x + 12, area.y + area.height - SIZE[1] - 48))    # "Çöp kutusu"nun üstü
+        corner = parent.ClientToScreen((area.x + px(12), area.y + area.height - SIZE[1] - px(48)))    # "Çöp kutusu"nun üstü
         self.SetPosition((corner[0], max(corner[1], parent.ClientToScreen((0, 0))[1])))
         self.search()
 

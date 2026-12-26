@@ -12,15 +12,15 @@ from ui.gallery import Gallery
 from ui.menu import show_menu
 from ui.options import option_items
 from ui.table import Table, tag_color
-from ui.theme import GAP, THEME, color_scrollbar
+from ui.theme import GAP, THEME, color_scrollbar, px
 from ui.widgets import FlatButton, ui_font
 
 VIEW_NAMES = [("Tablo", "table"), ("Pano", "board"), ("Takvim", "calendar"), ("Liste", "list"), ("Galeri", "gallery")]
 TYPE_NAMES = [("Metin", "text"), ("Sayı", "number"), ("Seçim", "select"), ("Çoklu seçim", "multi_select"),
               ("Tarih", "date"), ("Onay kutusu", "checkbox")]
 CHOICES = ("select", "multi_select")    # seçenekleri olan türler
-SIDE = 24            # sayfanın yan boşluğu
-COLUMN_WIDTH = 260
+SIDE = px(24)            # sayfanın yan boşluğu
+COLUMN_WIDTH = px(260)
 UNTITLED = "Başlıksız"
 
 
@@ -82,7 +82,7 @@ class DatabaseView(wx.Panel):
         button = FlatButton(self, label, icon, kind)
         button.SetToolTip(tip)
         button.Bind(wx.EVT_BUTTON, lambda e: action())
-        self.toolbar.Add(button, 0, wx.RIGHT, 4)
+        self.toolbar.Add(button, 0, wx.RIGHT, px(4))
         return button
 
     # --- Testlerin yerine geçtiği pencereler ---
@@ -203,7 +203,7 @@ class DatabaseView(wx.Panel):
         column = wx.BoxSizer(wx.VERTICAL)
         box = CardList(self.board, cards, flat=not heading, add=True)
         if heading:
-            column.Add(heading, 0, wx.EXPAND | wx.BOTTOM, 4)
+            column.Add(heading, 0, wx.EXPAND | wx.BOTTOM, px(4))
             box.SetMinSize((COLUMN_WIDTH, -1))
             box.Bind(wx.EVT_MOTION, self.on_drag)
             box.Bind(wx.EVT_LEFT_UP, self.on_release)
@@ -211,7 +211,7 @@ class DatabaseView(wx.Panel):
         else:
             box.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self.open_selected(box))
         column.Add(box, 1, wx.EXPAND)
-        self.board.GetSizer().Add(column, 0 if heading else 1, wx.EXPAND | wx.RIGHT, 12 if heading else 0)
+        self.board.GetSizer().Add(column, 0 if heading else 1, wx.EXPAND | wx.RIGHT, px(12) if heading else 0)
         box.Bind(wx.EVT_LEFT_DOWN, self.on_press)
         box.Bind(wx.EVT_KEY_DOWN, self.on_key)
         box.Bind(wx.EVT_CONTEXT_MENU, self.on_context)

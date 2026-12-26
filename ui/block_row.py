@@ -9,17 +9,17 @@ from ui.picture import Picture
 from ui.simple_table import SimpleTable
 from ui.text_box import TextBox
 from ui.theme import (BODY_FONT, CODE_FONT, FONT_SIZE, HANDLES_WIDTH, HEADING_FONT, HEADING_SIZES, HEADING_WEIGHT,
-                      LINE_ICONS, PAGE_FONTS, SMALL, THEME, face, icon, icon_font)
+                      LINE_ICONS, PAGE_FONTS, SCALE, SMALL, THEME, face, icon, icon_font, px)
 from ui.widgets import draw_emoji
 
 PAGE = "▯"           # simgesi olmayan sayfaya giden bağlantının işareti
 SHAPES = "•☐☑▾▸" + PAGE
-INDENT_WIDTH = 28    # liste işaretinin genişliği de bu: içerideki blok, üstündekinin yazısıyla hizalanır
-EDGE = 4             # zeminin sol kenarı ile işaret arası; kenar çizgisi ve alıntı çubuğu burada görünür
-MARKER_WIDTHS = {"text": 0, "h1": 0, "h2": 0, "h3": 0, "divider": 0, "image": 0, "table": 0, "code": 20, "quote": 16, "callout": 44}
-PADDINGS = {"text": 6, "h1": 5, "h2": 4, "h3": 4, "code": 20, "callout": 14}    # yazının üstü ve altı; diğerlerinde 4
+INDENT_WIDTH = px(28)    # liste işaretinin genişliği de bu: içerideki blok, üstündekinin yazısıyla hizalanır
+EDGE = px(4)             # zeminin sol kenarı ile işaret arası; kenar çizgisi ve alıntı çubuğu burada görünür
+MARKER_WIDTHS = {"text": 0, "h1": 0, "h2": 0, "h3": 0, "divider": 0, "image": 0, "table": 0, "code": px(20), "quote": px(16), "callout": px(44)}
+PADDINGS = {"text": px(6), "h1": px(5), "h2": px(4), "h3": px(4), "code": px(20), "callout": px(14)}    # yazının üstü ve altı; diğerlerinde 4
 CONTENTS = {"image": Picture, "table": SimpleTable}    # yazı yerine kendi penceresi olan bloklar
-SPACES = {"h1": 24, "h2": 22, "h3": 16, "code": 4, "callout": 4}    # bloğun üstünde kalan boşluk
+SPACES = {"h1": px(24), "h2": px(22), "h3": px(16), "code": px(4), "callout": px(4)}    # bloğun üstünde kalan boşluk
 HINTS = {"h1": "Başlık 1", "h2": "Başlık 2", "h3": "Başlık 3", "todo": "Yapılacak", "bullet": "Liste", "number": "Liste",
          "toggle": "Açılır liste", "quote": "Boş alıntı", "callout": "Bir şey yazın…"}
 TEXT_HINT = "Yazmaya başlayın ya da komutlar için “/” yazın"    # yalnızca imleç o satırdayken
@@ -42,31 +42,33 @@ class Marker(wx.Panel):
         width, height = self.GetClientSize()
         if label and label not in SHAPES and not label[0].isdigit():    # emoji: bilgi kutusunun ya da bağlı sayfanın simgesi
             dc.SetTextForeground(color)
-            draw_emoji(dc, label, wx.Rect(0, 0, width - 4, height), FONT_SIZE)
+            draw_emoji(dc, label, wx.Rect(0, 0, width - px(4), height), FONT_SIZE)
             return
         gc = wx.GraphicsContext.Create(dc)
-        x, y = width / 2 - 2, height / 2    # yazıya biraz mesafe kalsın
+        gc.Translate(width / 2 - 2, height / 2)    # (0, 0) artık işaretin ortası; yazıya biraz mesafe kalsın
         gc.SetBrush(wx.Brush(color))
-        if label == "•":
-            gc.DrawEllipse(x - 3, y - 3, 6, 6)
-        elif label == "☐":
-            gc.SetBrush(wx.TRANSPARENT_BRUSH)
-            gc.SetPen(wx.Pen(color, 1))
-            gc.DrawRoundedRectangle(x - 8, y - 8, 16, 16, 3)
-        elif label == "☑":
-            gc.SetBrush(wx.Brush(self.accent))
-            gc.DrawRoundedRectangle(x - 8, y - 8, 16, 16, 3)
-            gc.SetPen(wx.Pen("white", 2))
-            gc.StrokeLines([(x - 4, y), (x - 1, y + 3), (x + 4, y - 4)])
-        elif label == "▾":
-            gc.DrawLines([(x - 5, y - 3), (x + 5, y - 3), (x, y + 4), (x - 5, y - 3)])
-        elif label == "▸":
-            gc.DrawLines([(x - 3, y - 5), (x + 4, y), (x - 3, y + 5), (x - 3, y - 5)])
-        elif label:
+        if label and label not in "•☐☑▾▸":    # sayı ya da sayfa simgesi
             text = icon("page") if label == PAGE else label
             gc.SetFont(icon_font(FONT_SIZE) if label == PAGE else self.GetFont(), color)
             text_width, text_height = gc.GetTextExtent(text)
-            gc.DrawText(text, x - text_width / 2, y - text_height / 2)
+            gc.DrawText(text, -text_width / 2, -text_height / 2)
+            return
+        gc.Scale(SCALE, SCALE)    # şekiller ekran ölçeğiyle büyür; yazı zaten büyük
+        if label == "•":
+            gc.DrawEllipse(-3, -3, 6, 6)
+        elif label == "☐":
+            gc.SetBrush(wx.TRANSPARENT_BRUSH)
+            gc.SetPen(wx.Pen(color, 1))
+            gc.DrawRoundedRectangle(-8, -8, 16, 16, 3)
+        elif label == "☑":
+            gc.SetBrush(wx.Brush(self.accent))
+            gc.DrawRoundedRectangle(-8, -8, 16, 16, 3)
+            gc.SetPen(wx.Pen("white", 2))
+            gc.StrokeLines([(-4, 0), (-1, 3), (4, -4)])
+        elif label == "▾":
+            gc.DrawLines([(-5, -3), (5, -3), (0, 4), (-5, -3)])
+        elif label == "▸":
+            gc.DrawLines([(-3, -5), (4, 0), (-3, 5), (-3, -5)])
 
 
 class BlockRow(wx.Panel):
@@ -90,7 +92,7 @@ class BlockRow(wx.Panel):
         self.margin = sizer.Add((0, 0))    # iç içe bloklarda genişler
         self.marker_item = sizer.Add(self.marker, 0, wx.TOP)
         self.box_item = sizer.Add(self.box, 1, wx.TOP | wx.BOTTOM | wx.RIGHT)
-        sizer.Add(self.line, 1, wx.TOP | wx.BOTTOM, 10)
+        sizer.Add(self.line, 1, wx.TOP | wx.BOTTOM, px(10))
         self.inner = sizer
         outer = wx.BoxSizer(wx.VERTICAL)
         self.space_item = outer.Add((0, 0))
@@ -126,11 +128,11 @@ class BlockRow(wx.Panel):
         left, top = self.marker.GetPosition().x - EDGE, self.space
         gc.SetBrush(wx.Brush(self.card))
         gc.SetPen(wx.Pen(self.edge) if self.edge else wx.TRANSPARENT_PEN)
-        gc.DrawRoundedRectangle(left, top, width - left - 1, height - top - 1, 10 if self.shown.type in ("code", "callout") else 4)
+        gc.DrawRoundedRectangle(left, top, width - left - 1, height - top - 1, px(10) if self.shown.type in ("code", "callout") else px(4))
         if self.bar:
             gc.SetPen(wx.TRANSPARENT_PEN)
             gc.SetBrush(wx.Brush(self.bar))
-            gc.DrawRectangle(left, top + 4, 3, height - top - 8)
+            gc.DrawRectangle(left, top + px(4), 3, height - top - px(8))
 
     def show(self, block, theme, selected, page=Look()):
         """Bloğu satıra yazar. Yalnızca değişen kısımlara dokunur. page: sayfanın yazı tipi ve boyu."""
@@ -157,13 +159,13 @@ class BlockRow(wx.Panel):
             self.content = None
         if kind and not self.content:
             self.content = kind(self)
-            self.inner.Add(self.content, 1, wx.TOP | wx.BOTTOM, 6)
+            self.inner.Add(self.content, 1, wx.TOP | wx.BOTTOM, px(6))
             for event in (wx.EVT_ENTER_WINDOW, wx.EVT_LEAVE_WINDOW):
                 self.content.Bind(event, self.on_hover)
 
     def content_width(self):
         """Görsel ya da tablonun kullanabileceği genişlik."""
-        return max(self.GetClientSize().width - self.content.GetPosition().x, 40)
+        return max(self.GetClientSize().width - self.content.GetPosition().x, px(40))
 
     def fit_height(self):
         """Boyu içindekine göre ayarlar; değiştiyse True döndürür."""
@@ -222,7 +224,7 @@ class BlockRow(wx.Panel):
 
     def set_spacing(self, block):
         """Türe göre boşluklar; tutamaklar ve işaret yazının ilk satırına ortalanır."""
-        padding = PADDINGS.get(block.type, 4)
+        padding = PADDINGS.get(block.type, px(4))
         self.space = SPACES.get(block.type, 0)
         self.space_item.AssignSpacer(0, self.space)
         self.margin.AssignSpacer(block.indent * INDENT_WIDTH + EDGE, 0)

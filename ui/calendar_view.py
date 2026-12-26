@@ -4,12 +4,12 @@ from datetime import date
 import wx
 
 from core.database import MONTHS
-from ui.theme import THEME
+from ui.theme import THEME, px
 from ui.widgets import FlatButton, draw_icon, draw_round, draw_text, ui_font
 
 DAYS = ("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz")
-TOP, NAMES = 40, 26            # ay adının ve gün adlarının satırı
-CARD = 26
+TOP, NAMES = px(40), px(26)            # ay adının ve gün adlarının satırı
+CARD = px(26)
 DRAG_START = 5
 
 
@@ -75,11 +75,11 @@ class CalendarView(wx.Panel):
         x = self.GetClientSize().width
         for button in (self.next, self.today, self.previous):
             x -= button.GetSize().width
-            button.SetPosition((x, 6))
+            button.SetPosition((x, px(6)))
 
     def cell(self, week, day):
         width, height = self.GetClientSize()
-        height = max(height - TOP - NAMES, 60) - 1
+        height = max(height - TOP - NAMES, px(60)) - 1
         left, right = day * (width - 1) // 7, (day + 1) * (width - 1) // 7
         top, bottom = week * height // len(self.weeks), (week + 1) * height // len(self.weeks)
         return wx.Rect(left, TOP + NAMES + top, right - left, bottom - top)
@@ -87,14 +87,14 @@ class CalendarView(wx.Panel):
     def cards(self, week, day):
         """Günün kutusuna sığan (yer, satır) çiftleri. Sığmayan varsa son yerde satır yerine kalan sayı olur."""
         cell, rows = self.cell(week, day), self.weeks[week][day][1]
-        room = max((cell.height - 32) // CARD, 1)
+        room = max((cell.height - px(32)) // CARD, 1)
         shown = rows if len(rows) <= room else [*rows[:room - 1], len(rows) - room + 1]
-        return [(wx.Rect(cell.x + 5, cell.y + 30 + n * CARD, cell.width - 9, CARD - 3), row) for n, row in enumerate(shown)]
+        return [(wx.Rect(cell.x + px(5), cell.y + px(30) + n * CARD, cell.width - px(9), CARD - 3), row) for n, row in enumerate(shown)]
 
     def add_box(self, week, day):
         """Fare gündeyken sol üstte çıkan "+"."""
         cell = self.cell(week, day)
-        return wx.Rect(cell.x + 5, cell.y + 4, 24, 22)
+        return wx.Rect(cell.x + px(5), cell.y + px(4), px(24), px(22))
 
     def day_at(self, point):
         return next(((w, d) for w in range(len(self.weeks)) for d in range(7) if self.cell(w, d).Contains(point)), None)
@@ -174,10 +174,10 @@ class CalendarView(wx.Panel):
         dc.SetPen(wx.Pen(theme["line"]))
         dc.SetBrush(wx.Brush(theme["drop"] if target else theme["code"] if d > 4 else theme["back"]))    # hafta sonu koyu
         dc.DrawRectangle(cell.x, cell.y, cell.width + 1, cell.height + 1)
-        number = wx.Rect(cell.x + cell.width - 28, cell.y + 4, 23, 22)
+        number = wx.Rect(cell.x + cell.width - px(28), cell.y + px(4), px(23), px(22))
         today = day == date.today()
         if today:
-            draw_round(dc, number, 11, theme["red"])
+            draw_round(dc, number, px(11), theme["red"])
         dc.SetFont(ui_font(9.5))
         dc.SetTextForeground(wx.WHITE if today else theme["text" if day.month == self.month.month else "faint"])
         dc.DrawLabel(str(day.day), number, wx.ALIGN_CENTRE)
@@ -187,13 +187,13 @@ class CalendarView(wx.Panel):
             dc.SetFont(ui_font(9, 500))
             if isinstance(row, int):
                 dc.SetTextForeground(theme["faint"])
-                draw_text(dc, f"{row} sayfa daha", wx.Rect(box.x + 4, box.y, box.width - 4, box.height))
+                draw_text(dc, f"{row} sayfa daha", wx.Rect(box.x + px(4), box.y, box.width - px(4), box.height))
                 continue
-            draw_round(dc, box, 4, theme["popup"], theme["line"])
+            draw_round(dc, box, px(4), theme["popup"], theme["line"])
             icon = self.icons.get(row.id)
             if icon:
-                draw_icon(dc, icon, wx.Rect(box.x + 4, box.y, 18, box.height), theme["text"], 9)
+                draw_icon(dc, icon, wx.Rect(box.x + px(4), box.y, px(18), box.height), theme["text"], 9)
                 dc.SetFont(ui_font(9, 500))
             dc.SetTextForeground(theme["text"])
-            left = 24 if icon else 7
-            draw_text(dc, row.title or "Adsız", wx.Rect(box.x + left, box.y, box.width - left - 4, box.height))
+            left = px(24) if icon else px(7)
+            draw_text(dc, row.title or "Adsız", wx.Rect(box.x + left, box.y, box.width - left - px(4), box.height))

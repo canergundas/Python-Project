@@ -3,11 +3,11 @@ import wx
 
 from core.styles import BOLD, CODE, ITALIC, STRIKE, UNDERLINE, has_style, letter_color
 from ui.slash_menu import TYPES
-from ui.theme import THEME, round_corners
+from ui.theme import THEME, round_corners, px
 from ui.widgets import draw_icon, draw_round, draw_text, ui_font
 
-HEIGHT = 36
-TYPE_WIDTH, COLOR_WIDTH, WIDTH = 124, 44, 30
+HEIGHT = px(36)
+TYPE_WIDTH, COLOR_WIDTH, WIDTH = px(124), px(44), px(30)
 STYLES = [("B", BOLD, "Kalın (Ctrl+B)"), ("I", ITALIC, "İtalik (Ctrl+I)"), ("U", UNDERLINE, "Altı çizili (Ctrl+U)"),
           ("S", STRIKE, "Üstü çizili (Ctrl+Shift+S)"), ("</>", CODE, "Kod (Ctrl+E)")]
 
@@ -22,7 +22,7 @@ class FormatBar(wx.PopupWindow):
         self.row = self.block = None    # seçimin olduğu satır ve bloğu
         self.start = self.end = 0
         self.hovered = -1
-        self.SetSize((TYPE_WIDTH + WIDTH * len(STYLES) + COLOR_WIDTH + 8, HEIGHT))
+        self.SetSize((TYPE_WIDTH + WIDTH * len(STYLES) + COLOR_WIDTH + px(8), HEIGHT))
         self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
         round_corners(self)
         self.Bind(wx.EVT_PAINT, self.on_paint)
@@ -34,18 +34,18 @@ class FormatBar(wx.PopupWindow):
         self.row, self.block, self.start, self.end = row, block, start, end
         box = row.box
         first = box.ClientToScreen(box.PositionToCoords(box.to_position(start)))
-        self.Position((first.x - 8, first.y - 6), (0, box.GetCharHeight() + 12))    # üste sığmazsa alta geçer
-        if self.GetPosition().y > first.y and first.y - HEIGHT - 6 > 0:
-            self.SetPosition((self.GetPosition().x, first.y - HEIGHT - 6))
+        self.Position((first.x - px(8), first.y - px(6)), (0, box.GetCharHeight() + px(12)))    # üste sığmazsa alta geçer
+        if self.GetPosition().y > first.y and first.y - HEIGHT - px(6) > 0:
+            self.SetPosition((self.GetPosition().x, first.y - HEIGHT - px(6)))
         self.Refresh()
         self.Show()
 
     def cell(self, n):
         """n. parçanın yeri: önce tür, sonra biçimler, en sonda renk."""
         if n == 0:
-            return wx.Rect(4, 4, TYPE_WIDTH, HEIGHT - 8)
+            return wx.Rect(px(4), px(4), TYPE_WIDTH, HEIGHT - px(8))
         width = WIDTH if n <= len(STYLES) else COLOR_WIDTH
-        return wx.Rect(4 + TYPE_WIDTH + WIDTH * (n - 1), 4, width, HEIGHT - 8)
+        return wx.Rect(px(4) + TYPE_WIDTH + WIDTH * (n - 1), px(4), width, HEIGHT - px(8))
 
     def cell_at(self, point):
         return next((n for n in range(len(STYLES) + 2) if self.cell(n).Contains(point)), -1)
@@ -62,11 +62,11 @@ class FormatBar(wx.PopupWindow):
     def on_click(self, event):
         n = self.cell_at(event.GetPosition())
         if n == 0:
-            self.on_type(self.ClientToScreen((0, HEIGHT + 4)))
+            self.on_type(self.ClientToScreen((0, HEIGHT + px(4))))
         elif 0 < n <= len(STYLES):
             self.on_style(STYLES[n - 1][1])
         elif n > 0:
-            self.on_color(self.ClientToScreen((self.cell(n).x, HEIGHT + 4)))
+            self.on_color(self.ClientToScreen((self.cell(n).x, HEIGHT + px(4))))
 
     def on_paint(self, event):
         theme, block = self.theme, self.block
@@ -78,13 +78,13 @@ class FormatBar(wx.PopupWindow):
         if block is None:
             return
         if self.hovered >= 0:
-            draw_round(dc, self.cell(self.hovered), 6, theme["hover"])
+            draw_round(dc, self.cell(self.hovered), px(6), theme["hover"])
         place = self.cell(0)
         dc.SetFont(ui_font())
         dc.SetTextForeground(theme["text"])
         name = next((name for name, type in TYPES if type == block.type), "")
-        draw_text(dc, name, wx.Rect(place.x + 8, place.y, place.width - 28, place.height))
-        draw_icon(dc, "down", wx.Rect(place.x + place.width - 20, place.y, 16, place.height), theme["faint"], 7)
+        draw_text(dc, name, wx.Rect(place.x + px(8), place.y, place.width - px(28), place.height))
+        draw_icon(dc, "down", wx.Rect(place.x + place.width - px(20), place.y, px(16), place.height), theme["faint"], 7)
         for n, (label, style, tip) in enumerate(STYLES, 1):
             on = has_style(block.text, block.styles, self.start, self.end, style)
             font = wx.Font(ui_font(11 if style != CODE else 9, 600 if style == BOLD else 400))
@@ -95,9 +95,9 @@ class FormatBar(wx.PopupWindow):
             dc.SetTextForeground(theme["accent" if on else "text"])
             dc.DrawLabel(label, self.cell(n), wx.ALIGN_CENTRE)
         color, place = letter_color(block.styles, self.start), self.cell(len(STYLES) + 1)
-        box = wx.Rect(place.x + 6, place.y + 5, 18, 18)
-        draw_round(dc, box, 4, theme[color if color.endswith("_back") else "popup"], theme["line"])
+        box = wx.Rect(place.x + px(6), place.y + px(5), px(18), px(18))
+        draw_round(dc, box, px(4), theme[color if color.endswith("_back") else "popup"], theme["line"])
         dc.SetFont(ui_font(9.5, 600))
         dc.SetTextForeground(theme[color if color and not color.endswith("_back") else "text"])
         dc.DrawLabel("A", box, wx.ALIGN_CENTRE)
-        draw_icon(dc, "down", wx.Rect(place.x + 25, place.y, 16, place.height), theme["faint"], 7)
+        draw_icon(dc, "down", wx.Rect(place.x + px(25), place.y, px(16), place.height), theme["faint"], 7)

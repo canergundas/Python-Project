@@ -3,7 +3,7 @@ import wx
 
 from core.links import fold
 from ui.menu import GLYPHS, draw_block_icon
-from ui.theme import BODY_FONT, COLOR_NAMES, ROW_HEIGHT, THEME, UI_SIZE, color_scrollbar, face, round_corners
+from ui.theme import BODY_FONT, COLOR_NAMES, ROW_HEIGHT, THEME, UI_SIZE, color_scrollbar, face, round_corners, px
 from ui.widgets import draw_icon
 
 TYPES = [
@@ -32,8 +32,8 @@ LINE_ICONS = {"page": "page", "link": "page", "new_page": "add", "table": "table
 KEYS = {"h1": "#", "h2": "##", "h3": "###", "bullet": "-", "number": "1.", "todo": "[]", "toggle": ">", "quote": '"',
         "code": "```", "divider": "---", "link": "[["}    # sağda görünen, menüsüz yazılışı
 SECTIONS = {"type": "Temel bloklar", "insert": "Temel bloklar", "color": "Renk", "goto": "Başlıklar", "page": "Sayfalar"}
-WIDTH = 324
-SECTION_HEIGHT = 30
+WIDTH = px(324)
+SECTION_HEIGHT = px(30)
 
 
 def find_items(query, items=ITEMS):
@@ -71,25 +71,25 @@ class MenuList(wx.VListBox):
         dc.DrawRectangle(rect)
         if self.IsSelected(n):
             dc.SetBrush(wx.Brush(self.theme["line"]))
-            dc.DrawRoundedRectangle(rect.x + 4, rect.GetBottom() - ROW_HEIGHT + 1, rect.width - 8, ROW_HEIGHT, 6)
+            dc.DrawRoundedRectangle(rect.x + px(4), rect.GetBottom() - ROW_HEIGHT + 1, rect.width - px(8), ROW_HEIGHT, px(6))
 
     def OnDrawItem(self, dc, rect, n):
         name, kind, value = self.items[n]
         dc.SetFont(self.small_font)
         dc.SetTextForeground(self.theme["faint"])
         if self.section(n):
-            dc.DrawLabel(self.section(n), wx.Rect(rect.x + 14, rect.y + 4, rect.width, SECTION_HEIGHT - 4), wx.ALIGN_CENTRE_VERTICAL)
+            dc.DrawLabel(self.section(n), wx.Rect(rect.x + px(14), rect.y + px(4), rect.width, SECTION_HEIGHT - px(4)), wx.ALIGN_CENTRE_VERTICAL)
         row = wx.Rect(rect.x, rect.GetBottom() - ROW_HEIGHT + 1, rect.width, ROW_HEIGHT)
-        dc.DrawLabel(KEYS.get(value or kind, ""), wx.Rect(row.x, row.y, row.width - 14, row.height), wx.ALIGN_CENTRE_VERTICAL | wx.ALIGN_RIGHT)
+        dc.DrawLabel(KEYS.get(value or kind, ""), wx.Rect(row.x, row.y, row.width - px(14), row.height), wx.ALIGN_CENTRE_VERTICAL | wx.ALIGN_RIGHT)
 
-        place = wx.Rect(row.x + 12, row.y + 4, 22, 22)
+        place = wx.Rect(row.x + px(12), row.y + px(4), px(22), px(22))
         if kind in LINE_ICONS or value in LINE_ICONS:
             draw_icon(dc, LINE_ICONS.get(kind) or LINE_ICONS[value], place, self.theme["text"])
         else:
             draw_block_icon(dc, kind if kind in GLYPHS else value, place, self.theme)
         dc.SetFont(self.name_font)
         dc.SetTextForeground(self.theme["text"])
-        dc.DrawLabel(name, wx.Rect(row.x + 44, row.y, row.width - 100, row.height), wx.ALIGN_CENTRE_VERTICAL)
+        dc.DrawLabel(name, wx.Rect(row.x + px(44), row.y, row.width - px(100), row.height), wx.ALIGN_CENTRE_VERTICAL)
 
 
 class SlashMenu(wx.PopupWindow):
@@ -106,9 +106,9 @@ class SlashMenu(wx.PopupWindow):
         bottom = wx.BoxSizer()
         for label in self.footer:
             label.SetFont(self.list.small_font)
-        bottom.Add(self.footer[0], 0, wx.ALL, 10)
+        bottom.Add(self.footer[0], 0, wx.ALL, px(10))
         bottom.AddStretchSpacer()
-        bottom.Add(self.footer[1], 0, wx.ALL, 10)
+        bottom.Add(self.footer[1], 0, wx.ALL, px(10))
         self.inside.SetSizer(bottom)
         sizer = wx.BoxSizer(wx.VERTICAL)      # 1 piksellik kenarlar: arkadaki pencerenin rengi görünür
         sizer.Add(self.list, 0, wx.LEFT | wx.TOP | wx.RIGHT, 1)

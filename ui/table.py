@@ -3,11 +3,11 @@ import wx
 import wx.grid
 
 from core.database import TITLE, show_value
-from ui.theme import THEME, color_scrollbar
+from ui.theme import THEME, color_scrollbar, px
 from ui.widgets import FlatButton, draw_check, draw_icon, draw_round, draw_tag, draw_text, ui_font
 
-ROW_HEIGHT = 34
-MARGIN = 44    # sağda "+", altta "+ Yeni sayfa" düğmesinin yeri
+ROW_HEIGHT = px(34)
+MARGIN = px(44)    # sağda "+", altta "+ Yeni sayfa" düğmesinin yeri
 CHOSEN = ("select", "multi_select", "date")    # değeri açılan pencereden seçilen türler
 TAG_COLORS = ("red_back", "yellow_back", "green_back", "blue_back", "purple_back", "orange_back", "pink_back", "brown_back")
 
@@ -22,15 +22,15 @@ def tag_color(property, value):
 def draw_tags(dc, property, stored, rect, theme):
     """Seçilen seçenekler, yan yana etiketler olarak; sığmayanlar görünmez."""
     for option in stored.split("\n"):
-        used = draw_tag(dc, option, rect, theme[tag_color(property, option)], theme["text"]) + 5
+        used = draw_tag(dc, option, rect, theme[tag_color(property, option)], theme["text"]) + px(5)
         rect = wx.Rect(rect.x + used, rect.y, rect.width - used, rect.height)
-        if rect.width < 24:
+        if rect.width < px(24):
             break
 
 
 def open_button(cell):
     """Ad hücresinin sağındaki "Aç" düğmesinin yeri."""
-    return wx.Rect(cell.x + cell.width - 44, cell.y + 5, 38, 24)
+    return wx.Rect(cell.x + cell.width - px(44), cell.y + px(5), px(38), px(24))
 
 
 class CellRenderer(wx.grid.GridCellRenderer):
@@ -45,13 +45,13 @@ class CellRenderer(wx.grid.GridCellRenderer):
         dc.SetPen(wx.TRANSPARENT_PEN)
         dc.SetBrush(wx.Brush(theme["select" if selected else "back"]))
         dc.DrawRectangle(rect)
-        inner = wx.Rect(rect.x + 8, rect.y, rect.width - 16, rect.height)
+        inner = wx.Rect(rect.x + px(8), rect.y, rect.width - px(16), rect.height)
         dc.SetFont(ui_font())
         dc.SetTextForeground(theme["text"])
         if self.property.id == TITLE:
             self.draw_title(grid, dc, rect, inner, value, grid.icons[row], row == grid.hovered)
         elif type == "checkbox":
-            draw_check(dc, inner.x, rect.y + (rect.height - 16) // 2, bool(value), theme)
+            draw_check(dc, inner.x, rect.y + (rect.height - px(16)) // 2, bool(value), theme)
         elif type in ("select", "multi_select") and value:
             draw_tags(dc, self.property, value, inner, theme)
         else:
@@ -59,19 +59,19 @@ class CellRenderer(wx.grid.GridCellRenderer):
 
     def draw_title(self, grid, dc, rect, inner, value, icon, hovered):
         theme = grid.theme
-        draw_icon(dc, icon, wx.Rect(inner.x, inner.y, 18, inner.height), theme["faint"])
+        draw_icon(dc, icon, wx.Rect(inner.x, inner.y, px(18), inner.height), theme["faint"])
         dc.SetFont(ui_font(weight=600))
         dc.SetTextForeground(theme["text"])
-        draw_text(dc, value, wx.Rect(inner.x + 24, inner.y, inner.width - 24 - (40 if hovered else 0), inner.height))
+        draw_text(dc, value, wx.Rect(inner.x + px(24), inner.y, inner.width - px(24) - (px(40) if hovered else 0), inner.height))
         if hovered:
             button = open_button(rect)
-            draw_round(dc, button, 4, theme["popup"], theme["line"])
+            draw_round(dc, button, px(4), theme["popup"], theme["line"])
             dc.SetFont(ui_font(9))
             dc.SetTextForeground(theme["soft"])
             dc.DrawLabel("Aç", button, wx.ALIGN_CENTRE)
 
     def GetBestSize(self, grid, attr, dc, row, col):
-        return dc.GetTextExtent(grid.GetCellValue(row, col)) + wx.Size(40, 8)
+        return dc.GetTextExtent(grid.GetCellValue(row, col)) + wx.Size(px(40), px(8))
 
     def Clone(self):
         return CellRenderer(self.property)
@@ -149,17 +149,17 @@ class Table(wx.grid.Grid):
         """Sütunlar pencereye sığacak kadar daralır, kalan genişlik ada verilir."""
         free = self.GetClientSize().width - MARGIN
         others = len(self.columns) - 1
-        width = max(100, min(180, (free - 220) // max(others, 1)))
+        width = max(px(100), min(px(180), (free - px(220)) // max(others, 1)))
         for c in range(self.GetNumberCols()):
-            self.SetColSize(c, width if c else max(200, min(360, free - width * others)))
+            self.SetColSize(c, width if c else max(px(200), min(px(360), free - width * others)))
         self.place_buttons()
 
     def place_buttons(self):
         """Düğmeler tablonun içinde durur ve onunla birlikte kayar."""
         width = sum(self.GetColSize(c) for c in range(self.GetNumberCols()))
         x, y = self.CalcScrolledPosition(width, self.GetNumberRows() * ROW_HEIGHT)
-        self.add_property.SetPosition((x + 6, 3))
-        self.add_row.SetPosition((self.CalcScrolledPosition(0, 0)[0], y + 4))
+        self.add_property.SetPosition((x + px(6), 3))
+        self.add_row.SetPosition((self.CalcScrolledPosition(0, 0)[0], y + px(4)))
 
     def on_size(self, event):
         event.Skip()
@@ -213,7 +213,7 @@ class Table(wx.grid.Grid):
         for c, property in enumerate(self.columns):
             x, width = left + self.GetColLeft(c), self.GetColSize(c)
             dc.DrawLine(x + width - 1, 0, x + width - 1, ROW_HEIGHT)
-            draw_icon(dc, "title" if property.id == TITLE else property.type, wx.Rect(x + 8, 0, 18, ROW_HEIGHT), theme["faint"])
+            draw_icon(dc, "title" if property.id == TITLE else property.type, wx.Rect(x + px(8), 0, px(18), ROW_HEIGHT), theme["faint"])
             dc.SetFont(ui_font())
-            draw_text(dc, property.name, wx.Rect(x + 32, 0, width - 40, ROW_HEIGHT))
+            draw_text(dc, property.name, wx.Rect(x + px(32), 0, width - px(40), ROW_HEIGHT))
         dc.DrawLine(0, ROW_HEIGHT - 1, window.GetSize().width, ROW_HEIGHT - 1)

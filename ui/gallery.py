@@ -2,12 +2,12 @@
 import wx
 
 from ui.pictures import fill_area, read_image
-from ui.theme import THEME, color_scrollbar
+from ui.theme import THEME, color_scrollbar, px
 from ui.widgets import draw_icon, draw_round, draw_tag, draw_text, ui_font
 
-CARD_WIDTH, SPACE = 250, 14    # kart en az bu kadar geniştir, kalan yer paylaşılır
-COVER = 150
-LINE = 24
+CARD_WIDTH, SPACE = px(250), px(14)    # kart en az bu kadar geniştir, kalan yer paylaşılır
+COVER = px(150)
+LINE = px(24)
 ENTER = (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
 
 
@@ -57,12 +57,12 @@ class Gallery(wx.VScrolledWindow):
         return max((self.GetClientSize().width + SPACE) // (CARD_WIDTH + SPACE), 1)
 
     def card_width(self):
-        return max((self.GetClientSize().width - SPACE * (self.columns() - 1)) // self.columns(), 60)
+        return max((self.GetClientSize().width - SPACE * (self.columns() - 1)) // self.columns(), px(60))
 
     def OnGetRowHeight(self, r):
         """Satır, en çok değeri olan kartına göre uzar."""
         first = r * self.columns()
-        return COVER + LINE * (1 + max((len(card[1]) for card in self.cards[first:first + self.columns()]), default=0)) + 16 + SPACE
+        return COVER + LINE * (1 + max((len(card[1]) for card in self.cards[first:first + self.columns()]), default=0)) + px(16) + SPACE
 
     def arrange(self):
         self.SetRowCount(-(-(len(self.cards) + 1) // self.columns()))    # yukarı yuvarlanır; +1: "Yeni sayfa" kartı
@@ -133,7 +133,7 @@ class Gallery(wx.VScrolledWindow):
                 self.draw_new(dc, rect)
 
     def draw_new(self, dc, rect):
-        draw_round(dc, rect, 8, self.theme["hover" if self.hovered == len(self.cards) else "back"], self.theme["line"])
+        draw_round(dc, rect, px(8), self.theme["hover" if self.hovered == len(self.cards) else "back"], self.theme["line"])
         dc.SetFont(ui_font())
         dc.SetTextForeground(self.theme["faint"])
         dc.DrawLabel("+ Yeni sayfa", rect, wx.ALIGN_CENTRE)
@@ -141,24 +141,24 @@ class Gallery(wx.VScrolledWindow):
     def draw_card(self, dc, n, rect):
         theme, id = self.theme, self.rows[n].id
         title, values, icon = self.cards[n]
-        draw_round(dc, rect, 8, theme["hover" if n == self.hovered else "card"], theme["line"])
+        draw_round(dc, rect, px(8), theme["hover" if n == self.hovered else "card"], theme["line"])
         cover = self.cover(id, rect.width - 3)
         if cover:
             dc.DrawBitmap(cover, rect.x + 1, rect.y + 1)
         else:
             dc.SetFont(ui_font(8.5))
             dc.SetTextForeground(theme["faint"])
-            dc.SetClippingRegion(rect.x + 12, rect.y + 10, rect.width - 24, COVER - 18)
+            dc.SetClippingRegion(rect.x + px(12), rect.y + px(10), rect.width - px(24), COVER - px(18))
             for i, line in enumerate(self.previews.get(id, "").split("\n")[:8]):
-                draw_text(dc, line, wx.Rect(rect.x + 12, rect.y + 10 + i * 17, rect.width - 24, 17))
+                draw_text(dc, line, wx.Rect(rect.x + px(12), rect.y + px(10) + i * px(17), rect.width - px(24), px(17)))
             dc.DestroyClippingRegion()
         dc.SetPen(wx.Pen(theme["line"]))
         dc.DrawLine(rect.x + 1, rect.y + COVER, rect.x + rect.width - 2, rect.y + COVER)
-        line = wx.Rect(rect.x + 12, rect.y + COVER + 8, rect.width - 24, LINE)
-        draw_icon(dc, icon, wx.Rect(line.x, line.y, 18, LINE), theme["faint"])
+        line = wx.Rect(rect.x + px(12), rect.y + COVER + px(8), rect.width - px(24), LINE)
+        draw_icon(dc, icon, wx.Rect(line.x, line.y, px(18), LINE), theme["faint"])
         dc.SetFont(ui_font(weight=600))
         dc.SetTextForeground(theme["text"])
-        draw_text(dc, title, wx.Rect(line.x + 24, line.y, line.width - 24, LINE))
+        draw_text(dc, title, wx.Rect(line.x + px(24), line.y, line.width - px(24), LINE))
         dc.SetFont(ui_font(9))
         for text, color in values:
             line.y += LINE

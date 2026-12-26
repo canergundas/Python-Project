@@ -2,14 +2,14 @@
 import wx
 
 from core.links import fold
-from ui.theme import COLOR_NAMES, GAP, ICON_FONT, UI_SIZE, color_scrollbar, face, round_corners
+from ui.theme import COLOR_NAMES, GAP, ICON_FONT, UI_SIZE, color_scrollbar, face, round_corners, px
 from ui.theme import THEME as theme
 from ui.widgets import draw_icon, draw_round, draw_switch, draw_tag, draw_text, ui_font
 
-LINE = 28              # satırın boyu
-SEPARATOR = 9
-NARROWEST, WIDEST = 200, 340
-ICON_PLACE = 28        # simge ve sağındaki boşluk
+LINE = px(28)              # satırın boyu
+SEPARATOR = px(9)
+NARROWEST, WIDEST = px(200), px(340)
+ICON_PLACE = px(28)        # simge ve sağındaki boşluk
 # Blok türlerinin yazıyla çizilen simgeleri
 GLYPHS = {"text": "T", "h1": "H1", "h2": "H2", "h3": "H3", "bullet": "•", "number": "1.", "todo": "☑", "toggle": "▸",
           "quote": "❝", "callout": "💡", "code": "</>", "divider": "—", "outline": "≡", "goto": "≡"}
@@ -24,9 +24,9 @@ def draw_block_icon(dc, value, rect, theme):
         dc.SetTextForeground(theme["text"])
         dc.DrawLabel(GLYPHS[value], rect, wx.ALIGN_CENTRE)
         return
-    box = wx.Rect(rect.x + (rect.width - 20) // 2, rect.y + (rect.height - 20) // 2, 20, 20)
+    box = wx.Rect(rect.x + (rect.width - px(20)) // 2, rect.y + (rect.height - px(20)) // 2, px(20), px(20))
     back = value.endswith("_back")
-    draw_round(dc, box, 4, theme[value if back else "popup"], theme["line"])
+    draw_round(dc, box, px(4), theme[value if back else "popup"], theme["line"])
     dc.SetFont(ui_font(weight=600))
     dc.SetTextForeground(theme[value if value in COLORS else "text"])
     dc.DrawLabel("A", box, wx.ALIGN_CENTRE)
@@ -60,7 +60,7 @@ class MenuList(wx.VListBox):
         dc.SetFont(ui_font())
         widths = [dc.GetTextExtent(item[0].replace("\t", "    ")).width for item in self.items if item]
         height = sum(self.OnMeasureItem(n) for n in range(len(self.items)))
-        return min(max(widths, default=0) + ICON_PLACE + 56, WIDEST), height
+        return min(max(widths, default=0) + ICON_PLACE + px(56), WIDEST), height
 
     def row_top(self, n):
         return sum(self.OnMeasureItem(i) for i in range(self.GetVisibleRowsBegin(), n))
@@ -86,34 +86,34 @@ class MenuList(wx.VListBox):
     def OnDrawItem(self, dc, rect, n):
         if not self.items[n]:
             dc.SetPen(wx.Pen(theme["line"]))
-            dc.DrawLine(rect.x + 12, rect.y + SEPARATOR // 2, rect.x + rect.width - 12, rect.y + SEPARATOR // 2)
+            dc.DrawLine(rect.x + px(12), rect.y + SEPARATOR // 2, rect.x + rect.width - px(12), rect.y + SEPARATOR // 2)
             return
         label, action, *icon = self.items[n]
         name, _, note = label.partition("\t")
         if self.IsSelected(n):
-            draw_round(dc, wx.Rect(rect.x + 4, rect.y, rect.width - 8, rect.height), 6, theme["hover"])
-        row = wx.Rect(rect.x + 10, rect.y, rect.width - 22, rect.height)
+            draw_round(dc, wx.Rect(rect.x + px(4), rect.y, rect.width - px(8), rect.height), px(6), theme["hover"])
+        row = wx.Rect(rect.x + px(10), rect.y, rect.width - px(22), rect.height)
         tag = icon and icon[0][0] == "tag"    # ("tag", renk): ad, renkli etiket olarak yazılır
         if icon and not tag:
-            place = wx.Rect(row.x, row.y, 20, row.height)
+            place = wx.Rect(row.x, row.y, px(20), row.height)
             if isinstance(icon[0], tuple):    # ("block", tür ya da renk)
                 draw_block_icon(dc, icon[0][1], place, theme)
             else:
                 draw_icon(dc, icon[0], place, theme["text"])
             row = wx.Rect(row.x + ICON_PLACE, row.y, row.width - ICON_PLACE, row.height)
         if note in ("on", "off"):
-            draw_switch(dc, row.x + row.width - 26, row.y + 7, note == "on", theme)
+            draw_switch(dc, row.x + row.width - px(26), row.y + px(7), note == "on", theme)
         elif note == "✓":    # arayüzün yazı tipinde bu harf yok
-            draw_icon(dc, "check", wx.Rect(row.x + row.width - 14, row.y, 16, row.height), theme["text"], 9)
+            draw_icon(dc, "check", wx.Rect(row.x + row.width - px(14), row.y, px(16), row.height), theme["text"], 9)
         elif isinstance(action, list):
-            draw_icon(dc, "right", wx.Rect(row.x + row.width - 12, row.y, 14, row.height), theme["faint"], 8)
+            draw_icon(dc, "right", wx.Rect(row.x + row.width - px(12), row.y, px(14), row.height), theme["faint"], 8)
         else:
             dc.SetFont(ui_font(9))
             dc.SetTextForeground(theme["faint"])
             draw_text(dc, note, row, wx.ALIGN_RIGHT)
         dc.SetFont(ui_font() if action is not None else ui_font(9))
         dc.SetTextForeground(theme["text" if action is not None else "faint"])
-        place = wx.Rect(row.x, row.y, row.width - 16, row.height)
+        place = wx.Rect(row.x, row.y, row.width - px(16), row.height)
         if tag:
             draw_tag(dc, name, place, theme[icon[0][1]], theme["text"])
         else:
@@ -144,16 +144,16 @@ class Menu(wx.Frame):
             self.box.SetForegroundColour(theme["text"])
             self.box.SetHint("Komutlarda ara…")
             self.box.Bind(wx.EVT_TEXT, lambda event: self.search())
-            sizer.Add(self.box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 12)
+            sizer.Add(self.box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, px(12))
         self.list = MenuList(body)
         self.list.set_items(items)
-        sizer.Add(self.list, 1, wx.EXPAND | wx.TOP | wx.BOTTOM, 5)
+        sizer.Add(self.list, 1, wx.EXPAND | wx.TOP | wx.BOTTOM, px(5))
         body.SetSizer(sizer)
         outer = wx.BoxSizer()
         outer.Add(body, 1, wx.EXPAND | wx.ALL, 1)
         self.SetSizer(outer)
         width, height = self.list.best_size()
-        self.SetSize((max(width, NARROWEST), height + 12 + (self.box.GetBestSize().height + 12 if search else 0)))
+        self.SetSize((max(width, NARROWEST), height + px(12) + (self.box.GetBestSize().height + px(12) if search else 0)))
         self.Layout()
         round_corners(self)
         self.list.Bind(wx.EVT_MOTION, self.on_motion)
@@ -227,7 +227,7 @@ class Menu(wx.Frame):
             wx.CallAfter(action)    # işlev, menüyü açan düğmeyi silebilir; önce menü kapansın
         elif not self.submenu:
             self.submenu = Menu(self, action, self)
-            corner = self.ClientToScreen((self.GetSize().width - 4, self.list.GetPosition().y + self.list.row_top(n) - 4))
+            corner = self.ClientToScreen((self.GetSize().width - px(4), self.list.GetPosition().y + self.list.row_top(n) - px(4)))
             self.submenu.open(corner, activate)
             if activate:
                 self.submenu.list.step(1)
