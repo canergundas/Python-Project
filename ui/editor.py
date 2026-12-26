@@ -235,9 +235,6 @@ class Editor(ScrolledPanel):
         row.box.Bind(wx.EVT_KILL_FOCUS, self.on_focus_lost)
         for kind in (wx.EVT_LEFT_UP, wx.EVT_KEY_UP):    # seçim bunlardan sonra bellidir
             row.box.Bind(kind, lambda event: (event.Skip(), wx.CallAfter(self.update_bar, row)))
-        row.line.Bind(wx.EVT_LEFT_DOWN, self.on_box_click)
-        row.handle.Bind(wx.EVT_LEFT_DOWN, self.on_drag_start)
-        row.plus.Bind(wx.EVT_LEFT_DOWN, self.on_plus)
         row.marker.Bind(wx.EVT_LEFT_DOWN, self.on_marker_click)
 
     def remove_row(self, i):
@@ -247,8 +244,6 @@ class Editor(ScrolledPanel):
         wx.CallAfter(row.Destroy)    # satır şu an kendi tuş olayının içinde olabilir
 
     def place_rows(self):
-        if not self:                 # pencere bu arada kapanmış olabilir
-            return
         self.Layout()
         self.FitInside()             # kaydırma alanını toplam boya göre ayarlar
 
@@ -256,7 +251,10 @@ class Editor(ScrolledPanel):
         event.Skip()
         room = self.room
         self.place_sides()
-        wx.CallAfter(self.place_rows if self.room == room else self.fit_all)    # genişlik aynıysa ölçmek gerekmez
+        if self.room == room:    # yalnızca boy değişti ya da çubuk belirdi: satırları ölçmek gerekmez
+            wx.CallAfter(lambda: self and self.Layout())
+        else:
+            wx.CallAfter(self.fit_all)
 
     def place_sides(self):
         """Sayfayı ortalar; tam genişlikte iki yanda sabit boşluk kalır.

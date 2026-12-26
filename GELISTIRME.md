@@ -10,7 +10,7 @@ Klon tamamlandıktan sonra neler eklenebilir? Sıra, sunumdaki etkisine ve işin
 |---|---|---|
 | Windows'ta elle deneme | Geliştirme Wine'da yapıldı; `GOREV-A.md` listesindekiler görülmedi | bütün ekranlar |
 | `.exe` paketini Python'suz bilgisayarda açma | Hiç denenmedi | README, Paketleme |
-| 200 bloklu sayfanın açılışını hızlandırma | Windows 10'da 3,1-3,3 saniye, Enter 0,16-0,18 saniye | `ui/editor.py`; yolu bölüm 3'te |
+| 200 bloklu sayfanın açılışını hızlandırma | Gizli parçalar artık gerekince kuruluyor: Wine'da 4,1 saniyeden 1,7 saniyeye indi. Windows 10'da eskisi 3,1-3,3 saniyeydi, yenisi ölçülmedi | `ui/editor.py`; yolu bölüm 3'te |
 
 ## 2. Küçük işler, büyük etki
 

@@ -1201,6 +1201,16 @@ class ScreenTest(EditorCase):
         self.mouse(wx.wxEVT_LEFT_DOWN, self.editor, y=500)
         self.assertTrue(self.editor.rows[1].box.HasFocus())
 
+    def test_hidden_parts_are_not_built(self):
+        """Uzun sayfa hızlı açılsın: dolu bir metin satırında yalnızca işaret ve yazı kutusu kurulur."""
+        self.open(("text", "a"), ("divider", ""))
+        row, divider = self.editor.rows
+        self.assertEqual((list(row.GetChildren()), list(row.box.GetChildren())), ([row.marker, row.box], []))
+        self.assertTrue(divider.line.IsShown())
+        self.editor.document.set_type(1, "text")
+        self.editor.apply((1, 0))
+        self.assertFalse(divider.line.IsShown())
+
     def test_scrollbar_only_for_long_page(self):
         self.open(("text", "a"))
         wx.Yield()

@@ -1,5 +1,6 @@
 """Tek bir bloğun ekrandaki satırı: tutamak, işaret ve metin kutusu."""
 from dataclasses import replace
+from functools import cached_property
 
 import wx
 
@@ -78,45 +79,75 @@ class BlockRow(wx.Panel):
         self.shown = None    # ekranda duran bloğun kopyası
         self.content = None  # görsel ya da tablo
         self.look = None     # görünümü belirleyen değerler
+        self.faint = None    # tutamakların rengi
         self.card = self.edge = self.bar = None    # bloğun zemini, kenar çizgisi ve soldaki alıntı çubuğu
         self.space = 0
-        self.plus = self.make_handle(icon("add"), icon_font(9))
-        self.handle = self.make_handle("⠿" if face(LINE_ICONS) else "⋮⋮", wx.Font(wx.FontInfo(11)))
+        self.handles = []    # kurulmuş olan "+" ve tutamak
         self.marker = Marker(self)
         self.box = TextBox(self)
-        self.line = wx.Panel(self, size=(-1, 1))    # yalnızca ayraçta görünür
-        self.line.Hide()
         sizer = wx.BoxSizer(wx.HORIZONTAL)
-        self.plus_item = sizer.Add(self.plus, 0, wx.TOP | wx.RESERVE_SPACE_EVEN_IF_HIDDEN)
-        self.handle_item = sizer.Add(self.handle, 0, wx.TOP | wx.RESERVE_SPACE_EVEN_IF_HIDDEN)
-        self.margin = sizer.Add((0, 0))    # iç içe bloklarda genişler
+        self.margin = sizer.Add((0, 0))    # tutamakların yeri; iç içe bloklarda genişler
         self.marker_item = sizer.Add(self.marker, 0, wx.TOP)
         self.box_item = sizer.Add(self.box, 1, wx.TOP | wx.BOTTOM | wx.RIGHT)
-        sizer.Add(self.line, 1, wx.TOP | wx.BOTTOM, px(10))
         self.inner = sizer
         outer = wx.BoxSizer(wx.VERTICAL)
         self.space_item = outer.Add((0, 0))
         outer.Add(sizer, 0, wx.EXPAND)
         self.SetSizer(outer)
         self.Bind(wx.EVT_PAINT, self.on_paint)
-        for part in (self, self.plus, self.handle, self.marker, self.box, self.box.hint, self.line):
-            part.Bind(wx.EVT_ENTER_WINDOW, self.on_hover)
-            part.Bind(wx.EVT_LEAVE_WINDOW, self.on_hover)
+        for part in (self, self.marker, self.box):
+            self.bind_hover(part)
 
-    def make_handle(self, label, font):
-        handle = wx.StaticText(self, label=label, size=(HANDLES_WIDTH // 2, -1),
+    def bind_hover(self, part):
+        part.Bind(wx.EVT_ENTER_WINDOW, self.on_hover)
+        part.Bind(wx.EVT_LEAVE_WINDOW, self.on_hover)
+
+    # Aşağıdaki üç parça ilk kullanıldığında kurulur: çoğu satırda hiç görünmezler, uzun sayfanın açılışını yavaşlatmasınlar.
+
+    @cached_property
+    def plus(self):
+        return self.make_handle(icon("add"), icon_font(9), 0, self.GetParent().on_plus)
+
+    @cached_property
+    def handle(self):
+        return self.make_handle("⠿" if face(LINE_ICONS) else "⋮⋮", wx.Font(wx.FontInfo(11)), HANDLES_WIDTH // 2,
+                                self.GetParent().on_drag_start)
+
+    @cached_property
+    def line(self):
+        """Ayracın çizgisi."""
+        line = wx.Panel(self, size=(-1, 1))
+        if not self.GetParent().readonly:
+            line.Bind(wx.EVT_LEFT_DOWN, self.GetParent().on_box_click)
+        self.bind_hover(line)
+        self.inner.Add(line, 1, wx.TOP | wx.BOTTOM, px(10))
+        return line
+
+    def make_handle(self, label, font, x, action):
+        handle = wx.StaticText(self, label=label, pos=(x, 0), size=(HANDLES_WIDTH // 2, -1),
                                style=wx.ST_NO_AUTORESIZE | wx.ALIGN_CENTRE_HORIZONTAL)
         handle.SetFont(font)
         handle.SetCursor(wx.Cursor(wx.CURSOR_HAND))
+        handle.Bind(wx.EVT_LEFT_DOWN, action)
         handle.Hide()    # yalnızca fare satırın üzerindeyken görünür
+        self.bind_hover(handle)
+        self.handles.append(handle)
+        self.place_handles()
         return handle
+
+    def place_handles(self):
+        """Tutamakları yazının ilk satırına ortalar."""
+        for handle in self.handles:
+            top = self.space + self.box_item.GetBorder() + (self.box.GetCharHeight() + 2 - handle.GetCharHeight()) // 2
+            handle.SetPosition((handle.GetPosition().x, top))
+            handle.SetForegroundColour(self.faint)
 
     def on_hover(self, event):
         """Fare satırın bir parçasından diğerine geçerken de gelir; bu yüzden asıl yerine bakılır."""
         event.Skip()
         inside = self.GetScreenRect().Contains(wx.GetMousePosition()) and not self.GetParent().readonly
-        self.plus.Show(inside)
-        self.handle.Show(inside)
+        for handle in (self.plus, self.handle) if inside else self.handles:
+            handle.Show(inside)
 
     def on_paint(self, event):
         """Yazının arkasındaki yuvarlak köşeli zemini ve alıntı çubuğunu çizer."""
@@ -181,12 +212,14 @@ class BlockRow(wx.Panel):
         readonly = self.GetParent().readonly
         self.box.SetEditable(block.type != "page" and not readonly)
         self.set_content(block.type)
-        if self.shown is None or self.shown.type != block.type:
+        if block.type != (self.shown.type if self.shown else "text"):    # yeni satırın imleçleri zaten düz yazınınki
             self.box.SetCursor(wx.Cursor(wx.CURSOR_HAND if block.type == "page" else wx.CURSOR_IBEAM))
             clickable = block.type in ("todo", "toggle", "callout") and not readonly
             self.marker.SetCursor(wx.Cursor(wx.CURSOR_HAND if clickable else wx.CURSOR_ARROW))
         self.box.Show(not divider and not self.content)
-        self.line.Show(divider)
+        if divider or "line" in vars(self):    # kurulmuşsa
+            self.line.Show(divider)
+            self.line.SetBackgroundColour(theme["line"])
         self.box.SetFont(self.make_font(block, done, page))
         self.marker.SetFont(self.make_font(replace(block, type="text"), False, page))    # numaralı listenin sayısı
         self.set_spacing(block)
@@ -201,12 +234,11 @@ class BlockRow(wx.Panel):
         self.edge = theme["line"] if block.type == "callout" and not block.color.endswith("_back") else None
         self.bar = text if block.type == "quote" else None
         self.SetBackgroundColour(theme["back"])
-        self.plus.SetForegroundColour(theme["faint"])
-        self.handle.SetForegroundColour(theme["faint"])
+        self.faint = theme["faint"]
+        self.place_handles()
         self.marker.accent = theme["accent"]
         self.marker.SetForegroundColour(theme["soft"] if block.type in ("page", "todo") else text)
         self.marker.SetBackgroundColour(self.card)
-        self.line.SetBackgroundColour(theme["line"])
         self.box.SetBackgroundColour(self.card)
         self.box.SetForegroundColour(wx.NullColour)    # SetFont harfleri siyaha döndürür; aynı renk yeniden verilince wx yok sayar
         self.box.SetForegroundColour(text)
@@ -223,17 +255,15 @@ class BlockRow(wx.Panel):
         return wx.Font(wx.FontInfo(size).FaceName(face(names)).Weight(weight).Strikethrough(done))
 
     def set_spacing(self, block):
-        """Türe göre boşluklar; tutamaklar ve işaret yazının ilk satırına ortalanır."""
+        """Türe göre boşluklar; işaret yazının ilk satırına ortalanır."""
         padding = PADDINGS.get(block.type, px(4))
         self.space = SPACES.get(block.type, 0)
         self.space_item.AssignSpacer(0, self.space)
-        self.margin.AssignSpacer(block.indent * INDENT_WIDTH + EDGE, 0)
+        self.margin.AssignSpacer(HANDLES_WIDTH + block.indent * INDENT_WIDTH + EDGE, 0)
         line_height = self.box.GetCharHeight() + 2
         self.marker.SetMinSize((MARKER_WIDTHS.get(block.type, INDENT_WIDTH), line_height))
         self.marker_item.SetBorder(padding)
         self.box_item.SetBorder(padding)
-        self.plus_item.SetBorder(padding + (line_height - self.plus.GetCharHeight()) // 2)
-        self.handle_item.SetBorder(padding + (line_height - self.handle.GetCharHeight()) // 2)
 
     def set_marker(self, block, number, page_icon=""):
         """page_icon: bağlantı bloğunda, açtığı sayfanın simgesi."""
