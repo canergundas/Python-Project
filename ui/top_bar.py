@@ -36,6 +36,7 @@ class TopBar(wx.Panel):
         self.error = wx.StaticText(self)
         self.error.SetFont(ui_font())
         self.error.SetForegroundColour(theme["red"])
+        self.lock_btn = self.button("", "lock", frame.lock_action, "Lock with password")
         self.star = self.button(
             "", "star", frame.toggle_favorite, "Add to or remove from favorites"
         )
@@ -48,7 +49,7 @@ class TopBar(wx.Panel):
         # In a narrow window the end of the path is cut; the error and the buttons are always
         # visible
         sizer.SetItemMinSize(path_panel, 0, px(28))
-        for window in (self.error, self.star, self.more):
+        for window in (self.error, self.lock_btn, self.star, self.more):
             sizer.Add(window, 0, wx.ALIGN_CENTRE_VERTICAL | wx.RIGHT, px(8))
         self.SetSizer(sizer)
 
@@ -59,7 +60,7 @@ class TopBar(wx.Panel):
         button.Bind(wx.EVT_BUTTON, lambda event: action())
         return button
 
-    def show_page(self, pages, favorite):
+    def show_page(self, pages, favorite, lock_state="", lock_tip=""):
         """pages: list of (id, title, icon) from the top level to the open page.
 
         Empty if there is no page.
@@ -85,9 +86,21 @@ class TopBar(wx.Panel):
                 parent=panel,
             )
             self.path.Add(button, 0, wx.ALIGN_CENTRE_VERTICAL)
+        if lock_state == "locked":
+            self.lock_btn.icon, self.lock_btn.color = "lock", "yellow"
+            self.lock_btn.SetToolTip(lock_tip or "Page is locked")
+        elif lock_state == "unlocked":
+            self.lock_btn.icon, self.lock_btn.color = "unlock", "accent"
+            self.lock_btn.SetToolTip(lock_tip or "Password options")
+        elif lock_state == "inherited":
+            self.lock_btn.icon, self.lock_btn.color = "unlock", "faint"
+            self.lock_btn.SetToolTip(lock_tip or "Protected by parent page")
+        else:
+            self.lock_btn.icon, self.lock_btn.color = "lock", "text"
+            self.lock_btn.SetToolTip(lock_tip or "Lock with password")
         self.star.icon = "star_on" if favorite else "star"
         self.star.color = "yellow" if favorite else "text"
-        for button in (self.star, self.more):
+        for button in (self.lock_btn, self.star, self.more):
             button.Show(bool(pages))
             button.Refresh()
         self.Layout()

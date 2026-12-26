@@ -58,11 +58,11 @@ class PageList(wx.VListBox):
 
     # --- Rows ---
 
-    def show_pages(self, pages, favorites, databases, icons):
+    def show_pages(self, pages, favorites, databases, icons, locked=None):
         """pages: Store.pages().
 
         favorites: Store.favorites(); databases: ids of the pages that are databases; icons: {id:
-        emoji}, the pages that have an icon.
+        emoji}, the pages that have an icon; locked: ids of locked pages and subpages.
         """
         self.titles = {page_id: title for page_id, _, title, _ in pages}
         self.parents = {page_id: parent for page_id, parent, _, _ in pages}
@@ -71,6 +71,7 @@ class PageList(wx.VListBox):
             self.children.setdefault(parent, []).append(page_id)
         self.favorites = [page_id for page_id, _ in favorites]
         self.databases, self.icons = databases, icons
+        self.locked = set(locked or ())
         self.build()
 
     def build(self):
@@ -103,6 +104,8 @@ class PageList(wx.VListBox):
         return next((n for n, row in enumerate(self.rows) if row.key == key), wx.NOT_FOUND)
 
     def icon(self, page_id):
+        if page_id in self.locked:
+            return "lock"
         return self.icons.get(page_id) or ("database" if page_id in self.databases else "page")
 
     def path(self, page_id):
@@ -189,7 +192,7 @@ class PageList(wx.VListBox):
     def buttons(self, row):
         """The buttons at the right of the row, from right to left."""
         if row.kind == "page":
-            return ["add", "more"]
+            return ["more"] if row.id in self.locked else ["add", "more"]
         return ["add"] if row.key == (PRIVATE, None) else []
 
     def part_at(self, n, x):
@@ -234,6 +237,7 @@ class PageList(wx.VListBox):
             and moved >= DRAG_START
             and self.rows[n].kind == "page"
             and self.rows[n].section == PRIVATE
+            and self.rows[n].id not in self.locked
         ):
             self.dragging = True
             self.CaptureMouse()  # so that the release also arrives outside the window
@@ -259,7 +263,12 @@ class PageList(wx.VListBox):
         if row.section != PRIVATE or self.rows[self.pressed[0]].id in self.path(row.id):
             return None  # a page cannot go below itself or its own subpage
         top = sum(self.OnGetRowHeight(i) for i in range(self.GetVisibleRowsBegin(), n))
-        return n, row.kind == "page" and point.y - top < ROW_HEIGHT // 3
+        before = row.kind == "page" and point.y - top < ROW_HEIGHT // 3
+        if (not before and row.id in self.locked) or (
+            before and self.parents.get(row.id) in self.locked
+        ):
+            return None
+        return n, before
 
     def on_release(self, event):
         event.Skip()
@@ -322,7 +331,7 @@ class PageList(wx.VListBox):
             self.toggle(row)
         elif key == wx.WXK_LEFT and row.depth:
             self.SetSelection(self.find((row.section, self.parents[row.id])))
-        elif key == wx.WXK_F2 and row.id is not None:
+        elif key == wx.WXK_F2 and row.id is not None and row.id not in self.locked:
             self.edit_title(row.id)
         elif key == wx.WXK_DELETE and row.id is not None:
             self.actions.delete_page(row.id, confirm=True)

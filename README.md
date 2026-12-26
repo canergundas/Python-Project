@@ -32,6 +32,7 @@ On macOS and Linux, follow the [installation steps](#installation) instead.
 - **Databases:** a page can be a table, board, calendar, list or gallery, with its subpages as rows. It has properties, several filters and sorts at once, and CSV import and export.
 - **Search that knows Turkish:** matches `İ`, `I` and `ı` correctly (`ISI` finds `ısı`, `istanbul` finds `İstanbul`) and treats special characters such as `%50` as plain text.
 - **Page links:** `[[` links to another page. The link keeps working when that page is renamed.
+- **Page passwords:** opt-in password lock per page (also protects its subpages) from the top bar or sidebar menu.
 - **Page look:** icon, cover, font, full width, and a light and a dark theme.
 - **Version history:** keeps older versions of a page and restores them.
 - **Trash:** deleted pages go to the trash with their subpages. You can restore them or delete them permanently.

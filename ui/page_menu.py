@@ -10,7 +10,7 @@ from core.database import Database
 from core.markdown import from_markdown, to_markdown
 from core.store import StoreError
 from ui.block_menu import count_text
-from ui.dialogs import ask, show_error
+from ui.dialogs import ask, ask_change_password, ask_new_password, ask_password, show_error
 from ui.history_dialog import HistoryDialog
 from ui.menu import show_menu
 
@@ -29,6 +29,8 @@ class PageMenu:
     def items(self):
         """The list of (name, action, icon) that show_menu expects."""
         frame, page_id = self.frame, self.frame.current_page_id
+        if frame.lock_view.IsShown():
+            return [("Unlock…", frame.lock_view.focus_box, "unlock")]
         items = [] if frame.database_view.IsShown() else self.look_items()
         if frame.database_view.IsShown():
             items += [("Turn into normal page", self.to_page, "page")]
@@ -43,6 +45,15 @@ class PageMenu:
         items.append(("Import CSV…", self.import_csv, "import"))
         if frame.database_view.IsShown():
             items.append(("Export CSV…", self.export_csv, "export"))
+        items += [None]
+        if frame.locks.is_protected(page_id):
+            items += [
+                ("Lock now", lambda: frame.lock_page(page_id), "lock"),
+                ("Change password…", lambda: self.change_password(page_id), "edit"),
+                ("Remove password…", lambda: self.remove_password(page_id), "close"),
+            ]
+        else:
+            items.append(("Lock with password…", lambda: self.set_password(page_id), "lock"))
         items += [None, ("Move to trash", lambda: frame.sidebar.delete_page(page_id), "trash")]
         if frame.editor.IsShown():
             blocks = frame.document.blocks
@@ -78,6 +89,60 @@ class PageMenu:
             ("Full width\t" + ("on" if look.wide else "off"), change(wide=not look.wide), "wide"),
             None,
         ]
+
+    # --- Passwords ---
+
+    def set_password(self, page_id=None):
+        page_id = self.frame.current_page_id if page_id is None else page_id
+        if page_id is None:
+            return
+        if not self.frame.commit() or not self.frame.save_now():
+            return
+        if self.frame.locks.locked_ancestor(page_id) is not None:
+            show_error(self.frame, "Unlock this page before changing its lock.")
+            return
+        password = ask_new_password(self.frame)
+        if password is None:
+            return
+        try:
+            self.frame.locks.set_password(page_id, password)
+        except (StoreError, ValueError) as err:
+            show_error(self.frame, f"Could not lock the page: {err}")
+            return
+        self.frame.sidebar.refresh()
+        current = self.frame.current_page_id
+        if current is not None and self.frame.locks.locked_ancestor(current) is not None:
+            self.frame.open_page(current)
+        else:
+            self.frame._show_path()
+
+    def change_password(self, page_id=None):
+        page_id = self.frame.current_page_id if page_id is None else page_id
+        if page_id is None:
+            return
+        result = ask_change_password(self.frame)
+        if result is None:
+            return
+        old_password, new_password = result
+        try:
+            self.frame.locks.change_password(page_id, old_password, new_password)
+        except (StoreError, ValueError) as err:
+            show_error(self.frame, f"Could not change the password: {err}")
+
+    def remove_password(self, page_id=None):
+        page_id = self.frame.current_page_id if page_id is None else page_id
+        if page_id is None:
+            return
+        password = ask_password(self.frame, "Enter password to remove lock")
+        if password is None:
+            return
+        try:
+            self.frame.locks.remove_password(page_id, password)
+        except (StoreError, ValueError) as err:
+            show_error(self.frame, f"Could not remove the password: {err}")
+            return
+        self.frame.sidebar.refresh()
+        self.frame._show_path()
 
     # --- Version history and database ---
 
