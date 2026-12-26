@@ -38,9 +38,9 @@ class Gallery(wx.VScrolledWindow):
         self.hovered = -1
         self.arrange()
 
-    def cover(self, id, width):
+    def cover(self, page_id, width):
         """The cover of the card, or None. Large photos open slowly, so only those of visible cards are read."""
-        name = self.covers.get(id)
+        name = self.covers.get(page_id)
         if name and name not in self.bitmaps:
             image = read_image(self.load(name))
             self.bitmaps[name] = image and wx.Bitmap(fill_area(image, width, COVER - 1))
@@ -139,17 +139,17 @@ class Gallery(wx.VScrolledWindow):
         dc.DrawLabel("+ New page", rect, wx.ALIGN_CENTRE)
 
     def draw_card(self, dc, n, rect):
-        theme, id = self.theme, self.rows[n].id
+        theme, page_id = self.theme, self.rows[n].id
         title, values, icon = self.cards[n]
         draw_round(dc, rect, px(8), theme["hover" if n == self.hovered else "card"], theme["line"])
-        cover = self.cover(id, rect.width - 3)
+        cover = self.cover(page_id, rect.width - 3)
         if cover:
             dc.DrawBitmap(cover, rect.x + 1, rect.y + 1)
         else:
             dc.SetFont(ui_font(8.5))
             dc.SetTextForeground(theme["faint"])
             dc.SetClippingRegion(rect.x + px(12), rect.y + px(10), rect.width - px(24), COVER - px(18))
-            for i, line in enumerate(self.previews.get(id, "").split("\n")[:8]):
+            for i, line in enumerate(self.previews.get(page_id, "").split("\n")[:8]):
                 draw_text(dc, line, wx.Rect(rect.x + px(12), rect.y + px(10) + i * px(17), rect.width - px(24), px(17)))
             dc.DestroyClippingRegion()
         dc.SetPen(wx.Pen(theme["line"]))

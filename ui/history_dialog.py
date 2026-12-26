@@ -28,8 +28,8 @@ class HistoryDialog(wx.Dialog):
         cards = [(saved.strftime("%Y-%m-%d %H:%M"), []) for _, saved in self.versions]
         self.list = CardList(self, cards, flat=True, back="popup")
         self.list.SetMinSize((LIST_WIDTH, -1))
-        self.close = FlatButton(self, "Close", id=wx.ID_CANCEL)
-        self.restore = FlatButton(self, "Restore", kind="primary", id=wx.ID_OK)
+        self.close = FlatButton(self, "Close", button_id=wx.ID_CANCEL)
+        self.restore = FlatButton(self, "Restore", kind="primary", button_id=wx.ID_OK)
 
         buttons = wx.BoxSizer(wx.HORIZONTAL)
         buttons.AddStretchSpacer()

@@ -60,12 +60,12 @@ class PageList(wx.VListBox):
     def show_pages(self, pages, favorites, databases, icons):
         """pages: Store.pages(); favorites: Store.favorites(); databases: ids of the pages that are databases;
         icons: {id: emoji}, the pages that have an icon."""
-        self.titles = {id: title for id, _, title, _ in pages}
-        self.parents = {id: parent for id, parent, _, _ in pages}
+        self.titles = {page_id: title for page_id, _, title, _ in pages}
+        self.parents = {page_id: parent for page_id, parent, _, _ in pages}
         self.children = {}
-        for id, parent, _, _ in pages:
-            self.children.setdefault(parent, []).append(id)
-        self.favorites = [id for id, _ in favorites]
+        for page_id, parent, _, _ in pages:
+            self.children.setdefault(parent, []).append(page_id)
+        self.favorites = [page_id for page_id, _ in favorites]
         self.databases, self.icons = databases, icons
         self.build()
 
@@ -84,41 +84,41 @@ class PageList(wx.VListBox):
         self.Refresh()
 
     def add_rows(self, section, ids, depth):
-        for id in ids:
-            self.rows.append(Row("page", section, id, self.titles[id], depth, self.icon(id)))
-            if (section, id) in self.open and id not in self.databases:    # the rows of a database are not in the list
-                if id in self.children:
-                    self.add_rows(section, self.children[id], depth + 1)
+        for page_id in ids:
+            self.rows.append(Row("page", section, page_id, self.titles[page_id], depth, self.icon(page_id)))
+            if (section, page_id) in self.open and page_id not in self.databases:    # the rows of a database are not in the list
+                if page_id in self.children:
+                    self.add_rows(section, self.children[page_id], depth + 1)
                 else:
-                    self.rows.append(Row("empty", section, id, "No pages inside", depth + 1))
+                    self.rows.append(Row("empty", section, page_id, "No pages inside", depth + 1))
 
     def find(self, key):
         return next((n for n, row in enumerate(self.rows) if row.key == key), wx.NOT_FOUND)
 
-    def icon(self, id):
-        return self.icons.get(id) or ("database" if id in self.databases else "page")
+    def icon(self, page_id):
+        return self.icons.get(page_id) or ("database" if page_id in self.databases else "page")
 
-    def path(self, id):
+    def path(self, page_id):
         """The ids of the pages from the top level down to this one."""
         found = []
-        while id is not None:
-            found.insert(0, id)
-            id = self.parents.get(id)
+        while page_id is not None:
+            found.insert(0, page_id)
+            page_id = self.parents.get(page_id)
         return found
 
-    def show_current(self, id):
+    def show_current(self, page_id):
         """Marks the open page and opens its parents if they are closed. For a database row, marks the database."""
-        id = next((parent for parent in self.path(id) if parent in self.databases), id)
-        self.current = id
-        self.open.update((PRIVATE, parent) for parent in self.path(id)[:-1])
+        page_id = next((parent for parent in self.path(page_id) if parent in self.databases), page_id)
+        self.current = page_id
+        self.open.update((PRIVATE, parent) for parent in self.path(page_id)[:-1])
         self.build()
         n = self.GetSelection()
-        if n == wx.NOT_FOUND or self.rows[n].id != id:
-            self.SetSelection(self.find((PRIVATE, id)))
+        if n == wx.NOT_FOUND or self.rows[n].id != page_id:
+            self.SetSelection(self.find((PRIVATE, page_id)))
 
-    def set_title(self, id, title):
+    def set_title(self, page_id, title):
         """The row changes too while the title is typed in the editor."""
-        self.titles[id] = title
+        self.titles[page_id] = title
         self.build()
 
     def toggle(self, row):
@@ -297,35 +297,35 @@ class PageList(wx.VListBox):
 
     # --- Renaming ---
 
-    def edit_title(self, id):
+    def edit_title(self, page_id):
         """Opens a text box over the row: Enter or clicking elsewhere saves, Esc cancels."""
         n = self.GetSelection()
-        if n == wx.NOT_FOUND or self.rows[n].id != id:
-            n = next((i for i, row in enumerate(self.rows) if row.id == id), None)
+        if n == wx.NOT_FOUND or self.rows[n].id != page_id:
+            n = next((i for i, row in enumerate(self.rows) if row.id == page_id), None)
             if n is None:
-                self.show_current(id)
+                self.show_current(page_id)
                 n = self.GetSelection()
             self.SetSelection(n)    # scrolls there if it is not visible
         x = self.arrow_x(self.rows[n]) + BUTTON
         y = sum(self.OnGetRowHeight(i) for i in range(self.GetVisibleRowsBegin(), n))
         size = (self.GetClientSize().width - x - GAP, ROW_HEIGHT - 2)
-        self.title_box = wx.TextCtrl(self, value=self.titles[id], pos=(x, y), size=size, style=wx.TE_PROCESS_ENTER)
+        self.title_box = wx.TextCtrl(self, value=self.titles[page_id], pos=(x, y), size=size, style=wx.TE_PROCESS_ENTER)
         self.title_box.SetFont(ui_font())
         self.title_box.SetBackgroundColour(theme["search"])
         self.title_box.SetForegroundColour(theme["search_text"])
-        self.title_box.Bind(wx.EVT_TEXT_ENTER, lambda event: self.end_edit(id, True))
-        self.title_box.Bind(wx.EVT_KEY_DOWN, lambda event: self.on_title_key(event, id))
-        self.title_box.Bind(wx.EVT_KILL_FOCUS, lambda event: (event.Skip(), self.end_edit(id, True)))
+        self.title_box.Bind(wx.EVT_TEXT_ENTER, lambda event: self.end_edit(page_id, True))
+        self.title_box.Bind(wx.EVT_KEY_DOWN, lambda event: self.on_title_key(event, page_id))
+        self.title_box.Bind(wx.EVT_KILL_FOCUS, lambda event: (event.Skip(), self.end_edit(page_id, True)))
         self.title_box.SelectAll()
         self.title_box.SetFocus()
 
-    def on_title_key(self, event, id):
+    def on_title_key(self, event, page_id):
         if event.GetKeyCode() == wx.WXK_ESCAPE:
-            self.end_edit(id, False)
+            self.end_edit(page_id, False)
         else:
             event.Skip()
 
-    def end_edit(self, id, save):
+    def end_edit(self, page_id, save):
         if not self.title_box:    # the box loses focus while closing, and this is called a second time
             return
         box, self.title_box = self.title_box, None
@@ -335,5 +335,5 @@ class PageList(wx.VListBox):
         wx.CallAfter(box.Destroy)    # let the box's own event end
         if had_focus:
             self.SetFocus()
-        if save and title != self.titles[id]:
-            self.actions.rename_page(id, title)
+        if save and title != self.titles[page_id]:
+            self.actions.rename_page(page_id, title)

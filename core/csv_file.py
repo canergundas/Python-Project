@@ -13,16 +13,16 @@ def to_csv(database, rows):
     """The first column holds the row names. Save the file as "utf-8-sig" so that Excel recognizes Turkish letters."""
     output = io.StringIO()
     writer = csv.writer(output, lineterminator="\n")
-    writer.writerow(["Name"] + [property.name for property in database.properties])
+    writer.writerow(["Name"] + [prop.name for prop in database.properties])
     for row in rows:
-        writer.writerow([row.title] + [to_cell(property, row.value(property.id)) for property in database.properties])
+        writer.writerow([row.title] + [to_cell(prop, row.value(prop.id)) for prop in database.properties])
     return output.getvalue()
 
 
-def to_cell(property, stored):
-    if property.type == "checkbox":
+def to_cell(prop, stored):
+    if prop.type == "checkbox":
         return CHECKED if stored else UNCHECKED
-    return show_value(property, stored)
+    return show_value(prop, stored)
 
 
 def from_csv(text):
@@ -43,22 +43,22 @@ def from_csv(text):
         cells = [line[i].strip() for line in lines]
         if delimiter == ";" and all(re.fullmatch(THOUSANDS, cell) for cell in cells if cell):
             cells = [cell.replace(".", "") for cell in cells]    # "1.500" is one thousand five hundred
-        property, values = read_column(i, names[i].strip() or f"Column {i}", cells)
-        properties.append(property)
+        prop, values = read_column(i, names[i].strip() or f"Column {i}", cells)
+        properties.append(prop)
         columns.append(values)
     rows = [(line[0].strip(), {p.id: values[n] for p, values in zip(properties, columns)}) for n, line in enumerate(lines)]
     return Database(properties), rows
 
 
-def read_column(id, name, cells):
+def read_column(property_id, name, cells):
     """Finds a column's type from its cells: checkbox, number or date if every cell fits, otherwise text."""
     filled = {cell.strip() for cell in cells} - {""}
     if filled and filled <= {CHECKED, UNCHECKED}:
-        return Property(id, name, "checkbox"), ["1" if cell.strip() == CHECKED else "" for cell in cells]
-    for type in ("number", "date") if filled else ():
-        property = Property(id, name, type)
+        return Property(property_id, name, "checkbox"), ["1" if cell.strip() == CHECKED else "" for cell in cells]
+    for property_type in ("number", "date") if filled else ():
+        prop = Property(property_id, name, property_type)
         try:
-            return property, [parse_value(property, cell) for cell in cells]
+            return prop, [parse_value(prop, cell) for cell in cells]
         except ValueError:
             pass
-    return Property(id, name), [cell.strip() for cell in cells]
+    return Property(property_id, name), [cell.strip() for cell in cells]

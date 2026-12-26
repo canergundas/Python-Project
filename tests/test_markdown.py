@@ -102,14 +102,14 @@ class FromMarkdownTest(unittest.TestCase):
             r = random.Random(seed)
             blocks = []
             for _ in range(r.randint(1, 10)):
-                type = r.choice(types)
-                text = "" if type == "divider" else r.choice(texts)
-                if type in ("code", "quote", "callout") and r.random() < 0.5:
-                    text += "\n    second\n" if type == "code" else "\nsecond"
-                styles = "" if type == "code" or r.random() < 0.6 else r.choice("128g") * len(text)
+                block_type = r.choice(types)
+                text = "" if block_type == "divider" else r.choice(texts)
+                if block_type in ("code", "quote", "callout") and r.random() < 0.5:
+                    text += "\n    second\n" if block_type == "code" else "\nsecond"
+                styles = "" if block_type == "code" or r.random() < 0.6 else r.choice("128g") * len(text)
                 nested = blocks and blocks[-1].type in ("bullet", "number", "todo")
                 level = r.randint(0, blocks[-1].indent + 1) if nested else 0
-                blocks.append(Block(type, text, type == "todo" and r.random() < 0.5, level))
+                blocks.append(Block(block_type, text, block_type == "todo" and r.random() < 0.5, level))
                 if from_markdown(blocks_to_markdown([Block("bullet", text, styles=styles)]))[0].styles == styles:
                     blocks[-1].styles = styles    # some styles cannot be written in Markdown (such as making the text "**" bold)
             with self.subTest(seed=seed):

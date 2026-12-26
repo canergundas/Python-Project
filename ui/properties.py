@@ -72,53 +72,53 @@ class PropertyPanel(wx.Panel):
 
     # --- Changing ---
 
-    def set_value(self, property, stored):
-        self.frame.database_view.data.set_value(self.database_id, self.row.id, property.id, stored)
+    def set_value(self, prop, stored):
+        self.frame.database_view.data.set_value(self.database_id, self.row.id, prop.id, stored)
         self.show()
 
     def edit(self, n):
         if n < 0:
             return
         self.commit()
-        property = self.database.properties[n]
-        stored = self.row.value(property.id)
+        prop = self.database.properties[n]
+        stored = self.row.value(prop.id)
         row = self.row
 
         def on_set(value):
             if self.row and self.row.id == row.id:    # another page may have been opened while the menu was open
-                self.set_value(property, value)
+                self.set_value(prop, value)
 
         point = self.ClientToScreen(self.value_rect(n).GetBottomLeft())
-        if property.type == "checkbox":
+        if prop.type == "checkbox":
             on_set("" if stored else "1")
-        elif property.type == "date":
+        elif prop.type == "date":
             self.pick_date(stored, on_set, point)
-        elif property.type in ("select", "multi_select"):
+        elif prop.type in ("select", "multi_select"):
             save = lambda: self.frame.database_view.data.save(self.database_id, self.database)
-            self.popup(option_items(self, property, stored, on_set, save), point)
+            self.popup(option_items(self, prop, stored, on_set, save), point)
         else:
-            self.editing = property
+            self.editing = prop
             rect = self.value_rect(n)
             height = self.box.GetCharHeight() + px(4)
             self.box.SetSize(rect.x + px(8), rect.y + (LINE - height) // 2, rect.width - px(16), height)
-            self.box.ChangeValue(show_value(property, stored))
+            self.box.ChangeValue(show_value(prop, stored))
             self.box.Show()
             self.box.SetFocus()
             self.box.SelectAll()
 
     def commit(self):
         """Stores the text in the box; if it is not valid, the old value stays."""
-        property, self.editing = self.editing, None
-        if not property:
+        prop, self.editing = self.editing, None
+        if not prop:
             return
         self.box.Hide()
         try:
-            stored = parse_value(property, self.box.GetValue())
+            stored = parse_value(prop, self.box.GetValue())
         except ValueError as error:
             wx.CallAfter(self.show_error, str(error))    # a dialog cannot open inside a focus event
             return
-        self.frame.database_view.data.set_value(self.database_id, self.row.id, property.id, stored)
-        self.row.values[property.id] = stored
+        self.frame.database_view.data.set_value(self.database_id, self.row.id, prop.id, stored)
+        self.row.values[prop.id] = stored
         self.Refresh()
 
     def on_box_key(self, event):
@@ -150,30 +150,30 @@ class PropertyPanel(wx.Panel):
         dc.Clear()
         if not self.database:
             return
-        for n, property in enumerate(self.database.properties):
+        for n, prop in enumerate(self.database.properties):
             y = n * LINE
-            draw_icon(dc, property.type, wx.Rect(0, y, px(18), LINE), theme["faint"])
+            draw_icon(dc, prop.type, wx.Rect(0, y, px(18), LINE), theme["faint"])
             dc.SetFont(ui_font())
             dc.SetTextForeground(theme["faint"])
-            draw_text(dc, property.name, wx.Rect(px(26), y, NAMES - px(34), LINE))
+            draw_text(dc, prop.name, wx.Rect(px(26), y, NAMES - px(34), LINE))
             rect = self.value_rect(n)
-            if n == self.hovered or property is self.editing:
+            if n == self.hovered or prop is self.editing:
                 draw_round(dc, wx.Rect(rect.x, y + 1, rect.width - 1, LINE - 3), px(5), theme["hover"])
-            self.draw_value(dc, property, wx.Rect(rect.x + px(8), y, rect.width - px(16), LINE))
+            self.draw_value(dc, prop, wx.Rect(rect.x + px(8), y, rect.width - px(16), LINE))
         dc.SetPen(wx.Pen(theme["line"]))
         y = self.GetClientSize().height - 1
         dc.DrawLine(0, y, self.GetClientSize().width, y)
 
-    def draw_value(self, dc, property, rect):
-        stored = self.row.value(property.id)
+    def draw_value(self, dc, prop, rect):
+        stored = self.row.value(prop.id)
         dc.SetFont(ui_font())
-        if property.type == "checkbox":
+        if prop.type == "checkbox":
             draw_check(dc, rect.x, rect.y + (LINE - px(16)) // 2, bool(stored), self.theme)
         elif not stored:
             dc.SetTextForeground(self.theme["faint"])
             draw_text(dc, "Empty", rect)
-        elif property.type in ("select", "multi_select"):
-            draw_tags(dc, property, stored, rect, self.theme)
+        elif prop.type in ("select", "multi_select"):
+            draw_tags(dc, prop, stored, rect, self.theme)
         else:
             dc.SetTextForeground(self.theme["text"])
-            draw_text(dc, show_value(property, stored), rect)
+            draw_text(dc, show_value(prop, stored), rect)

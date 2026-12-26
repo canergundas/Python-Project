@@ -24,11 +24,11 @@ class MessageBox(wx.Dialog):
         text.Wrap(WIDTH)
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(text, 0, wx.ALIGN_CENTRE | wx.ALL, px(20))
-        for n, (label, id) in enumerate(buttons):
-            button = FlatButton(body, label, kind="" if n else "primary", id=id)
+        for n, (label, button_id) in enumerate(buttons):
+            button = FlatButton(body, label, kind="" if n else "primary", button_id=button_id)
             button.color = "text"
             button.set_theme(theme, "popup")
-            button.Bind(wx.EVT_BUTTON, lambda event, id=id: self.EndModal(id))
+            button.Bind(wx.EVT_BUTTON, lambda event, button_id=button_id: self.EndModal(button_id))
             sizer.Add(button, 0, wx.ALIGN_CENTRE | wx.BOTTOM, px(10))
         sizer.SetMinSize((WIDTH + px(40), -1))
         body.SetSizer(sizer)

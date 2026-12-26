@@ -339,7 +339,7 @@ class Store:
             "ORDER BY instr(fold(title), ?) = 0, edited DESC, id",
             (query, query, query),
         ).fetchall()
-        return [(id, title, snippet(line, query) if line else "", edited) for id, title, edited, line in rows]
+        return [(page_id, title, snippet(line, query) if line else "", edited) for page_id, title, edited, line in rows]
 
     def set_status(self, page_id, status):
         with self.db:

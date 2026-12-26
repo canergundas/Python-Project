@@ -12,17 +12,17 @@ CHOSEN = ("select", "multi_select", "date")    # the types whose value is chosen
 TAG_COLORS = ("red_back", "yellow_back", "green_back", "blue_back", "purple_back", "orange_back", "pink_back", "brown_back")
 
 
-def tag_color(property, value):
+def tag_color(prop, value):
     """A color from the position of the option; a deleted option is gray."""
-    if value not in property.options:
+    if value not in prop.options:
         return "gray_back"
-    return TAG_COLORS[property.options.index(value) % len(TAG_COLORS)]
+    return TAG_COLORS[prop.options.index(value) % len(TAG_COLORS)]
 
 
-def draw_tags(dc, property, stored, rect, theme):
+def draw_tags(dc, prop, stored, rect, theme):
     """The chosen options as tags side by side; the ones that do not fit are not visible."""
     for option in stored.split("\n"):
-        used = draw_tag(dc, option, rect, theme[tag_color(property, option)], theme["text"]) + px(5)
+        used = draw_tag(dc, option, rect, theme[tag_color(prop, option)], theme["text"]) + px(5)
         rect = wx.Rect(rect.x + used, rect.y, rect.width - used, rect.height)
         if rect.width < px(24):
             break
@@ -36,12 +36,12 @@ def open_button(cell):
 class CellRenderer(wx.grid.GridCellRenderer):
     """Draws the cell according to the type of its property."""
 
-    def __init__(self, property):
+    def __init__(self, prop):
         super().__init__()
-        self.property = property
+        self.property = prop
 
     def Draw(self, grid, attr, dc, rect, row, col, selected):
-        theme, type, value = grid.theme, self.property.type, grid.GetCellValue(row, col)
+        theme, property_type, value = grid.theme, self.property.type, grid.GetCellValue(row, col)
         dc.SetPen(wx.TRANSPARENT_PEN)
         dc.SetBrush(wx.Brush(theme["select" if selected else "back"]))
         dc.DrawRectangle(rect)
@@ -50,12 +50,12 @@ class CellRenderer(wx.grid.GridCellRenderer):
         dc.SetTextForeground(theme["text"])
         if self.property.id == TITLE:
             self.draw_title(grid, dc, rect, inner, value, grid.icons[row], row == grid.hovered)
-        elif type == "checkbox":
+        elif property_type == "checkbox":
             draw_check(dc, inner.x, rect.y + (rect.height - px(16)) // 2, bool(value), theme)
-        elif type in ("select", "multi_select") and value:
+        elif property_type in ("select", "multi_select") and value:
             draw_tags(dc, self.property, value, inner, theme)
         else:
-            draw_text(dc, value, inner, wx.ALIGN_RIGHT if type == "number" else wx.ALIGN_LEFT)
+            draw_text(dc, value, inner, wx.ALIGN_RIGHT if property_type == "number" else wx.ALIGN_LEFT)
 
     def draw_title(self, grid, dc, rect, inner, value, icon, hovered):
         theme = grid.theme
@@ -115,19 +115,19 @@ class Table(wx.grid.Grid):
         self.icons = [page_icons.get(row.id) or "page" for row in rows]
         self.AppendCols(len(columns))
         self.AppendRows(len(rows))
-        for c, property in enumerate(columns):
-            self.SetColLabelValue(c, property.name)
+        for c, prop in enumerate(columns):
+            self.SetColLabelValue(c, prop.name)
             attr = wx.grid.GridCellAttr()
-            attr.SetRenderer(CellRenderer(property))
-            if property.type == "checkbox":
+            attr.SetRenderer(CellRenderer(prop))
+            if prop.type == "checkbox":
                 attr.SetEditor(wx.grid.GridCellBoolEditor())
             self.SetColAttr(c, attr)
-            if property.type in CHOSEN:    # changed in a popup, not by typing
+            if prop.type in CHOSEN:    # changed in a popup, not by typing
                 attr.SetReadOnly()
             for r, row in enumerate(rows):
-                stored = row.value(property.id)
-                raw = property.id == TITLE or property.type in ("checkbox", "multi_select")
-                self.SetCellValue(r, c, stored if raw else show_value(property, stored))
+                stored = row.value(prop.id)
+                raw = prop.id == TITLE or prop.type in ("checkbox", "multi_select")
+                self.SetCellValue(r, c, stored if raw else show_value(prop, stored))
         if rows and cursor[0] >= 0:
             self.SetGridCursor(min(cursor[0], len(rows) - 1), min(cursor[1], len(columns) - 1))
         self.fit_columns()
@@ -210,10 +210,10 @@ class Table(wx.grid.Grid):
         dc.Clear()
         dc.SetPen(wx.Pen(theme["line"]))
         left = self.CalcScrolledPosition(0, 0)[0]    # negative if the page was scrolled sideways
-        for c, property in enumerate(self.columns):
+        for c, prop in enumerate(self.columns):
             x, width = left + self.GetColLeft(c), self.GetColSize(c)
             dc.DrawLine(x + width - 1, 0, x + width - 1, ROW_HEIGHT)
-            draw_icon(dc, "title" if property.id == TITLE else property.type, wx.Rect(x + px(8), 0, px(18), ROW_HEIGHT), theme["faint"])
+            draw_icon(dc, "title" if prop.id == TITLE else prop.type, wx.Rect(x + px(8), 0, px(18), ROW_HEIGHT), theme["faint"])
             dc.SetFont(ui_font())
-            draw_text(dc, property.name, wx.Rect(x + px(32), 0, width - px(40), ROW_HEIGHT))
+            draw_text(dc, prop.name, wx.Rect(x + px(32), 0, width - px(40), ROW_HEIGHT))
         dc.DrawLine(0, ROW_HEIGHT - 1, window.GetSize().width, ROW_HEIGHT - 1)

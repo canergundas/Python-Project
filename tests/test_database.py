@@ -31,19 +31,19 @@ def ids(found):
 
 class ValueTest(unittest.TestCase):
     def test_parse(self):
-        for property, text, stored in (
+        for prop, text, stored in (
                 (TEXT, "  a  ", "a"), (NUMBER, "3,5", "3.5"), (NUMBER, "3.5", "3.5"), (NUMBER, "-10", "-10"),
                 (NUMBER, " ", ""), (DATE, "31.12.2026", "2026-12-31"), (DATE, "2026-12-31", "2026-12-31"),
                 (DATE, "5 January 2027", "2027-01-05"), (DATE, "31 DECEMBER 2026", "2026-12-31"), (DATE, "1 may 2026", "2026-05-01"),
                 (DATE, "1.2.2026", "2026-02-01"), (DATE, "", ""), (CHECK, "1", "1"), (CHECK, "0", ""), (CHECK, "", ""),
                 (SELECT, "Open", "Open"), (SELECT, "", ""), (MULTI, "School\nHome", "Home\nSchool"), (MULTI, "", "")):
-            self.assertEqual(parse_value(property, text), stored, (property.type, text))
+            self.assertEqual(parse_value(prop, text), stored, (prop.type, text))
 
     def test_invalid(self):
-        for property, text in ((NUMBER, "abc"), (NUMBER, "nan"), (NUMBER, "1.2.3"), (DATE, "31.02.2026"),
+        for prop, text in ((NUMBER, "abc"), (NUMBER, "nan"), (NUMBER, "1.2.3"), (DATE, "31.02.2026"),
                                (DATE, "yesterday"), (CHECK, "yes"), (SELECT, "None"), (MULTI, "Home\nNone")):
             with self.assertRaises(ValueError, msg=text) as caught:
-                parse_value(property, text)
+                parse_value(prop, text)
             self.assertTrue(str(caught.exception).endswith((".", "2026")))
 
     def test_show(self):
@@ -190,9 +190,9 @@ class StoreTest(unittest.TestCase):
         self.database = Database.new()
         self.store.save(1, self.database)
 
-    def page(self, id, parent, pos=0, deleted=0):
+    def page(self, page_id, parent, pos=0, deleted=0):
         self.db.execute("INSERT INTO page (id, parent_id, title, pos, deleted) VALUES (?, ?, ?, ?, ?)",
-                        (id, parent, f"s{id}", pos, deleted))
+                        (page_id, parent, f"s{page_id}", pos, deleted))
 
     def values(self):
         return self.db.execute("SELECT page_id, property_id, value FROM value ORDER BY 1, 2").fetchall()

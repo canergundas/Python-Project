@@ -298,7 +298,7 @@ class TestStore(unittest.TestCase):
         self.store.save_blocks(child, [Block("page", "Lesson", page=root)])
 
         copy = self.store.duplicate_page(root)
-        copied_child = next(id for id, parent, _, _ in self.store.pages() if parent == copy)
+        copied_child = next(page_id for page_id, parent, _, _ in self.store.pages() if parent == copy)
         self.assertEqual([b.page for b in self.store.load_blocks(copy)], [copied_child, other])
         self.assertEqual([b.page for b in self.store.load_blocks(copied_child)], [copy])
         self.assertEqual([b.page for b in self.store.load_blocks(root)], [child, other])

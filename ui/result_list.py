@@ -59,7 +59,7 @@ class ResultList(wx.VListBox):
         pass    # OnDrawItem draws the background
 
     def OnDrawItem(self, dc, rect, n):
-        id, title, note, icon = self.pages[n]
+        page_id, title, note, icon = self.pages[n]
         box = wx.Rect(rect.x + GAP, rect.y, rect.width - 2 * GAP, rect.height)
         right = box.x + box.width - GAP
         if self.IsSelected(n):

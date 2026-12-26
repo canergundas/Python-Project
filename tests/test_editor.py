@@ -190,8 +190,8 @@ class TextStyleTest(EditorCase):
 
     def test_look_changes_keep_styles(self):
         self.open(Block("text", "abcd", styles="1g28"), Block("todo", "x", styles="4"))
-        for type in ("h1", "quote", "bullet", "text"):
-            self.editor.document.set_type(0, type)
+        for block_type in ("h1", "quote", "bullet", "text"):
+            self.editor.document.set_type(0, block_type)
             self.editor.document.toggle(1)
             self.editor.sync()
             self.check_screen()
@@ -275,15 +275,15 @@ class WritingTest(EditorCase):
         self.check(("text", "ab"))
 
     def test_shortcuts(self):
-        for typed, type in SHORTCUTS.items():
+        for typed, block_type in SHORTCUTS.items():
             with self.subTest(typed):
                 self.open(("text", ""))
                 self.type(0, typed)
-                if type == "divider":
+                if block_type == "divider":
                     self.check(("divider", ""), ("text", ""))
                 else:
                     self.type(0, "ığüşöçİ")
-                    self.check((type, "ığüşöçİ"))
+                    self.check((block_type, "ığüşöçİ"))
 
     def test_not_shortcuts(self):
         self.open(("text", ""))
@@ -322,9 +322,9 @@ class WritingTest(EditorCase):
 
     def test_type_keys(self):
         self.open(("text", "text"))
-        for key, type in TYPE_KEYS.items():
+        for key, block_type in TYPE_KEYS.items():
             self.press(key, 0, ctrl=True, shift=True)
-            self.check((type, "text"))
+            self.check((block_type, "text"))
 
     def test_altgr_letters_are_not_commands(self):
         self.open(("text", "a"), ("text", "b"))
@@ -495,9 +495,9 @@ class SelectionTest(EditorCase):
         self.assertEqual(labels(menu), ["Turn into", "Color", "Duplicate", "Delete", "2 words, 10 characters"])
         self.assertNotIn("Divider", labels(menu[0][1]))
         self.assertIn("✓", menu[0][1][0][0])    # the current type is marked
-        for name, type in TYPES[:-1]:
+        for name, block_type in TYPES[:-1]:
             choose(self.editor.block_menu(0, 0), "Turn into", name)
-            self.assertEqual(self.editor.document.blocks[0].type, type)
+            self.assertEqual(self.editor.document.blocks[0].type, block_type)
             self.check_screen()
         for name, color in COLOR_NAMES:
             choose(self.editor.block_menu(0, 1), "Color", name + " background")
@@ -666,8 +666,8 @@ class FakePages:
     def page_titles(self):
         return dict(self.titles)
 
-    def open_page(self, id):
-        self.opened.append(id)
+    def open_page(self, page_id):
+        self.opened.append(page_id)
 
     def backlinks(self):
         return []
@@ -1228,14 +1228,14 @@ class ScreenTest(EditorCase):
     def test_text_color_after_type_change(self):
         self.open(("text", "text"), ("text", ""))
         self.editor.set_theme(DARK)
-        for name, type in TYPES[:-1]:
+        for name, block_type in TYPES[:-1]:
             for i in (0, 1):
-                self.editor.document.set_type(i, type)
+                self.editor.document.set_type(i, block_type)
                 self.editor.sync()
                 self.type(i, "a")
                 attr = wx.TextAttr()
                 self.editor.rows[i].box.GetStyle(0, attr)
-                self.assertEqual(attr.GetTextColour(), wx.Colour(DARK["text"]), (type, i))
+                self.assertEqual(attr.GetTextColour(), wx.Colour(DARK["text"]), (block_type, i))
 
     def test_theme_colors(self):
         self.assertEqual(set(LIGHT), set(DARK))

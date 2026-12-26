@@ -54,20 +54,20 @@ def alphabetical(text):
     return [(1, ALPHABET.index(c)) if c in ALPHABET else (0, ord(c)) for c in text]
 
 
-def parse_value(property, text):
+def parse_value(prop, text):
     """Converts what the user typed to the text to store; ValueError if it is not valid."""
     text = text.strip()
-    if property.type == "checkbox":
+    if prop.type == "checkbox":
         if text not in ("", "0", "1"):
             raise ValueError("A checkbox can only be checked or unchecked.")
         return "1" if text == "1" else ""
     if not text:
         return ""
-    if property.type == "number":
+    if prop.type == "number":
         if not re.fullmatch(r"[+-]?\d+([.,]\d+)?", text):
             raise ValueError(f"'{text}' is not a number.")
         return text.replace(",", ".")
-    if property.type == "date":
+    if prop.type == "date":
         digits = fold(text)
         for number, month in enumerate(MONTHS, 1):    # "5 January 2027" -> "5.1.2027"
             digits = re.sub(rf"\s+{fold(month)}\s+", f".{number}.", digits)
@@ -77,36 +77,36 @@ def parse_value(property, text):
             except ValueError:
                 pass
         raise ValueError(f"'{text}' is not a date. Example: 31.12.2026")
-    if property.type == "select" and text not in property.options:
+    if prop.type == "select" and text not in prop.options:
         raise ValueError(f"'{text}' is not one of the options.")
-    if property.type == "multi_select":    # the chosen options are stored one per line, in the order of the options
+    if prop.type == "multi_select":    # the chosen options are stored one per line, in the order of the options
         chosen = text.split("\n")
         for option in chosen:
-            if option not in property.options:
+            if option not in prop.options:
                 raise ValueError(f"'{option}' is not one of the options.")
-        return "\n".join(option for option in property.options if option in chosen)
+        return "\n".join(option for option in prop.options if option in chosen)
     return text
 
 
-def show_value(property, stored):
+def show_value(prop, stored):
     """How a stored text looks on the screen."""
-    if property.type == "checkbox":
+    if prop.type == "checkbox":
         return "✓" if stored else ""
-    if property.type == "date" and stored:
+    if prop.type == "date" and stored:
         year, month, day = stored.split("-")
         return f"{int(day)} {MONTHS[int(month) - 1]} {year}"
-    if property.type == "multi_select":
+    if prop.type == "multi_select":
         return stored.replace("\n", ", ")
     return stored
 
 
-def sort_key(property, stored):
-    if property.type == "number":
+def sort_key(prop, stored):
+    if prop.type == "number":
         return float(stored)
-    if property.type == "date":
+    if prop.type == "date":
         return stored    # the ISO format already sorts by date
-    if property.type in ("select", "multi_select"):    # their order in the options; a deleted option goes last
-        options = property.options
+    if prop.type in ("select", "multi_select"):    # their order in the options; a deleted option goes last
+        options = prop.options
         return [options.index(o) if o in options else len(options) for o in stored.split("\n")]
     return alphabetical(stored)
 
@@ -145,10 +145,10 @@ class Database:
             return Property(TITLE, "Name")
         return next((p for p in self.properties if p.id == property_id), None)
 
-    def add_property(self, name, type, options=None):
-        property = Property(max((p.id for p in self.properties), default=0) + 1, name, type, options)
-        self.properties.append(property)
-        return property
+    def add_property(self, name, property_type, options=None):
+        prop = Property(max((p.id for p in self.properties), default=0) + 1, name, property_type, options)
+        self.properties.append(prop)
+        return prop
 
     def group_property(self):
         """The chosen grouping property; otherwise the first select property, or None if there is none."""
@@ -158,28 +158,28 @@ class Database:
         """The property the calendar uses; otherwise the first date property, or None if there is none."""
         return self.chosen("date", self.date)
 
-    def chosen(self, type, property_id):
-        found = [p for p in self.properties if p.type == type]
+    def chosen(self, property_type, property_id):
+        found = [p for p in self.properties if p.type == property_type]
         return next((p for p in found if p.id == property_id), found[0] if found else None)
 
     def matches(self, row, property_id, operator, wanted):
         """Does the row pass this filter?"""
-        property = self.property(property_id)
-        if not property:    # a filter whose property was deleted
+        prop = self.property(property_id)
+        if not prop:    # a filter whose property was deleted
             return True
         if operator in OPPOSITES:
             return not self.matches(row, property_id, OPPOSITES[operator], wanted)
-        stored = row.value(property.id)
+        stored = row.value(prop.id)
         if operator == "is empty":
             return not stored
-        if operator == "contains" and property.type == "multi_select":
+        if operator == "contains" and prop.type == "multi_select":
             return wanted in stored.split("\n")
         if operator == "contains":
-            return fold(wanted) in fold(show_value(property, stored))
+            return fold(wanted) in fold(show_value(prop, stored))
         if not stored or not wanted:    # an empty value equals only an empty value
             return operator == "is" and stored == wanted
-        if property.type in ("number", "date"):
-            left, right = sort_key(property, stored), sort_key(property, wanted)
+        if prop.type in ("number", "date"):
+            left, right = sort_key(prop, stored), sort_key(prop, wanted)
         else:
             left, right = fold(stored), fold(wanted)
         if operator == "<":
@@ -190,40 +190,40 @@ class Database:
 
     def visible_rows(self, rows):
         """The rows that pass the filters, sorted."""
-        rows = [row for row in rows if all(self.matches(row, *filter) for filter in self.filters)]
+        rows = [row for row in rows if all(self.matches(row, *condition) for condition in self.filters)]
         # Python keeps the order of equal rows, so the last sort is applied first and the most important one last
         for property_id, descending in reversed(self.sorts):
-            property = self.property(property_id)
-            if property:
-                rows = self.sorted_by(property, descending, rows)
+            prop = self.property(property_id)
+            if prop:
+                rows = self.sorted_by(prop, descending, rows)
         return rows
 
-    def sorted_by(self, property, descending, rows):
+    def sorted_by(self, prop, descending, rows):
         """Empty values stay at the end in both directions."""
         # An unchecked box does not count as empty, or both directions would look the same.
-        check = property.type == "checkbox"
-        filled = [row for row in rows if check or row.value(property.id)]
-        empty = [row for row in rows if not (check or row.value(property.id))]
-        filled.sort(key=lambda row: sort_key(property, row.value(property.id)), reverse=descending)
+        check = prop.type == "checkbox"
+        filled = [row for row in rows if check or row.value(prop.id)]
+        empty = [row for row in rows if not (check or row.value(prop.id))]
+        filled.sort(key=lambda row: sort_key(prop, row.value(prop.id)), reverse=descending)
         return filled + empty
 
     def groups(self, rows):
         """The board's columns: (option, rows). The last group, "", has the rows with no value or a deleted option."""
-        property = self.group_property()
-        options = property.options if property else []
+        prop = self.group_property()
+        options = prop.options if prop else []
         result = {option: [] for option in options + [""]}
         for row in rows:
-            value = row.value(property.id) if property else ""
+            value = row.value(prop.id) if prop else ""
             result[value if value in result else ""].append(row)
         return list(result.items())
 
     def month(self, rows, year, month):
         """A calendar page: weeks that start on Monday, with (date, rows) for each day. Includes days of the neighboring months."""
-        property = self.date_property()
+        prop = self.date_property()
         days = {}
         for row in rows:
-            if property and row.value(property.id):
-                days.setdefault(row.value(property.id), []).append(row)
+            if prop and row.value(prop.id):
+                days.setdefault(row.value(prop.id), []).append(row)
         return [[(day, days.get(day.isoformat(), [])) for day in week]
                 for week in Calendar().monthdatescalendar(year, month)]
 
@@ -317,10 +317,10 @@ class DatabaseStore:
 
     def rename_option(self, page_id, database, property_id, old, new):
         """If new already exists, the two options are merged."""
-        property = database.property(property_id)
-        property.options = list(dict.fromkeys(new if option == old else option for option in property.options))
-        database.filters = [(id, operator, new) if (id, value) == (property_id, old) else (id, operator, value)
-                            for id, operator, value in database.filters]
+        prop = database.property(property_id)
+        prop.options = list(dict.fromkeys(new if option == old else option for option in prop.options))
+        database.filters = [(p, operator, new) if (p, value) == (property_id, old) else (p, operator, value)
+                            for p, operator, value in database.filters]
         with self.db:
             found = self.db.execute("SELECT page_id, value FROM value WHERE database_id = ? AND property_id = ?",
                                     (page_id, property_id)).fetchall()

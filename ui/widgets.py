@@ -105,8 +105,8 @@ def draw_switch(dc, x, y, on, theme):
 class FlatButton(wx.Control):
     """A borderless button; its background lights up on hover. kind: "" plain, "primary" blue, "chip" rounded tag."""
 
-    def __init__(self, parent, label="", icon="", kind="", id=wx.ID_ANY):
-        super().__init__(parent, id, style=wx.BORDER_NONE | wx.WANTS_CHARS)
+    def __init__(self, parent, label="", icon="", kind="", button_id=wx.ID_ANY):
+        super().__init__(parent, button_id, style=wx.BORDER_NONE | wx.WANTS_CHARS)
         self.icon, self.kind = icon, kind
         self.active = False    # the selected tab
         self.color = "faint"   # the color of the text and icon in the theme

@@ -21,7 +21,7 @@ TYPES = [
     ("Divider", "divider"),
 ]
 # (name shown, what changes, new value)
-ITEMS = [(name, "type", type) for name, type in TYPES]
+ITEMS = [(name, "type", block_type) for name, block_type in TYPES]
 ITEMS += [("Table", "insert", "table"), ("Image", "insert", "image")]
 ITEMS += [("Table of contents", "outline", "")]
 ITEMS += [("Default color", "color", "")]

@@ -37,7 +37,8 @@ class Images:
         rows = self.db.execute(
             "SELECT page.id, block.extra FROM page JOIN block ON block.page_id = page.id "
             "WHERE page.parent_id = ? AND page.deleted = 0 AND block.type = 'image' ORDER BY block.pos DESC", (page_id,))
-        return {id: json.loads(extra)["image"] for id, extra in rows}    # read from last to first, so the one written last is the first image
+        # Read from last to first, so the one written last is the first image
+        return {page_id: json.loads(extra)["image"] for page_id, extra in rows}
 
     def clean(self, kept=()):
         """Deletes the images that are not on any page or in any old version.

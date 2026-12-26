@@ -12,5 +12,5 @@ def backlinks(db, page_id):
     links = db.execute(
         "SELECT page.id, page.title, block.extra FROM block JOIN page ON page.id = block.page_id "
         "WHERE block.type = 'page' AND page.deleted = 0 AND page.id != ? ORDER BY page.title", (page_id,))
-    found = [(id, title) for id, title, extra in links if json.loads(extra).get("page") == page_id]
+    found = [(source_id, title) for source_id, title, extra in links if json.loads(extra).get("page") == page_id]
     return list(dict.fromkeys(found))    # a page with two links is listed once

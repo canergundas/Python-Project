@@ -39,13 +39,13 @@ class WritingTest(unittest.TestCase):
             self.assertEqual(content(d), [("text", first), ("text", second)])
 
     def test_split_types(self):
-        for type in TYPES:
-            if type in ("code", "divider"):
+        for block_type in TYPES:
+            if block_type in ("code", "divider"):
                 continue
-            next_type = type if type in ("bullet", "number", "todo") else "text"
-            d = doc((type, "ab"))
+            next_type = block_type if block_type in ("bullet", "number", "todo") else "text"
+            d = doc((block_type, "ab"))
             self.assertEqual(d.split(0, 1), (1, 0))
-            self.assertEqual(content(d), [(type, "a"), (next_type, "b")])
+            self.assertEqual(content(d), [(block_type, "a"), (next_type, "b")])
 
         d = doc(("todo", "ab", True))
         d.split(0, 2)
@@ -143,20 +143,20 @@ class WritingTest(unittest.TestCase):
         self.assertIsNone(d.merge_down(0))
 
     def test_shortcuts(self):
-        for prefix, type in SHORTCUTS.items():
+        for prefix, block_type in SHORTCUTS.items():
             d = doc(("text", prefix))
             place = d.shortcut(0, len(prefix))
-            self.assertEqual(d.blocks[0].type, type)
+            self.assertEqual(d.blocks[0].type, block_type)
             self.assertEqual(d.blocks[0].text, "")
-            self.assertEqual(place, (1, 0) if type == "divider" else (0, 0))
+            self.assertEqual(place, (1, 0) if block_type == "divider" else (0, 0))
         d = doc(("bullet", "[] egg"))
         d.shortcut(0, 3)
         self.assertEqual(content(d), [("todo", "egg")])
 
     def test_not_shortcuts(self):
-        for type, text, cursor in (("text", "#label", 1), ("text", "a # ", 4), ("code", "# notes", 2),
+        for block_type, text, cursor in (("text", "#label", 1), ("text", "a # ", 4), ("code", "# notes", 2),
                                    ("text", "---text", 3), ("text", "", 0)):
-            self.assertIsNone(doc((type, text)).shortcut(0, cursor))
+            self.assertIsNone(doc((block_type, text)).shortcut(0, cursor))
 
     def test_insert_blocks(self):
         d = doc(("text", "abcd"))

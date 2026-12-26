@@ -309,8 +309,8 @@ class PropertyTest(FrameCase):
         data = self.frame.database_view.data
         self.base = self.add("Homework")
         database = Database.new()
-        for name, type in (("Points", "number"), ("OK", "checkbox"), ("Tags", "multi_select")):
-            database.add_property(name, type, ["a", "b"] if type == "multi_select" else None)
+        for name, property_type in (("Points", "number"), ("OK", "checkbox"), ("Tags", "multi_select")):
+            database.add_property(name, property_type, ["a", "b"] if property_type == "multi_select" else None)
         data.save(self.base, database)
         self.row = self.add("Report", Block(text="inside"), parent=self.base)
         self.frame.pages_changed()

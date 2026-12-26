@@ -287,65 +287,65 @@ class DatabaseView(wx.Panel):
         self.popup(self.type_items())
 
     def type_items(self):
-        return [(name, lambda t=type: self.add_property(t), type) for name, type in TYPE_NAMES]
+        return [(name, lambda chosen=property_type: self.add_property(chosen), property_type) for name, property_type in TYPE_NAMES]
 
-    def add_property(self, type):
+    def add_property(self, property_type):
         name = (self.ask_text("Property name") or "").strip()
         if not name:
             return
         options = None
-        if type in CHOICES:
+        if property_type in CHOICES:
             text = self.ask_text("Options (separated by commas)")
             if text is None:
                 return
             options = split_options(text)
-        self.database.add_property(name, type, options)
+        self.database.add_property(name, property_type, options)
         self.save()
 
     # --- Property and row menus ---
 
-    def header_menu(self, property):
-        items = [("Rename", lambda: self.rename_property(property), "edit")]
-        if property.type in CHOICES:
-            items.append(("Edit options", lambda: self.edit_options(property), "list"))
+    def header_menu(self, prop):
+        items = [("Rename", lambda: self.rename_property(prop), "edit")]
+        if prop.type in CHOICES:
+            items.append(("Edit options", lambda: self.edit_options(prop), "list"))
             items.append(("Rename option",
-                          [(option, lambda o=option: self.rename_option(property, o)) for option in property.options], "edit"))
-        if property.type == "select":
-            items.append(("Group board by this", lambda: self.set_group(property), "board"))
-        items += [None, ("Delete property", lambda: self.delete_property(property), "trash")]
+                          [(option, lambda o=option: self.rename_option(prop, o)) for option in prop.options], "edit"))
+        if prop.type == "select":
+            items.append(("Group board by this", lambda: self.set_group(prop), "board"))
+        items += [None, ("Delete property", lambda: self.delete_property(prop), "trash")]
         self.popup(items)
 
-    def rename_property(self, property):
-        name = (self.ask_text("Property name", property.name) or "").strip()
+    def rename_property(self, prop):
+        name = (self.ask_text("Property name", prop.name) or "").strip()
         if name:
-            property.name = name
+            prop.name = name
             self.save()
 
-    def edit_options(self, property):
-        text = self.ask_text("Options (separated by commas)", ", ".join(property.options))
+    def edit_options(self, prop):
+        text = self.ask_text("Options (separated by commas)", ", ".join(prop.options))
         if text is not None:
-            property.options = split_options(text)
+            prop.options = split_options(text)
             self.save()
 
-    def rename_option(self, property, old):
+    def rename_option(self, prop, old):
         new = (self.ask_text("New name of the option", old) or "").strip()
         if "," in new:
             self.show_error("An option name cannot contain a comma.")
         elif new and new != old:
-            self.data.rename_option(self.page_id, self.database, property.id, old, new)
+            self.data.rename_option(self.page_id, self.database, prop.id, old, new)
             self.changed()
 
-    def set_group(self, property):
-        self.database.group = property.id
+    def set_group(self, prop):
+        self.database.group = prop.id
         self.save()
 
-    def set_date(self, property):
-        self.database.date = property.id
+    def set_date(self, prop):
+        self.database.date = prop.id
         self.save()
 
-    def delete_property(self, property):
-        if self.confirm(f"Delete the property '{property.name}' and all its values?"):
-            self.data.remove_property(self.page_id, self.database, property.id)
+    def delete_property(self, prop):
+        if self.confirm(f"Delete the property '{prop.name}' and all its values?"):
+            self.data.remove_property(self.page_id, self.database, prop.id)
             self.changed()
 
     def row_menu(self, row):
@@ -375,39 +375,39 @@ class DatabaseView(wx.Panel):
 
     def on_cell(self, event):
         r, c = event.GetRow(), event.GetCol()
-        row, property = self.rows[r], self.grid.columns[c]
+        row, prop = self.rows[r], self.grid.columns[c]
         text = self.grid.GetCellValue(r, c)
-        if property.id == TITLE:
+        if prop.id == TITLE:
             self.store.rename_page(row.id, text.strip())
             self.on_change()
         else:
             try:
-                value = parse_value(property, text)
+                value = parse_value(prop, text)
             except ValueError as error:
-                stored = row.value(property.id)
-                self.grid.SetCellValue(r, c, show_value(property, stored))
+                stored = row.value(prop.id)
+                self.grid.SetCellValue(r, c, show_value(prop, stored))
                 self.show_error(str(error))
                 return
-            self.data.set_value(self.page_id, row.id, property.id, value)
+            self.data.set_value(self.page_id, row.id, prop.id, value)
         self.changed()
 
     def choose_value(self, r, c):
         """Opens the menu or picker of a select or date cell below the cell."""
         self.commit()
-        row, property = self.rows[r], self.grid.columns[c]
-        stored = row.value(property.id)
+        row, prop = self.rows[r], self.grid.columns[c]
+        stored = row.value(prop.id)
 
         def on_set(value):
-            self.data.set_value(self.page_id, row.id, property.id, value)
+            self.data.set_value(self.page_id, row.id, prop.id, value)
             self.changed()
 
         corner = self.grid.CalcScrolledPosition(self.grid.CellToRect(r, c).GetBottomLeft())
         point = self.grid.GetGridWindow().ClientToScreen(corner)
-        if property.type == "date":
+        if prop.type == "date":
             self.pick_date(stored, on_set, point)
         else:
             save = lambda: self.data.save(self.page_id, self.database)
-            self.popup(option_items(self, property, stored, on_set, save), point)
+            self.popup(option_items(self, prop, stored, on_set, save), point)
 
     def on_label_click(self, event):
         c = event.GetCol()
@@ -415,9 +415,9 @@ class DatabaseView(wx.Panel):
             event.Skip()
             return
         self.commit()
-        id = self.grid.columns[c].id
-        following = {((id, False),): [(id, True)], ((id, True),): []}    # ascending, descending, unsorted
-        self.filter_bar.set_sorts(following.get(tuple(self.database.sorts), [(id, False)]))
+        property_id = self.grid.columns[c].id
+        following = {((property_id, False),): [(property_id, True)], ((property_id, True),): []}    # ascending, descending, unsorted
+        self.filter_bar.set_sorts(following.get(tuple(self.database.sorts), [(property_id, False)]))
 
     def on_label_menu(self, event):
         if event.GetCol() > 0:    # the first column is the title and cannot be deleted

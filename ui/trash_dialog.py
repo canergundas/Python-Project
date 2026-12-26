@@ -23,9 +23,9 @@ class TrashDialog(SearchPopup):
 
     def search(self):
         rows, icons = self.store.trashed_pages(), self.store.icons()
-        titles = {id: title.strip() or "Untitled" for id, parent, title in rows + [row[:3] for row in self.store.pages()]}
+        titles = {page_id: title.strip() or "Untitled" for page_id, parent, title in rows + [row[:3] for row in self.store.pages()]}
         query = fold(self.box.GetValue().strip())
-        pages = [(id, title, titles.get(parent, ""), icons.get(id, "page")) for id, parent, title in rows if query in fold(titles[id])]
+        pages = [(page_id, title, titles.get(parent, ""), icons.get(page_id, "page")) for page_id, parent, title in rows if query in fold(titles[page_id])]
         self.show_pages(pages, "Enter restores, Delete deletes permanently" if pages else "No results" if query else "The trash is empty")
 
     def pick(self, page_id):

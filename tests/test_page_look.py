@@ -51,8 +51,8 @@ class LookStoreTest(unittest.TestCase):
         self.looks.save(page, Look("📚"))
         copy = self.store.duplicate_page(page)
         self.looks.copy(page, copy)
-        inside = [id for id, parent, _, _ in self.store.pages() if parent == copy]
-        self.assertEqual([self.looks.load(id).icon for id in [copy] + inside], ["📚", "🌱", "🌳"])
+        inside = [page_id for page_id, parent, _, _ in self.store.pages() if parent == copy]
+        self.assertEqual([self.looks.load(page_id).icon for page_id in [copy] + inside], ["📚", "🌱", "🌳"])
 
     def test_cover_images_are_kept(self):
         History(self.store.db)

@@ -82,7 +82,7 @@ class FormatBar(wx.PopupWindow):
         place = self.cell(0)
         dc.SetFont(ui_font())
         dc.SetTextForeground(theme["text"])
-        name = next((name for name, type in TYPES if type == block.type), "")
+        name = next((name for name, block_type in TYPES if block_type == block.type), "")
         draw_text(dc, name, wx.Rect(place.x + px(8), place.y, place.width - px(28), place.height))
         draw_icon(dc, "down", wx.Rect(place.x + place.width - px(20), place.y, px(16), place.height), theme["faint"], 7)
         for n, (label, style, tip) in enumerate(STYLES, 1):

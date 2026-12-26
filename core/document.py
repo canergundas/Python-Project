@@ -40,8 +40,8 @@ class Block:
                            "page": self.page, "image": self.image, "size": self.size, "header": self.header, "icon": self.icon})
 
     @classmethod
-    def load(cls, type, text, checked, extra="{}"):
-        return cls(type, text, bool(checked), **json.loads(extra))
+    def load(cls, block_type, text, checked, extra="{}"):
+        return cls(block_type, text, bool(checked), **json.loads(extra))
 
     def part(self, start, end=None):
         """A copy that holds the text between start and end."""
@@ -239,14 +239,14 @@ class Document:
         """Changes the block's type if there is a shortcut such as "# " to the left of the cursor."""
         block = self.blocks[i]
         prefix = block.text[:cursor]
-        type = SHORTCUTS.get(prefix)
-        if type is None or block.type == "code" or (type == "divider" and block.text != prefix):
+        block_type = SHORTCUTS.get(prefix)
+        if block_type is None or block.type == "code" or (block_type == "divider" and block.text != prefix):
             return None
         self.remember()
         block = self.blocks[i] = block.part(cursor)
-        block.type = type
+        block.type = block_type
         block.checked = False
-        if type != "divider":
+        if block_type != "divider":
             return i, 0
         self.blocks.insert(i + 1, Block(indent=block.indent))
         return i + 1, 0
@@ -286,14 +286,14 @@ class Document:
 
     # --- Selected blocks ---
 
-    def set_type(self, first, type, last=None):
+    def set_type(self, first, block_type, last=None):
         self.remember()
         for block in self.blocks[first:(first if last is None else last) + 1]:
-            block.type = type
+            block.type = block_type
             block.checked = False
             block.page = 0
             block.image = ""
-            if type == "code":
+            if block_type == "code":
                 block.styles = ""
 
     def set_style(self, first, last, style, start=0, end=None):

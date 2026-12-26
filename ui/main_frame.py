@@ -120,15 +120,15 @@ class MainFrame(wx.Frame):
             (wx.ACCEL_CTRL, ord("\\"), self.toggle_sidebar),
             (shift, ord("L"), self.toggle_theme),
         ):
-            id = wx.NewIdRef()
-            self.Bind(wx.EVT_MENU, lambda event, action=action: action(), id=id)
-            entries.append(wx.AcceleratorEntry(flags, key, id))
+            command_id = wx.NewIdRef()
+            self.Bind(wx.EVT_MENU, lambda event, action=action: action(), id=command_id)
+            entries.append(wx.AcceleratorEntry(flags, key, command_id))
         self.SetAcceleratorTable(wx.AcceleratorTable(entries))
 
     # --- The "pages" functions used by the editor ---
 
     def page_titles(self):
-        return {id: title for id, _, title, _ in self.store.pages()}
+        return {page_id: title for page_id, _, title, _ in self.store.pages()}
 
     def page_icons(self):
         return self.sidebar.list.icons
@@ -154,7 +154,7 @@ class MainFrame(wx.Frame):
     def property_row(self):
         """(id of the database, its settings, row) if the open page is a row of a database, otherwise None."""
         data = self.database_view.data
-        parent = next((parent for id, parent, *_ in self.store.pages() if id == self.current_page_id), None)
+        parent = next((parent for page_id, parent, *_ in self.store.pages() if page_id == self.current_page_id), None)
         database = data.load(parent)
         if not database:
             return None
@@ -280,7 +280,7 @@ class MainFrame(wx.Frame):
 
     def _show_path(self):
         pages = self.sidebar.list
-        path = [(id, pages.titles[id], pages.icon(id)) for id in pages.path(self.current_page_id)]
+        path = [(page_id, pages.titles[page_id], pages.icon(page_id)) for page_id in pages.path(self.current_page_id)]
         self.top_bar.show_page(path, self.current_page_id in pages.favorites)
         for button, step in ((self.top_bar.back, -1), (self.top_bar.forward, 1)):
             button.Enable(self.next_place(step) is not None)

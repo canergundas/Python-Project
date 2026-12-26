@@ -19,10 +19,10 @@ def color_items(now, on_color):
     return items + [row(name + " background", value + "_back", now, on_color) for name, value in COLOR_NAMES]
 
 
-def block_items(type, color, count, on_type, on_color, on_duplicate, on_delete):
+def block_items(block_type, color, count, on_type, on_color, on_duplicate, on_delete):
     """type and color: the block's current type and color. count: (words, characters)."""
     return [
-        ("Turn into", type_items(type, on_type), "turn"),
+        ("Turn into", type_items(block_type, on_type), "turn"),
         ("Color", color_items(color, on_color), "color"),
         None,
         ("Duplicate\tCtrl+D", on_duplicate, "copy"),

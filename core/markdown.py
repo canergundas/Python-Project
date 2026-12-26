@@ -83,7 +83,9 @@ def from_markdown(text):
     blocks = []
     parents = []         # leading spaces of the lists we are inside
     fence = None         # the fence of the open code block
+    code_margin = ""     # the spaces before that fence
     after_blank = True
+    skip = False
     lines = text.replace("\r\n", "\n").split("\n")
     for line, below in zip(lines, lines[1:] + [""]):
         margin = line[:len(line) - len(line.lstrip())]
@@ -152,13 +154,13 @@ def read_cells(line):
 def looks_special(line):
     """Does plain text start like a Markdown mark? (even with a \\ in front of it)"""
     line = line.lstrip("\\")
-    return any(re.fullmatch(pattern, line, re.DOTALL) for pattern, type in LINE_TYPES)
+    return any(re.fullmatch(pattern, line, re.DOTALL) for pattern, block_type in LINE_TYPES)
 
 
 def read_line(line):
-    for pattern, type in LINE_TYPES:
+    for pattern, block_type in LINE_TYPES:
         match = re.fullmatch(pattern, line, re.DOTALL)
         if match:
-            return Block(type, match[2], checked=type == "todo" and "x" in match[1].lower(),
-                         image=match[3] if type == "image" else "")
+            return Block(block_type, match[2], checked=block_type == "todo" and "x" in match[1].lower(),
+                         image=match[3] if block_type == "image" else "")
     return Block("text", line[1:] if line.startswith("\\") and looks_special(line) else line)

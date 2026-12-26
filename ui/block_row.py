@@ -183,9 +183,9 @@ class BlockRow(wx.Panel):
         self.look = look
         self.shown = replace(block)
 
-    def set_content(self, type):
+    def set_content(self, block_type):
         """Image and table blocks have their own window in place of the text box."""
-        kind = CONTENTS.get(type)
+        kind = CONTENTS.get(block_type)
         if self.content and not isinstance(self.content, kind or ()):
             self.inner.Detach(self.content)
             self.content.Hide()

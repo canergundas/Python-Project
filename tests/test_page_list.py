@@ -37,7 +37,7 @@ class PageListTest(unittest.TestCase):
         return [row.title for row in self.list.rows]
 
     def open(self, *ids):
-        self.list.open |= {(PRIVATE, id) for id in ids}
+        self.list.open |= {(PRIVATE, page_id) for page_id in ids}
         self.list.build()
 
     def mouse(self, kind, n, x=80, y=ROW_HEIGHT // 2):

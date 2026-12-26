@@ -198,10 +198,10 @@ class TableTest(ViewCase):
 
     def test_edit_every_type(self):
         row, = self.open("a")
-        for name, type in (("Number", "number"), ("Note", "text"), ("OK", "checkbox")):
+        for name, property_type in (("Number", "number"), ("Note", "text"), ("OK", "checkbox")):
             self.click(self.view.property_button)
             self.answers = [name]
-            self.choose(dict((t, n) for n, t in TYPE_NAMES)[type])
+            self.choose(dict((t, n) for n, t in TYPE_NAMES)[property_type])
         for c, value in ((0, "New name"), (1, "Done"), (2, "31.12.2026"), (3, "3,5"), (4, "İğne"), (5, "1")):
             self.edit(0, c, value)
             self.check_screen()
@@ -635,8 +635,8 @@ class CalendarGalleryTest(ViewCase):
 
     def test_crowded_day(self):
         ids = self.open_month(*"abcdefghijkl")
-        for id in ids:
-            self.view.data.set_value(self.page, id, 2, "2027-01-05")
+        for page_id in ids:
+            self.view.data.set_value(self.page, page_id, 2, "2027-01-05")
         self.view.refresh()
         cards = self.view.calendar.cards(*self.place(date(2027, 1, 5)))
         self.assertEqual(len(cards) - 1 + cards[-1][1], 12)
@@ -675,8 +675,8 @@ class CalendarGalleryTest(ViewCase):
         image = wx.Image(40, 40)
         with patch("ui.gallery.read_image", lambda data: image):
             gallery.fill(gallery.rows, gallery.cards, {}, {first: "x", second: "x"}, loads.append)
-            for id in (first, second, first):
-                self.assertEqual(gallery.cover(id, 100).GetWidth(), 100)
+            for page_id in (first, second, first):
+                self.assertEqual(gallery.cover(page_id, 100).GetWidth(), 100)
             self.assertIsNone(gallery.cover(99, 100))
         self.assertEqual(loads, ["x"])
 
@@ -718,10 +718,10 @@ class RandomTest(ViewCase):
             self.choose(random.choice(TYPE_NAMES)[0])
         elif operation == "edit":
             r, c = random.randrange(len(rows)), random.randrange(len(columns))
-            property, stored = columns[c], rows[r].value(columns[c].id)
+            prop, stored = columns[c], rows[r].value(columns[c].id)
             values = {"text": ["", "ışık", "İz", "abc"], "number": ["", "3,5", "10", "x"],
                       "date": ["", "31.12.2026", "2025-01-02"], "checkbox": ["", "1"],
-                      "select": [""] + property.options, "multi_select": [""] + property.options}[property.type]
+                      "select": [""] + prop.options, "multi_select": [""] + prop.options}[prop.type]
             self.edit(r, c, random.choice(values or [stored]))
         elif operation == "header" and len(columns) > 1:
             c = random.randrange(1, len(columns))

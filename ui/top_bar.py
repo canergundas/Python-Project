@@ -57,14 +57,14 @@ class TopBar(wx.Panel):
         panel = self.path.GetContainingWindow()
         self.Freeze()
         self.path.Clear(delete_windows=True)
-        for n, (id, title, icon) in enumerate(pages):
+        for n, (page_id, title, icon) in enumerate(pages):
             if n:
                 slash = wx.StaticText(panel, label="/")
                 slash.SetFont(ui_font())
                 slash.SetForegroundColour(theme["faint"])
                 self.path.Add(slash, 0, wx.ALIGN_CENTRE_VERTICAL)
             # CallAfter: the clicked button is deleted when the new page opens, so its event must end first
-            button = self.button(shorten(title), icon, lambda id=id: wx.CallAfter(self.frame.open_page, id), parent=panel)
+            button = self.button(shorten(title), icon, lambda page_id=page_id: wx.CallAfter(self.frame.open_page, page_id), parent=panel)
             self.path.Add(button, 0, wx.ALIGN_CENTRE_VERTICAL)
         self.star.icon = "star_on" if favorite else "star"
         self.star.color = "yellow" if favorite else "text"

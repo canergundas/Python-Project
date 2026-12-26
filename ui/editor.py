@@ -723,7 +723,7 @@ class Editor(ScrolledPanel):
         return find_items(query, ITEMS + PAGE_ITEMS if self.pages else ITEMS)
 
     def find_pages(self, query):
-        found = [(title or "Untitled", "page", str(id)) for id, title in self.pages.page_titles().items()
+        found = [(title or "Untitled", "page", str(page_id)) for page_id, title in self.pages.page_titles().items()
                  if fold(query) in fold(title or "Untitled")]
         return found + [("New page: " + (query or "Untitled"), "new_page", query)]
 
@@ -736,8 +736,8 @@ class Editor(ScrolledPanel):
             wx.CallAfter(self.pages.open_page, self.document.blocks[i].page)
 
     def open_backlinks(self):
-        show_menu(self, [(title.strip() or "Untitled", lambda id=id: self.pages.open_page(id), "page")
-                         for id, title in self.pages.backlinks()], self.links.ClientToScreen((0, px(32))))
+        show_menu(self, [(title.strip() or "Untitled", lambda page_id=page_id: self.pages.open_page(page_id), "page")
+                         for page_id, title in self.pages.backlinks()], self.links.ClientToScreen((0, px(32))))
 
     def menu_key(self, key):
         """Handles the key and returns True if it belongs to the menu."""
@@ -813,8 +813,8 @@ class Editor(ScrolledPanel):
     def bar_types(self, point):
         i, start, end = self.bar_place()
 
-        def set_type(type):
-            self.document.set_type(i, type)
+        def set_type(block_type):
+            self.document.set_type(i, block_type)
             self.apply((i, end))
 
         show_menu(self, type_items(self.document.blocks[i].type, set_type), point)
@@ -927,8 +927,8 @@ class Editor(ScrolledPanel):
             self.ReleaseMouse()
 
     def block_menu(self, first, last):
-        def set_type(type):
-            self.document.set_type(first, type, last)
+        def set_type(block_type):
+            self.document.set_type(first, block_type, last)
             self.apply_to(first, last, None)
 
         def set_color(color):
