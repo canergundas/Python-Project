@@ -33,7 +33,8 @@ SCREEN = (1600, 1000)
 SMALL = (200, 125)  # screenshots are compared at this size
 CARET = 12  # pixels of the small screenshot that a blinking caret may change
 LINUX = sys.platform.startswith("linux")
-TITLE_BAR = 20 if LINUX else 31  # height of the window's title bar
+MAC = sys.platform == "darwin"
+TITLE_BAR = 20 if LINUX else 28 if MAC else 31  # height of the window's title bar
 
 
 def start_hidden_screen():
@@ -90,12 +91,35 @@ def screenshot():
         colors = bytearray(3 * width * height)
         colors[0::3], colors[1::3], colors[2::3] = pixels[2::4], pixels[1::4], pixels[0::4]
         return wx.Image(width, height, bytes(colors))
+    if MAC:  # wx.ScreenDC gives an empty picture here
+        with tempfile.TemporaryDirectory() as folder:
+            file = str(Path(folder) / "screen.png")
+            subprocess.run(["screencapture", "-x", file], check=True)
+            return wx.Image(file)
     width, height = wx.GetDisplaySize()
     bitmap = wx.Bitmap(width, height)
     memory = wx.MemoryDC(bitmap)
     memory.Blit(0, 0, width, height, wx.ScreenDC(), 0, 0)
     memory.SelectObject(wx.NullBitmap)
     return bitmap.ConvertToImage()
+
+
+def system_events(command, *arguments):
+    """Sends keys on a Mac, where wx.UIActionSimulator loses signs and modifier keys."""
+    script = f'on run argv\ntell application "System Events" to {command}\nend run'
+    subprocess.run(
+        ["osascript", "-e", script, "--", *arguments], check=True, stdout=subprocess.DEVNULL
+    )
+
+
+def press_on_mac(names, key, times):
+    keys = f"key code {MAC_KEYS[key]}" if key in MAC_KEYS else f'keystroke "{key.lower()}"'
+    modifiers = ", ".join(
+        {"Ctrl": "command down", "Shift": "shift down", "Alt": "option down"}[name]
+        for name in names
+    )
+    for _ in range(times):
+        system_events(f"{keys} using {{{modifiers}}}")
 
 
 def small_screenshot():
@@ -202,6 +226,13 @@ class DesktopCase(unittest.TestCase):
 
     def maximize(self, before):
         """Maximizes the window, so that all of it is visible and its place is known."""
+        if MAC:
+            left, top, width, height = self.window = wx.Display().GetClientArea()
+            window = f"window 1 of {self.bring_to_front(self.process)}"
+            system_events(f"set position of {window} to {{{left}, {top}}}")
+            system_events(f"set size of {window} to {{{width}, {height}}}")
+            wait_until_still()
+            return
         # The window is where the screen has changed
         changed = difference(before, small_screenshot())
         left = min(i % SMALL[0] for i in changed) * wx.GetDisplaySize().width // SMALL[0]
@@ -211,9 +242,19 @@ class DesktopCase(unittest.TestCase):
         wait_until_still()
         self.window = wx.Display().GetClientArea()  # the screen without the taskbar
 
+    def bring_to_front(self, process):
+        """On a Mac, a program started by another program can stay behind the open windows.
+
+        Returns the name of the program for system_events().
+        """
+        name = f"(first process whose unix id is {process.pid})"
+        if MAC:
+            system_events(f"set frontmost of {name} to true")
+        return name
+
     def close(self):
         """Closes the window like a user and checks that the program ended without an error."""
-        self.press("Alt+F4")
+        self.press("Ctrl+Q" if MAC else "Alt+F4")  # wx.MOD_CONTROL is Cmd on a Mac
         try:
             code = self.process.wait(TIMEOUT)
         except subprocess.TimeoutExpired:
@@ -254,8 +295,15 @@ class DesktopCase(unittest.TestCase):
     # --- Keyboard and mouse ---
 
     def press(self, keys, times=1):
-        """keys: a key with its modifiers, such as "Ctrl+Shift+N", "Enter" or "Alt+Left"."""
+        """keys: a key with its modifiers, such as "Ctrl+Shift+N", "Enter" or "Alt+Left".
+
+        On a Mac, Ctrl means the Cmd key, as in wxPython.
+        """
         *names, key = keys.split("+")
+        if MAC:
+            press_on_mac(names, key, times)
+            wait_until_still()
+            return
         modifiers = sum(
             {"Ctrl": wx.MOD_CONTROL, "Shift": wx.MOD_SHIFT, "Alt": wx.MOD_ALT}[name]
             for name in names
@@ -268,6 +316,9 @@ class DesktopCase(unittest.TestCase):
 
     def type(self, text):
         """Types letters, digits and signs of an English keyboard."""
+        if MAC:
+            system_events("keystroke (item 1 of argv)", text)
+            return
         for letter in text:
             keyboard.Text(letter)
             wx.MilliSleep(15)
@@ -345,4 +396,19 @@ KEYS = {
     "End": wx.WXK_END,
     "F2": wx.WXK_F2,
     "F4": wx.WXK_F4,
+}
+MAC_KEYS = {
+    "1": 18,  # as a sign, System Events would leave Shift out
+    "Enter": 36,
+    "Tab": 48,
+    "Escape": 53,
+    "Backspace": 51,
+    "Delete": 117,
+    "Left": 123,
+    "Right": 124,
+    "Down": 125,
+    "Up": 126,
+    "Home": 115,
+    "End": 119,
+    "F2": 120,
 }

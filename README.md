@@ -4,7 +4,7 @@ A desktop note-taking app with nested pages and block-based content, written in 
 
 ## Contents
 
-- [Download for Windows](#download-for-windows)
+- [Download](#download)
 - [Features](#features)
 - [Installation](#installation)
 - [Running](#running)
@@ -14,15 +14,41 @@ A desktop note-taking app with nested pages and block-based content, written in 
 - [Known limitations](#known-limitations)
 - [AI usage](#ai-usage)
 
-## Download for Windows
+## Download
 
 **[Download the latest release](https://github.com/canergundas/Python-Project/releases/latest)**
 
-1. On the release page, click `NotionClone.exe` under **Assets**.
-2. Open the downloaded file. You do not need to install Python or anything else.
-3. Windows may show a warning because the file is not signed. Choose **More info**, then **Run anyway**.
+On the release page, choose the file for your computer under **Assets**. You do not need to install Python.
 
-On macOS and Linux, follow the [installation steps](#installation) instead.
+| Computer | File |
+|---|---|
+| Windows | `NotionClone.exe` |
+| Mac with an Apple chip (M1 or newer) | `NotionClone-mac-apple-silicon.zip` |
+| Mac with an Intel processor | `NotionClone-mac-intel.zip` |
+| Linux (64-bit Intel or AMD) | `NotionClone-linux.tar.gz` |
+
+To see which Mac you have, open the Apple menu and choose **About This Mac**.
+
+### Windows
+
+1. Open `NotionClone.exe`.
+2. Windows may show a warning because the file is not signed. Choose **More info**, then **Run anyway**.
+
+### Mac
+
+You need macOS 11 or newer.
+
+1. Open the `.zip` file and move `NotionClone` to your **Applications** folder.
+2. Open `NotionClone`. The first time, macOS blocks it because it is not signed. Click **Done**, not **Move to Trash**.
+3. Open **System Settings**, then **Privacy & Security**. Scroll down and click **Open Anyway** next to the message about `NotionClone`. The button stays there for about an hour.
+4. Enter your password to confirm. After this, the program opens normally.
+
+### Linux
+
+You need Ubuntu 24.04, Debian 13, Fedora 40 or a newer version, with a desktop.
+
+1. Unpack the file: `tar -xzf NotionClone-linux.tar.gz`
+2. Start the program: `./NotionClone`
 
 ## Features
 
@@ -49,7 +75,7 @@ On macOS and Linux, follow the [installation steps](#installation) instead.
 | `Ctrl+\` | Show or hide the sidebar |
 | `Ctrl+Shift+L` | Light or dark theme |
 
-On a Mac, press `Cmd` instead of `Ctrl`.
+On a Mac, press `Cmd` instead of `Ctrl`, and `Option` instead of `Alt`.
 
 ## Installation
 
@@ -119,10 +145,11 @@ These tests start the real program with an empty notes file, press keys, click, 
 ```
 
 - **Windows:** the tests use your real keyboard and mouse, so do not touch them until the tests end.
+- **Mac:** the tests also use your real keyboard and mouse. Allow your terminal under **Accessibility** and **Screen Recording** in **Privacy & Security**.
 - **Linux:** the tests run on their own hidden screen. Install it once with `sudo apt-get install xvfb openbox`.
 - The screen of every failed test is saved in `e2e/screenshots`.
 
-GitHub Actions runs the unit tests on Windows and the end-to-end tests on Windows and Linux after every push that changes more than Markdown files.
+GitHub Actions runs the unit tests on Windows, and the end-to-end tests on Windows, Linux and both kinds of Mac, after every push that changes more than Markdown files.
 
 ## Project structure
 
@@ -152,13 +179,27 @@ PyInstaller is needed only to build a package:
 .venv\Scripts\pyinstaller --onefile --windowed --name NotionClone main.py
 ```
 
+**Linux** (makes `dist/NotionClone`):
+
+```bash
+.venv/bin/pyinstaller --onefile --windowed --name NotionClone main.py
+```
+
 **macOS** (makes `dist/NotionClone.app`):
 
 ```bash
 .venv/bin/pyinstaller --onedir --windowed --name NotionClone main.py
 ```
 
-When the tests run on GitHub Actions, they also build the Windows package and test it. To publish a new version, open the latest run of `main` on the [Actions page](https://github.com/canergundas/Python-Project/actions), download `NotionClone-windows`, attach the `NotionClone.exe` inside it to a [new release](https://github.com/canergundas/Python-Project/releases/new) and replace the one in the repository. To test a package on your own computer:
+Each package runs only on the kind of computer it was built on.
+
+When the tests run on GitHub Actions, they also build the Windows, Linux and Mac packages and test them. To publish a new version:
+
+1. Open the latest run of `main` on the [Actions page](https://github.com/canergundas/Python-Project/actions) and download the four `NotionClone` files under **Artifacts**.
+2. Attach them to a [new release](https://github.com/canergundas/Python-Project/releases/new).
+3. Replace `NotionClone.exe` in the repository with the new one.
+
+To test a package on your own computer:
 
 ```powershell
 $env:NOTION_CLONE_EXE = "dist\NotionClone.exe"
@@ -167,6 +208,7 @@ $env:NOTION_CLONE_EXE = "dist\NotionClone.exe"
 
 ## Known limitations
 
+- `Ctrl+Shift` with a digit changes the type of a block. On a Mac, `Cmd+Shift+3`, `4` and `5` take a screenshot instead, so choose heading 3, to-do list and bulleted list from the `/` menu.
 - Blocks are selected as a whole. A selection cannot start in the middle of one block and end in the middle of another, because each block is a separate text box.
 
 ## AI usage

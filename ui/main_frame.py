@@ -1,3 +1,4 @@
+import sys
 from contextlib import suppress
 
 import wx
@@ -96,6 +97,10 @@ class MainFrame(wx.Frame):
         sizer.Add(self.right_panel, 1, wx.EXPAND)
         self.SetSizer(sizer)
         self._build_shortcuts()
+        if sys.platform == "darwin":  # a Mac shows Quit, with Cmd+Q, only next to a menu bar
+            self.SetMenuBar(wx.MenuBar())
+            # Without this, Quit ends the program before the latest text is saved
+            self.Bind(wx.EVT_MENU, lambda event: self.Close(), id=wx.ID_EXIT)
 
         self.sidebar.list.open |= {tuple(key) for key in self.settings.get("open", [])}
         self.sidebar.refresh()
@@ -119,7 +124,7 @@ class MainFrame(wx.Frame):
         return panel
 
     def _build_shortcuts(self):
-        """There is no menu bar, so the shortcuts are bound directly to the window."""
+        """The program has no menus of its own, so the shortcuts are bound to the window."""
         shift = wx.ACCEL_CTRL | wx.ACCEL_SHIFT
         entries = []
         for flags, key, action in (
