@@ -1,9 +1,12 @@
-"""The simple table block. The table is in the block's text: "\\n" separates rows, "\\t" separates cells.
+"""The simple table block.
 
-That way saving, search and undo need nothing special for tables. The functions return the new text;
-Document.set_text puts it in the block.
+The table is in the block's text: "\\n" separates rows, "\\t" separates cells.
+
+That way saving, search and undo need nothing special for tables. The functions return the new
+text; Document.set_text puts it in the block.
 """
-NEW = "\t\n\t\n\t"    # 3 rows, 2 columns
+
+NEW = "\t\n\t\n\t"  # 3 rows, 2 columns
 
 
 def cells(text):
@@ -14,7 +17,10 @@ def cells(text):
 
 
 def to_text(rows):
-    return "\n".join("\t".join(" ".join(cell.split()) if set(cell) & set("\t\n") else cell for cell in row) for row in rows)
+    return "\n".join(
+        "\t".join(" ".join(cell.split()) if set(cell) & set("\t\n") else cell for cell in row)
+        for row in rows
+    )
 
 
 def set_cell(text, row, column, value):
@@ -46,5 +52,5 @@ def remove_column(text, column):
     """The last remaining column is not removed."""
     rows = cells(text)
     if len(rows[0]) > 1:
-        rows = [row[:column] + row[column + 1:] for row in rows]
+        rows = [row[:column] + row[column + 1 :] for row in rows]
     return to_text(rows)

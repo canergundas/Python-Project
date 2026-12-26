@@ -1,4 +1,5 @@
 """Converts blocks to Markdown text and Markdown text to blocks."""
+
 import re
 
 from core.document import LIST_TYPES, Block, Document
@@ -6,7 +7,7 @@ from core.emojis import is_emoji
 from core.styles import from_inline, to_inline
 from core.table import cells, to_text
 
-CALLOUT = "💡"    # the callout's icon, unless it was changed
+CALLOUT = "💡"  # the callout's icon, unless it was changed
 # The order matters: the "- [ ] " pattern must be tried before "- ".
 LINE_TYPES = [
     (r"(!\[)(.*)\]\(images/([0-9a-f]{64}\.\w+)\)", "image"),
@@ -20,7 +21,7 @@ LINE_TYPES = [
     (r"(> ?)(.*)", "quote"),
     (r"(`{3,})(.*)", "code"),
 ]
-TABLE_LINE = r"\|(\s*:?-+:?\s*\|)+"    # the |---|---| below the header of a table
+TABLE_LINE = r"\|(\s*:?-+:?\s*\|)+"  # the |---|---| below the header of a table
 
 
 def to_markdown(title, blocks):
@@ -31,12 +32,16 @@ def blocks_to_markdown(blocks):
     document = Document(blocks)
     result = ""
     previous = None
-    parents = []    # indents of the lists we are inside
+    parents = []  # indents of the lists we are inside
     for i, block in enumerate(blocks):
         while parents and parents[-1] >= block.indent:
             parents.pop()
         # List items follow each other directly, other blocks are separated by an empty line.
-        together = previous in LIST_TYPES and block.type in LIST_TYPES and (block.type == previous or parents)
+        together = (
+            previous in LIST_TYPES
+            and block.type in LIST_TYPES
+            and (block.type == previous or parents)
+        )
         if i and not together:
             result += "\n"
         margin = "    " * len(parents)
@@ -50,7 +55,7 @@ def blocks_to_markdown(blocks):
 def to_line(block, number):
     if block.type == "code":
         fence = "```"
-        while fence in block.text:    # code that contains ``` needs a longer fence
+        while fence in block.text:  # code that contains ``` needs a longer fence
             fence += "`"
         return f"{fence}\n{block.text}\n{fence}"
     if block.type == "divider":
@@ -61,13 +66,14 @@ def to_line(block, number):
         return f"![{block.text}](images/{block.image})"
     if block.type == "table":
         rows = [[cell.replace("|", "\\|") for cell in row] for row in cells(block.text)]
-        rows.insert(1, ["---"] * len(rows[0]))    # in Markdown the first row is the header, with a line below it
+        # In Markdown the first row is the header, with a line below it
+        rows.insert(1, ["---"] * len(rows[0]))
         return "\n".join("| " + " | ".join(row) + " |" for row in rows)
     text = to_inline(block.text, block.styles)
     if block.type in ("quote", "callout"):
         text = f"{block.icon or CALLOUT} {text}" if block.type == "callout" else text
         return "> " + text.replace("\n", "\n> ")
-    if block.type == "text":    # plain text that starts with "# " must not be read as a heading
+    if block.type == "text":  # plain text that starts with "# " must not be read as a heading
         return "\\" + text if looks_special(text) else text
     prefix = {
         "h1": "# ",
@@ -75,20 +81,20 @@ def to_line(block, number):
         "h3": "### ",
         "number": f"{number}. ",
         "todo": "- [x] " if block.checked else "- [ ] ",
-    }.get(block.type, "- ")    # bullet and toggle
+    }.get(block.type, "- ")  # bullet and toggle
     return prefix + text
 
 
 def from_markdown(text):
     blocks = []
-    parents = []         # leading spaces of the lists we are inside
-    fence = None         # the fence of the open code block
-    code_margin = ""     # the spaces before that fence
+    parents = []  # leading spaces of the lists we are inside
+    fence = None  # the fence of the open code block
+    code_margin = ""  # the spaces before that fence
     after_blank = True
     skip = False
     lines = text.replace("\r\n", "\n").split("\n")
     for line, below in zip(lines, lines[1:] + [""]):
-        margin = line[:len(line) - len(line.lstrip())]
+        margin = line[: len(line) - len(line.lstrip())]
         space = len(margin.expandtabs(4))
         content = line.strip()
         if fence:
@@ -107,9 +113,13 @@ def from_markdown(text):
         if is_table_row(content):
             in_table = blocks and blocks[-1].type == "table" and not after_blank
             if not in_table and re.fullmatch(TABLE_LINE, below.strip()):
-                blocks.append(Block("table", to_text([read_cells(content)]), indent=len(parents), header=True))
+                blocks.append(
+                    Block(
+                        "table", to_text([read_cells(content)]), indent=len(parents), header=True
+                    )
+                )
                 after_blank = False
-                skip = True    # the next line is the line below the header
+                skip = True  # the next line is the line below the header
                 continue
             if in_table:
                 if not skip:
@@ -120,13 +130,18 @@ def from_markdown(text):
         if block.type == "code":
             fence = re.match("`+", content).group()
             code_margin = margin
-            block.text = None    # no line added yet
+            block.text = None  # no line added yet
         block.indent = len(parents)
-        if block.type == "quote" and not after_blank and blocks and blocks[-1].type in ("quote", "callout"):
+        if (
+            block.type == "quote"
+            and not after_blank
+            and blocks
+            and blocks[-1].type in ("quote", "callout")
+        ):
             blocks[-1].text += "\n" + block.text
             continue
         icon, _, rest = (block.text or "").partition(" ")
-        if block.type == "quote" and is_emoji(icon):    # "> 💡 text"
+        if block.type == "quote" and is_emoji(icon):  # "> 💡 text"
             block.type, block.text = "callout", rest
             block.icon = "" if icon == CALLOUT else icon
         if block.type in LIST_TYPES:
@@ -147,7 +162,7 @@ def is_table_row(line):
 
 
 def read_cells(line):
-    """"| a | b |" -> ["a", "b"]; a \\| inside a cell is not a separator."""
+    """ "| a | b |" -> ["a", "b"]; a \\| inside a cell is not a separator."""
     return [cell.strip().replace("\\|", "|") for cell in re.split(r"(?<!\\)\|", line[1:-1])]
 
 
@@ -161,6 +176,10 @@ def read_line(line):
     for pattern, block_type in LINE_TYPES:
         match = re.fullmatch(pattern, line, re.DOTALL)
         if match:
-            return Block(block_type, match[2], checked=block_type == "todo" and "x" in match[1].lower(),
-                         image=match[3] if block_type == "image" else "")
+            return Block(
+                block_type,
+                match[2],
+                checked=block_type == "todo" and "x" in match[1].lower(),
+                image=match[3] if block_type == "image" else "",
+            )
     return Block("text", line[1:] if line.startswith("\\") and looks_special(line) else line)

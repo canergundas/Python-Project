@@ -1,8 +1,9 @@
 """The page list of the Ctrl+K and trash windows, and their shared window shell."""
+
 import wx
 
+from ui.theme import FONT_SIZE, GAP, color_scrollbar, px, round_corners
 from ui.theme import THEME as theme
-from ui.theme import FONT_SIZE, GAP, color_scrollbar, round_corners, px
 from ui.widgets import draw_icon, draw_round, draw_text, ui_font
 
 LINE = px(36)
@@ -10,13 +11,20 @@ BUTTON = px(28)
 
 
 class ResultList(wx.VListBox):
-    """A row has an icon, the page title, a faint note (parent page or the line found) and maybe buttons on the right."""
+    """A row: an icon, the page title and a faint note.
+
+    The note is the parent page or the line found. There may be buttons on the right.
+    """
 
     def __init__(self, parent, on_pick, buttons=()):
-        """on_pick(id): when a row is clicked. buttons: list of (icon, action(id)), from left to right."""
+        """Makes an empty list.
+
+        on_pick(id) is called when a row is clicked. buttons: list of (icon, action(id)), from left
+        to right.
+        """
         super().__init__(parent, style=wx.BORDER_NONE)
         self.on_pick, self.buttons = on_pick, buttons
-        self.pages = []    # (id, title, faint note, icon)
+        self.pages = []  # (id, title, faint note, icon)
         self.SetBackgroundColour(theme["popup"])
         color_scrollbar(self, theme)
         self.Bind(wx.EVT_MOTION, self.on_motion)
@@ -56,7 +64,7 @@ class ResultList(wx.VListBox):
         return LINE
 
     def OnDrawBackground(self, dc, rect, n):
-        pass    # OnDrawItem draws the background
+        pass  # OnDrawItem draws the background
 
     def OnDrawItem(self, dc, rect, n):
         page_id, title, note, icon = self.pages[n]
@@ -67,7 +75,9 @@ class ResultList(wx.VListBox):
             if self.buttons:
                 right = self.buttons_x()
             for i, (name, action) in enumerate(self.buttons):
-                draw_icon(dc, name, wx.Rect(right + i * BUTTON, box.y, BUTTON, box.height), theme["soft"])
+                draw_icon(
+                    dc, name, wx.Rect(right + i * BUTTON, box.y, BUTTON, box.height), theme["soft"]
+                )
         draw_icon(dc, icon, wx.Rect(box.x + px(6), box.y, px(24), box.height), theme["faint"])
         x = box.x + px(36)
         dc.SetFont(ui_font(weight=500))
@@ -78,15 +88,21 @@ class ResultList(wx.VListBox):
         if note and right - x > px(40):
             dc.SetFont(ui_font(9))
             dc.SetTextForeground(theme["faint"])
-            draw_text(dc, " — " + note.replace("\n", " "), wx.Rect(x, box.y, right - x, box.height))
+            draw_text(
+                dc, " — " + note.replace("\n", " "), wx.Rect(x, box.y, right - x, box.height)
+            )
 
 
 class SearchPopup(wx.Dialog):
-    """A window without a title bar: search box on top, page list below. Esc or clicking outside closes it."""
+    """A window without a title bar: search box on top, page list below.
+
+    Esc or clicking outside closes it.
+    """
 
     def __init__(self, parent, title, hint, size, buttons=(), font_size=FONT_SIZE):
         super().__init__(parent, title=title, size=size, style=wx.BORDER_NONE)
-        self.SetBackgroundColour(theme["line"])    # a 1-pixel border: this color shows at the edges
+        # A 1-pixel border: this color shows at the edges
+        self.SetBackgroundColour(theme["line"])
         body = wx.Panel(self)
         body.SetBackgroundColour(theme["popup"])
         self.box = wx.TextCtrl(body, style=wx.BORDER_NONE | wx.TE_PROCESS_ENTER)
@@ -119,7 +135,8 @@ class SearchPopup(wx.Dialog):
         self.box.SetFocus()
 
     def search(self):
-        raise NotImplementedError    # written by the subclass: searches for what is in self.box and calls show_pages
+        # Written by the subclass: searches for what is in self.box and calls show_pages
+        raise NotImplementedError
 
     def pick(self, page_id):
         raise NotImplementedError
@@ -144,7 +161,8 @@ class SearchPopup(wx.Dialog):
             wx.CallAfter(self.close_if_left)
 
     def close_if_left(self):
-        # A question box we opened also makes this window inactive; while it is open, this window is disabled
+        # A question box we opened also makes this window inactive; while it is open, this window
+        # is disabled
         if self and self.IsEnabled() and not self.IsActive():
             self.close()
 

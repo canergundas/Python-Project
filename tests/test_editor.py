@@ -1,4 +1,5 @@
 """Tests the editor in a real window outside the screen by sending key and mouse events."""
+
 import io
 import random
 import unittest
@@ -8,8 +9,8 @@ import wx
 
 from core.document import SHORTCUTS, Block, Document
 from core.page_look import Look
-from core.table import cells
 from core.styles import ALL, BOLD, CODE, DIGITS, ITALIC, STRIKE, UNDERLINE, fill
+from core.table import cells
 from tests.test_menu import choose, labels
 from ui.editor import TYPE_KEYS, Editor
 from ui.slash_menu import ITEMS, TYPES
@@ -17,15 +18,26 @@ from ui.theme import COLOR_NAMES, DARK, HANDLES_WIDTH, LIGHT, PAGE_WIDTH, face
 
 app = wx.GetApp() or wx.App()
 ENTER, BACK, DELETE, ESC, TAB, UP, DOWN = (
-    wx.WXK_RETURN, wx.WXK_BACK, wx.WXK_DELETE, wx.WXK_ESCAPE, wx.WXK_TAB, wx.WXK_UP, wx.WXK_DOWN)
+    wx.WXK_RETURN,
+    wx.WXK_BACK,
+    wx.WXK_DELETE,
+    wx.WXK_ESCAPE,
+    wx.WXK_TAB,
+    wx.WXK_UP,
+    wx.WXK_DOWN,
+)
 
 
 class EditorCase(unittest.TestCase):
     def setUp(self):
-        self.clipboard = ""    # tests do not touch the user's real clipboard
-        for name, fake in (("read_clipboard", lambda: self.clipboard), ("write_clipboard", self.set_clipboard),
-                           ("read_clipboard_picture", lambda: None), ("pick_image", lambda parent, images: None),
-                           ("show_menu", lambda *values, **named: None)):
+        self.clipboard = ""  # tests do not touch the user's real clipboard
+        for name, fake in (
+            ("read_clipboard", lambda: self.clipboard),
+            ("write_clipboard", self.set_clipboard),
+            ("read_clipboard_picture", lambda: None),
+            ("pick_image", lambda parent, images: None),
+            ("show_menu", lambda *values, **named: None),
+        ):
             patcher = patch("ui.editor." + name, fake)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -44,7 +56,8 @@ class EditorCase(unittest.TestCase):
         self.frame = wx.Frame(None, size=(700, 600), pos=(-3000, 0))
         self.editor = Editor(self.frame, self.count_change, self.pages)
         self.editor.show(Document([b if isinstance(b, Block) else Block(*b) for b in blocks]))
-        for kind in (wx.EVT_TEXT_COPY, wx.EVT_TEXT_CUT):    # the box's own copying must not reach the real clipboard either
+        # The box's own copying must not reach the real clipboard either
+        for kind in (wx.EVT_TEXT_COPY, wx.EVT_TEXT_CUT):
             self.frame.Bind(kind, self.on_box_copy)
         self.frame.ShowWithoutActivating()
         self.editor.fit_all()
@@ -99,7 +112,9 @@ class EditorCase(unittest.TestCase):
         """The screen must match the document exactly."""
         editor, document = self.editor, self.editor.document
         self.assertEqual([row.shown for row in editor.rows], document.blocks)
-        self.assertEqual([row.box.GetValue() for row in editor.rows], [b.text for b in document.blocks])
+        self.assertEqual(
+            [row.box.GetValue() for row in editor.rows], [b.text for b in document.blocks]
+        )
         self.assertEqual([row.IsShown() for row in editor.rows], document.visible())
         self.assertEqual(editor.page.GetItemCount(), len(document.blocks))
         chosen = range(0)
@@ -107,28 +122,38 @@ class EditorCase(unittest.TestCase):
             chosen = range(editor.selected[0], document.range_end(*editor.selected))
         self.assertEqual([i for i, row in enumerate(editor.rows) if row.look[-1]], list(chosen))
         for row, block in zip(editor.rows, document.blocks):
-            if block.type != "table":    # the text of the cells is in separate boxes, its own box is hidden
+            # The text of the cells is in separate boxes, its own box is hidden
+            if block.type != "table":
                 self.check_styles(row, block)
             self.assertEqual(bool(row.content), block.type in ("image", "table"))
             if block.type == "table":
-                self.assertEqual([[box.GetValue() for box in line] for line in row.content.cells], cells(block.text))
+                self.assertEqual(
+                    [[box.GetValue() for box in line] for line in row.content.cells],
+                    cells(block.text),
+                )
         bottom = None
         for i, row in enumerate(editor.rows):
             block = document.blocks[i]
-            markers = {"bullet": "•", "number": f"{document.number(i)}.", "todo": "☑" if block.checked else "☐",
-                       "toggle": "▾" if block.open else "▸", "callout": "💡", "page": "📚" if block.page == 2 else "▯"}
+            markers = {
+                "bullet": "•",
+                "number": f"{document.number(i)}.",
+                "todo": "☑" if block.checked else "☐",
+                "toggle": "▾" if block.open else "▸",
+                "callout": "💡",
+                "page": "📚" if block.page == 2 else "▯",
+            }
             self.assertEqual(row.marker.GetLabel(), markers.get(block.type, ""))
             if row.IsShown():
                 if bottom is not None:
                     self.assertGreater(row.GetPosition().y, bottom)
                 bottom = row.GetRect().GetBottom()
 
-
     def check_styles(self, row, block):
         """Each letter must have the same style on the screen as in the document."""
         base = row.box.GetFont()
         selection = row.box.GetSelection()
-        row.box.SetInsertionPoint(0)    # GetStyle gives a wrong result for the letter next to the cursor
+        # GetStyle gives a wrong result for the letter next to the cursor
+        row.box.SetInsertionPoint(0)
         for i, digit in enumerate(fill(block.text, block.styles)):
             if block.text[i] == "\n" or (not block.styles and i > 3):
                 continue
@@ -136,11 +161,22 @@ class EditorCase(unittest.TestCase):
             row.box.GetStyle(row.box.to_position(i), attr)
             font, value = attr.GetFont(), DIGITS.index(digit) % ALL
             self.assertEqual(
-                (font.GetWeight() >= 700, font.GetStyle() == wx.FONTSTYLE_ITALIC, font.GetStrikethrough(),
-                 font.GetFaceName() == "Consolas" or block.text[i] == "😀", font.GetPointSize()),
-                (bool(value & BOLD) or base.GetWeight() >= 700, bool(value & ITALIC),
-                 bool(value & STRIKE) or base.GetStrikethrough(), bool(value & CODE) or block.type == "code" or block.text[i] == "😀",
-                 base.GetPointSize()), (block, i))
+                (
+                    font.GetWeight() >= 700,
+                    font.GetStyle() == wx.FONTSTYLE_ITALIC,
+                    font.GetStrikethrough(),
+                    font.GetFaceName() == "Consolas" or block.text[i] == "😀",
+                    font.GetPointSize(),
+                ),
+                (
+                    bool(value & BOLD) or base.GetWeight() >= 700,
+                    bool(value & ITALIC),
+                    bool(value & STRIKE) or base.GetStrikethrough(),
+                    bool(value & CODE) or block.type == "code" or block.text[i] == "😀",
+                    base.GetPointSize(),
+                ),
+                (block, i),
+            )
             if "http" not in block.text:
                 self.assertEqual(font.GetUnderlined(), bool(value & UNDERLINE), (block, i))
         row.box.SetSelection(*selection)
@@ -148,10 +184,17 @@ class EditorCase(unittest.TestCase):
 
 class TextStyleTest(EditorCase):
     def test_keys(self):
-        for key, shift, style in (("B", 0, BOLD), ("I", 0, ITALIC), ("U", 0, UNDERLINE), ("E", 0, CODE), ("S", 1, STRIKE)):
+        for key, shift, style in (
+            ("B", 0, BOLD),
+            ("I", 0, ITALIC),
+            ("U", 0, UNDERLINE),
+            ("E", 0, CODE),
+            ("S", 1, STRIKE),
+        ):
             self.open(("text", "😀abc"))
             for expected in ("0" + DIGITS[style] * 2 + "0", ""):
-                self.editor.rows[0].box.SetSelection(2, 4)    # an emoji is two characters on Windows
+                # An emoji is two characters on Windows
+                self.editor.rows[0].box.SetSelection(2, 4)
                 self.press(key, 0, ctrl=True, shift=bool(shift))
                 self.assertEqual(self.editor.document.blocks[0].styles, expected)
                 self.assertEqual(self.editor.rows[0].box.GetSelection(), (2, 4))
@@ -172,12 +215,21 @@ class TextStyleTest(EditorCase):
         self.check(("text", "abcd"))
 
     def test_marks(self):
-        for typed, text, styles in (("**ab** c", "ab c", "1100"), ("x *i* y", "x i y", "00200"), ("`k`", "k", "g"),
-                                    ("~s~", "s", "8"), ("~~s~~!", "s!", None), ("2 * 3 * 4", "2 * 3 * 4", "")):
+        for typed, text, styles in (
+            ("**ab** c", "ab c", "1100"),
+            ("x *i* y", "x i y", "00200"),
+            ("`k`", "k", "g"),
+            ("~s~", "s", "8"),
+            ("~~s~~!", "s!", None),
+            ("2 * 3 * 4", "2 * 3 * 4", ""),
+        ):
             self.open(("text", ""))
             self.type(0, typed)
             if styles is not None:
-                self.assertEqual((self.editor.document.blocks[0].text, self.editor.document.blocks[0].styles), (text, styles))
+                self.assertEqual(
+                    (self.editor.document.blocks[0].text, self.editor.document.blocks[0].styles),
+                    (text, styles),
+                )
             self.check_screen()
 
     def test_selected_blocks(self):
@@ -207,7 +259,7 @@ class TextStyleTest(EditorCase):
         self.open(Block("text", "abc", styles="011"), Block())
         self.editor.rows[0].box.SetSelection(1, 3)
         self.press("C", 0, ctrl=True)
-        self.assertEqual(self.clipboard, "bc")    # the text box itself copies the text
+        self.assertEqual(self.clipboard, "bc")  # the text box itself copies the text
         self.press("V", 1, ctrl=True)
         self.assertEqual(self.editor.document.blocks[1], Block(text="bc", styles="11"))
         self.check_screen()
@@ -232,7 +284,10 @@ class TextStyleTest(EditorCase):
         self.editor.select(0, 0)
         self.press("B", ctrl=True)
         choose(self.editor.block_menu(0, 0), "Color", "Blue text")
-        self.assertEqual([(b.styles, b.color) for b in self.editor.document.blocks], [("1111", "blue"), ("111", "blue"), ("", "")])
+        self.assertEqual(
+            [(b.styles, b.color) for b in self.editor.document.blocks],
+            [("1111", "blue"), ("111", "blue"), ("", "")],
+        )
 
     def test_links(self):
         self.open(("text", "x https://python.org file:///c:/a.exe www.a.com"))
@@ -329,9 +384,10 @@ class WritingTest(EditorCase):
     def test_altgr_letters_are_not_commands(self):
         self.open(("text", "a"), ("text", "b"))
         self.editor.rows[0].box.SetSelection(0, 1)
-        for key in "QDZYE3":    # AltGr arrives as Ctrl+Alt
+        for key in "QDZYE3":  # AltGr arrives as Ctrl+Alt
             self.press(key, 0, ctrl=True, alt=True)
-            with patch("wx.GetKeyState", lambda state: state == wx.WXK_ALT):    # if wx reports only Ctrl
+            # If wx reports only Ctrl
+            with patch("wx.GetKeyState", lambda state: state == wx.WXK_ALT):
                 self.press(key, 0, ctrl=True)
         self.check(("text", "a"), ("text", "b"))
         self.assertEqual(self.editor.document.undo_steps, [])
@@ -355,7 +411,9 @@ class NestingTest(EditorCase):
         self.press(TAB, 2)
         self.press(TAB, 2)
         self.check_shape("a|  b|    c")
-        self.assertGreater(self.editor.rows[2].box.GetPosition().x, self.editor.rows[1].box.GetPosition().x)
+        self.assertGreater(
+            self.editor.rows[2].box.GetPosition().x, self.editor.rows[1].box.GetPosition().x
+        )
         self.press(TAB, 1, shift=True)
         self.check_shape("a|b|  c")
 
@@ -382,8 +440,17 @@ class NestingTest(EditorCase):
         self.check_screen()
 
     def test_markers(self):
-        self.open(("number", "a"), ("number", "x", False, 1), ("number", "b"), ("text", ""), ("number", "c"), ("todo", "d"))
-        self.assertEqual([row.marker.GetLabel() for row in self.editor.rows], ["1.", "1.", "2.", "", "1.", "☐"])
+        self.open(
+            ("number", "a"),
+            ("number", "x", False, 1),
+            ("number", "b"),
+            ("text", ""),
+            ("number", "c"),
+            ("todo", "d"),
+        )
+        self.assertEqual(
+            [row.marker.GetLabel() for row in self.editor.rows], ["1.", "1.", "2.", "", "1.", "☐"]
+        )
         self.press(ENTER, 0, cursor=1)
         self.check_screen()
         self.mouse(wx.wxEVT_LEFT_DOWN, self.editor.rows[6].marker)
@@ -452,7 +519,9 @@ class SelectionTest(EditorCase):
         self.check_shape("a|b|c|b|c|d")
         self.assertEqual(self.editor.selected, (3, 4))
         self.press("1", ctrl=True, shift=True)
-        self.check(("text", "a"), ("text", "b"), ("text", "c"), ("h1", "b"), ("h1", "c"), ("text", "d"))
+        self.check(
+            ("text", "a"), ("text", "b"), ("text", "c"), ("h1", "b"), ("h1", "c"), ("text", "d")
+        )
         for _ in range(6):
             self.editor.undo()
         self.check_shape("a|b|c|d")
@@ -461,7 +530,7 @@ class SelectionTest(EditorCase):
     def test_selection_survives_focus_change(self):
         self.open(("text", "a"), ("text", "b"))
         self.editor.select(0, 1)
-        self.editor.rows[0].box.SetFocus()    # what Windows does on returning with Alt+Tab
+        self.editor.rows[0].box.SetFocus()  # what Windows does on returning with Alt+Tab
         wx.Yield()
         self.assertEqual(self.editor.selected, (0, 1))
         self.check_screen()
@@ -492,9 +561,11 @@ class SelectionTest(EditorCase):
     def test_block_menu(self):
         self.open(("text", "both words"), ("text", "b"))
         menu = self.editor.block_menu(0, 0)
-        self.assertEqual(labels(menu), ["Turn into", "Color", "Duplicate", "Delete", "2 words, 10 characters"])
+        self.assertEqual(
+            labels(menu), ["Turn into", "Color", "Duplicate", "Delete", "2 words, 10 characters"]
+        )
         self.assertNotIn("Divider", labels(menu[0][1]))
-        self.assertIn("✓", menu[0][1][0][0])    # the current type is marked
+        self.assertIn("✓", menu[0][1][0][0])  # the current type is marked
         for name, block_type in TYPES[:-1]:
             choose(self.editor.block_menu(0, 0), "Turn into", name)
             self.assertEqual(self.editor.document.blocks[0].type, block_type)
@@ -502,7 +573,9 @@ class SelectionTest(EditorCase):
         for name, color in COLOR_NAMES:
             choose(self.editor.block_menu(0, 1), "Color", name + " background")
             self.assertEqual({b.color for b in self.editor.document.blocks}, {color + "_back"})
-            self.assertEqual(self.editor.rows[1].box.GetBackgroundColour(), wx.Colour(DARK["select"]))
+            self.assertEqual(
+                self.editor.rows[1].box.GetBackgroundColour(), wx.Colour(DARK["select"])
+            )
         choose(self.editor.block_menu(0, 0), "Duplicate")
         self.assertEqual(len(self.editor.rows), 3)
         choose(self.editor.block_menu(0, 1), "Delete")
@@ -552,7 +625,6 @@ class MoveTest(EditorCase):
         self.check(("text", "c"), ("text", "a"), ("text", "b"))
         self.assertEqual(self.editor.selected, (1, 2))
 
-
     def test_keys_while_dragging(self):
         self.open(("text", "a"), ("text", "b"))
         self.mouse(wx.wxEVT_LEFT_DOWN, self.editor.rows[1].handle)
@@ -580,7 +652,7 @@ class SlashMenuTest(EditorCase):
                 while self.names()[self.editor.menu.list.GetSelection()] != name:
                     self.press(DOWN, 0)
                 self.press(ENTER, 0)
-                if kind in ("outline", "insert"):    # test_outline, SimpleTableTest and ImageTest
+                if kind in ("outline", "insert"):  # test_outline, SimpleTableTest and ImageTest
                     continue
                 block = self.editor.document.blocks[0]
                 self.assertEqual((block.type, block.color)[kind == "color"], value)
@@ -648,7 +720,7 @@ class SlashMenuTest(EditorCase):
         self.check(("h2", ""))
         self.assertFalse(self.editor.menu.IsShown())
         self.type(0, "/")
-        self.editor.menu.list.ScrollToRow(5)    # the visible row is chosen in a scrolled list too
+        self.editor.menu.list.ScrollToRow(5)  # the visible row is chosen in a scrolled list too
         self.mouse(wx.wxEVT_LEFT_DOWN, self.editor.menu.list, 20, third + 2)
         self.check((TYPES[8][1], ""))
 
@@ -697,7 +769,9 @@ class PageLinkTest(EditorCase):
     def test_pick_page(self):
         self.open(("text", ""))
         self.type(0, "[[")
-        self.assertEqual(self.names(), ["İstanbul trip", "Lessons", "Untitled", "New page: Untitled"])
+        self.assertEqual(
+            self.names(), ["İstanbul trip", "Lessons", "Untitled", "New page: Untitled"]
+        )
         self.type(0, "ist")
         self.assertEqual(self.names(), ["İstanbul trip", "New page: ist"])
         self.press(ENTER, 0)
@@ -781,7 +855,8 @@ class FormatBarTest(EditorCase):
         row = self.editor.rows[i]
         row.box.SetFocus()
         row.box.SetSelection(start, end)
-        with patch.object(row.box, "HasFocus", lambda: True):    # a window outside the screen may not be able to get the focus
+        # A window outside the screen may not be able to get the focus
+        with patch.object(row.box, "HasFocus", lambda: True):
             self.editor.update_bar(row)
 
     def click(self, n):
@@ -793,7 +868,8 @@ class FormatBarTest(EditorCase):
         self.select(1, 0, 4)
         self.assertTrue(self.editor.bar.IsShown())
         self.click(1)
-        self.assertEqual([b.styles for b in self.editor.document.blocks], ["", "111100000", ""])    # the first block with the same text does not change
+        # The first block with the same text does not change
+        self.assertEqual([b.styles for b in self.editor.document.blocks], ["", "111100000", ""])
         self.check_screen()
         self.select(1, 2, 2)
         self.assertFalse(self.editor.bar.IsShown())
@@ -812,7 +888,8 @@ class FormatBarTest(EditorCase):
         box.SetInsertionPoint(0)
         box.GetStyle(2, attr)
         self.assertEqual(attr.GetTextColour(), wx.Colour(DARK["red"]))
-        self.editor.document.set_style(0, 0, BOLD, 0, 6)    # the color is stored together with the style
+        # The color is stored together with the style
+        self.editor.document.set_style(0, 0, BOLD, 0, 6)
         self.editor.sync()
         self.check_screen()
         choose(opened[1], "Heading 2")
@@ -849,7 +926,12 @@ class SimpleTableTest(EditorCase):
         box.GetEventHandler().ProcessEvent(event)
 
     def focused(self):
-        return [(r, c) for r, line in enumerate(self.editor.rows[1].content.cells) for c, box in enumerate(line) if box.HasFocus()]
+        return [
+            (r, c)
+            for r, line in enumerate(self.editor.rows[1].content.cells)
+            for c, box in enumerate(line)
+            if box.HasFocus()
+        ]
 
     def open_table(self):
         self.open(("text", "top"), ("table", "a\tb\nc\td"), ("text", "sub"))
@@ -882,7 +964,7 @@ class SimpleTableTest(EditorCase):
         self.assertEqual(self.focused(), [(0, 1)])
         self.key(ENTER, 0, 1)
         self.assertEqual(self.focused(), [(1, 1)])
-        self.key(TAB, 1, 1)    # a new row in the last cell
+        self.key(TAB, 1, 1)  # a new row in the last cell
         self.assertEqual((self.text(), self.focused()), ("a\tb\nc\td\n\t", [(2, 0)]))
         self.check_screen()
         self.key(DOWN, 2, 0)
@@ -906,8 +988,12 @@ class SimpleTableTest(EditorCase):
     def test_menu(self):
         self.open_table()
         table = self.editor.rows[1].content
-        for path, expected in ((("Insert row below",), "a\tb\n\t\nc\td"), (("Insert column left",), "\ta\tb\n\t\t\n\tc\td"),
-                               (("Delete column",), "a\tb\n\t\nc\td"), (("Delete row",), "\t\nc\td")):
+        for path, expected in (
+            (("Insert row below",), "a\tb\n\t\nc\td"),
+            (("Insert column left",), "\ta\tb\n\t\t\n\tc\td"),
+            (("Delete column",), "a\tb\n\t\nc\td"),
+            (("Delete row",), "\t\nc\td"),
+        ):
             choose(table.menu_items(0, 0), *path)
             self.assertEqual(self.text(), expected)
             self.check_screen()
@@ -963,8 +1049,11 @@ class ImageTest(EditorCase):
         picture = self.editor.rows[0].content
         self.assertEqual(picture.size(), (400, 200))
         picture.on_edge(395)
-        with patch.object(picture, "CaptureMouse"), patch.object(picture, "HasCapture", lambda: True), \
-                patch.object(picture, "ReleaseMouse"):
+        with (
+            patch.object(picture, "CaptureMouse"),
+            patch.object(picture, "HasCapture", lambda: True),
+            patch.object(picture, "ReleaseMouse"),
+        ):
             self.mouse(wx.wxEVT_LEFT_DOWN, picture, x=395)
             self.mouse(wx.wxEVT_MOTION, picture, x=self.editor.rows[0].content_width() // 2)
             self.mouse(wx.wxEVT_LEFT_UP, picture, x=0)
@@ -992,14 +1081,18 @@ class ImageTest(EditorCase):
         self.editor.select(0, 0)
         with patch("ui.editor.read_clipboard_picture", lambda: self.data):
             self.press("V", ctrl=True)
-        self.assertEqual([block.image for block in self.editor.document.blocks], ["old", "new", ""])
+        self.assertEqual(
+            [block.image for block in self.editor.document.blocks], ["old", "new", ""]
+        )
 
     def test_too_big_picture(self):
         self.open(("text", ""))
         errors = []
-        with patch("ui.editor.read_clipboard_picture", lambda: self.data), \
-                patch("ui.editor.show_error", lambda parent, message: errors.append(message)), \
-                patch.object(self, "add", side_effect=ValueError("large")):
+        with (
+            patch("ui.editor.read_clipboard_picture", lambda: self.data),
+            patch("ui.editor.show_error", lambda parent, message: errors.append(message)),
+            patch.object(self, "add", side_effect=ValueError("large")),
+        ):
             self.press("V", 0, ctrl=True)
         self.assertEqual(len(errors), 1)
         self.check(("text", ""))
@@ -1014,7 +1107,9 @@ class ReadonlyTest(EditorCase):
         self.open(("text", ""))
         editor = Editor(self.frame, self.count_change, readonly=True)
         editor.show(Document([Block("todo", "up"), Block("table", "a\tb"), Block()]))
-        self.assertFalse(editor.rows[0].box.IsEditable() or editor.rows[1].content.cells[0][0].IsEditable())
+        self.assertFalse(
+            editor.rows[0].box.IsEditable() or editor.rows[1].content.cells[0][0].IsEditable()
+        )
         self.assertEqual(editor.rows[2].box.hint_text, "")
         self.mouse(wx.wxEVT_LEFT_DOWN, editor.rows[0].marker)
         self.assertFalse(editor.document.blocks[0].checked)
@@ -1034,13 +1129,21 @@ class RestoreTest(EditorCase):
 
 class ClipboardTest(EditorCase):
     def test_copy_and_paste_blocks(self):
-        self.open(Block("text", "a"), Block("toggle", "b", color="red", open=False), Block("bullet", "c", indent=1), Block())
+        self.open(
+            Block("text", "a"),
+            Block("toggle", "b", color="red", open=False),
+            Block("bullet", "c", indent=1),
+            Block(),
+        )
         self.editor.select(1, 1)
         self.press("C", ctrl=True)
         self.assertEqual(self.clipboard, "- b\n    - c\n")
         self.editor.focus(3, 0)
         self.press("V", 3, ctrl=True)
-        self.assertEqual(self.editor.document.blocks[3:5], [Block("toggle", "b", color="red", open=False), Block("bullet", "c", indent=1)])
+        self.assertEqual(
+            self.editor.document.blocks[3:5],
+            [Block("toggle", "b", color="red", open=False), Block("bullet", "c", indent=1)],
+        )
         self.assertTrue(self.editor.rows[3].box.HasFocus())
         self.check_screen()
 
@@ -1063,7 +1166,9 @@ class ClipboardTest(EditorCase):
         self.clipboard = "# Header\n- point\nend"
         self.editor.rows[0].box.SetSelection(1, 2)
         self.press("V", 0, ctrl=True)
-        self.check(("text", "a"), ("h1", "Header"), ("bullet", "point"), ("text", "end"), ("text", "b"))
+        self.check(
+            ("text", "a"), ("h1", "Header"), ("bullet", "point"), ("text", "end"), ("text", "b")
+        )
         self.editor.undo()
         self.check(("text", "aXb"))
 
@@ -1089,7 +1194,12 @@ class ScreenTest(EditorCase):
         self.press("1", 1, ctrl=True, shift=True)
         self.press(UP, 1, alt=True)
         self.check(("h1", "cd"), ("text", "ab"))
-        for expected in ([("text", "ab"), ("h1", "cd")], [("text", "ab"), ("text", "cd")], [("text", "abcd")], [("text", "")]):
+        for expected in (
+            [("text", "ab"), ("h1", "cd")],
+            [("text", "ab"), ("text", "cd")],
+            [("text", "abcd")],
+            [("text", "")],
+        ):
             self.editor.undo()
             self.check(*expected)
         self.editor.undo()
@@ -1121,7 +1231,9 @@ class ScreenTest(EditorCase):
         self.check_cursor_visible(box)
 
     def check_cursor_visible(self, box):
-        y = self.editor.ScreenToClient(box.ClientToScreen(box.PositionToCoords(box.GetInsertionPoint()))).y
+        y = self.editor.ScreenToClient(
+            box.ClientToScreen(box.PositionToCoords(box.GetInsertionPoint()))
+        ).y
         self.assertGreaterEqual(y, 0)
         self.assertLess(y + 10, self.editor.GetClientSize().height)
 
@@ -1152,7 +1264,10 @@ class ScreenTest(EditorCase):
         for width in (400, 1400):
             self.frame.SetSize((width, 600))
             self.editor.fit_all()
-            left, row_width = self.editor.rows[0].GetPosition().x, self.editor.rows[0].GetSize().width
+            left, row_width = (
+                self.editor.rows[0].GetPosition().x,
+                self.editor.rows[0].GetSize().width,
+            )
             text_left = left + HANDLES_WIDTH
             self.assertLessEqual(row_width - HANDLES_WIDTH, PAGE_WIDTH + 1)
             self.assertAlmostEqual(text_left, self.editor.room - left - row_width, delta=1)
@@ -1163,12 +1278,16 @@ class ScreenTest(EditorCase):
         self.assertFalse(self.editor.title.IsShown())
         self.editor.show(self.editor.document, "Lesson")
         self.assertEqual(self.editor.title.GetValue(), "Lesson")
-        self.assertEqual(self.pages.names, [])                # opening does not count as changing the title
-        self.editor.title.SetValue("New\n name")               # a pasted line end becomes a space
-        self.assertEqual((self.editor.title.GetValue(), self.pages.names[-1]), ("New name", "New name"))
+        # Opening does not count as changing the title
+        self.assertEqual(self.pages.names, [])
+        self.editor.title.SetValue("New\n name")  # a pasted line end becomes a space
+        self.assertEqual(
+            (self.editor.title.GetValue(), self.pages.names[-1]), ("New name", "New name")
+        )
         self.press(UP, 0, cursor=0)
         self.assertTrue(self.editor.title.HasFocus())
-        self.mouse(wx.wxEVT_LEFT_DOWN, self.editor, y=2)      # the space above the title does nothing
+        # The space above the title does nothing
+        self.mouse(wx.wxEVT_LEFT_DOWN, self.editor, y=2)
         self.check(("text", "a"))
         self.assertEqual(self.changes, 0)
 
@@ -1186,7 +1305,8 @@ class ScreenTest(EditorCase):
 
     def test_plus_opens_menu(self):
         self.open(("text", "a"), ("text", ""))
-        self.mouse(wx.wxEVT_LEFT_DOWN, self.editor.rows[1].plus)      # the empty block is used again
+        # The empty block is used again
+        self.mouse(wx.wxEVT_LEFT_DOWN, self.editor.rows[1].plus)
         self.check(("text", "a"), ("text", "/"))
         self.assertTrue(self.editor.menu.IsShown())
         self.press(wx.WXK_ESCAPE, 1)
@@ -1205,7 +1325,9 @@ class ScreenTest(EditorCase):
         """Long pages must open fast: a full text row creates only the marker and the text box."""
         self.open(("text", "a"), ("divider", ""))
         row, divider = self.editor.rows
-        self.assertEqual((list(row.GetChildren()), list(row.box.GetChildren())), ([row.marker, row.box], []))
+        self.assertEqual(
+            (list(row.GetChildren()), list(row.box.GetChildren())), ([row.marker, row.box], [])
+        )
         self.assertTrue(divider.line.IsShown())
         self.editor.document.set_type(1, "text")
         self.editor.apply((1, 0))
@@ -1215,11 +1337,17 @@ class ScreenTest(EditorCase):
         self.open(("text", "a"))
         wx.Yield()
         width, place = self.editor.rows[0].GetSize().width, self.editor.rows[0].GetPosition().x
-        self.assertEqual(self.editor.GetClientSize().width, self.editor.GetSize().width)    # no scrollbar
-        self.editor.apply(self.editor.document.insert_after(0, [Block(text="b") for _ in range(40)]))
+        # No scrollbar
+        self.assertEqual(self.editor.GetClientSize().width, self.editor.GetSize().width)
+        self.editor.apply(
+            self.editor.document.insert_after(0, [Block(text="b") for _ in range(40)])
+        )
         wx.Yield()
         self.assertLess(self.editor.GetClientSize().width, self.editor.GetSize().width)
-        self.assertEqual((self.editor.rows[0].GetSize().width, self.editor.rows[0].GetPosition().x), (width, place))
+        self.assertEqual(
+            (self.editor.rows[0].GetSize().width, self.editor.rows[0].GetPosition().x),
+            (width, place),
+        )
 
     def test_missing_font_uses_next(self):
         self.assertEqual(face(("Missing Font", "Arial")), "Arial")
@@ -1266,7 +1394,7 @@ class RandomTest(EditorCase):
         editor = self.editor
         focused = [i for i, row in enumerate(editor.rows) if row.box.HasFocus()]
         i = None if editor.selected else focused[0] if focused else None
-        if i is None and not editor.selected or r.random() < 0.2:    # click somewhere
+        if i is None and not editor.selected or r.random() < 0.2:  # click somewhere
             i = r.choice([n for n, shown in enumerate(editor.document.visible()) if shown])
             editor.focus(i, r.randint(0, len(editor.document.blocks[i].text)))
             return
@@ -1275,20 +1403,49 @@ class RandomTest(EditorCase):
             self.drag(editor.rows.index(r.choice(shown)), r.randint(-20, 400))
         elif i is not None and r.random() < 0.4:
             box = editor.rows[i].box
-            for letter in r.choice(("a", "# ", "- ", "> ", "[] ", "---", "/cod", "/", " ", "😀", "ş", "**b**", "*")):
+            for letter in r.choice(
+                ("a", "# ", "- ", "> ", "[] ", "---", "/cod", "/", " ", "😀", "ş", "**b**", "*")
+            ):
                 focused = [row.box for row in editor.rows if row.box.HasFocus()]
                 (focused[0] if focused else box).WriteText(letter)
         else:
-            key, ctrl, shift, alt = r.choice((
-                (ENTER, 0, 0, 0), (ENTER, 0, 0, 0), (ENTER, 1, 0, 0), (BACK, 0, 0, 0), (BACK, 0, 0, 0), (DELETE, 0, 0, 0),
-                (TAB, 0, 0, 0), (TAB, 0, 1, 0), (ESC, 0, 0, 0), (UP, 0, 0, 0), (DOWN, 0, 0, 0), (UP, 0, 1, 0), (DOWN, 0, 1, 0),
-                (UP, 0, 0, 1), (DOWN, 0, 0, 1), ("D", 1, 0, 0), ("Z", 1, 0, 0), ("Y", 1, 0, 0), ("7", 1, 1, 0), ("0", 1, 1, 0),
-                ("C", 1, 0, 0), ("X", 1, 0, 0), ("V", 1, 0, 0), ("A", 1, 0, 0), ("B", 1, 0, 0), ("E", 1, 0, 0), ("S", 1, 1, 0)))
+            key, ctrl, shift, alt = r.choice(
+                (
+                    (ENTER, 0, 0, 0),
+                    (ENTER, 0, 0, 0),
+                    (ENTER, 1, 0, 0),
+                    (BACK, 0, 0, 0),
+                    (BACK, 0, 0, 0),
+                    (DELETE, 0, 0, 0),
+                    (TAB, 0, 0, 0),
+                    (TAB, 0, 1, 0),
+                    (ESC, 0, 0, 0),
+                    (UP, 0, 0, 0),
+                    (DOWN, 0, 0, 0),
+                    (UP, 0, 1, 0),
+                    (DOWN, 0, 1, 0),
+                    (UP, 0, 0, 1),
+                    (DOWN, 0, 0, 1),
+                    ("D", 1, 0, 0),
+                    ("Z", 1, 0, 0),
+                    ("Y", 1, 0, 0),
+                    ("7", 1, 1, 0),
+                    ("0", 1, 1, 0),
+                    ("C", 1, 0, 0),
+                    ("X", 1, 0, 0),
+                    ("V", 1, 0, 0),
+                    ("A", 1, 0, 0),
+                    ("B", 1, 0, 0),
+                    ("E", 1, 0, 0),
+                    ("S", 1, 1, 0),
+                )
+            )
             if len(editor.rows) < 40 or key not in ("D", "V"):
                 self.press(key, i, ctrl=bool(ctrl), shift=bool(shift), alt=bool(alt))
 
 
-class OtherRandomTest(RandomTest):    # a separate class, so that the two parts can run at the same time
+# A separate class, so that the two parts can run at the same time
+class OtherRandomTest(RandomTest):
     seeds = range(6, 12)
 
 

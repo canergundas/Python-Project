@@ -1,9 +1,20 @@
 """The menu that opens when you type "/": block types and colors."""
+
 import wx
 
 from core.links import fold
 from ui.menu import GLYPHS, draw_block_icon
-from ui.theme import BODY_FONT, COLOR_NAMES, ROW_HEIGHT, THEME, UI_SIZE, color_scrollbar, face, round_corners, px
+from ui.theme import (
+    BODY_FONT,
+    COLOR_NAMES,
+    ROW_HEIGHT,
+    THEME,
+    UI_SIZE,
+    color_scrollbar,
+    face,
+    px,
+    round_corners,
+)
 from ui.widgets import draw_icon
 
 TYPES = [
@@ -28,10 +39,35 @@ ITEMS += [("Default color", "color", "")]
 ITEMS += [(name + " text", "color", color) for name, color in COLOR_NAMES]
 ITEMS += [(name + " background", "color", color + "_back") for name, color in COLOR_NAMES]
 PAGE_ITEMS = [("New subpage", "new_page", ""), ("Link to page", "link", "")]
-LINE_ICONS = {"page": "page", "link": "page", "new_page": "add", "table": "table", "image": "picture"}    # the icons in ui/theme.py
-KEYS = {"h1": "#", "h2": "##", "h3": "###", "bullet": "-", "number": "1.", "todo": "[]", "toggle": ">", "quote": '"',
-        "code": "```", "divider": "---", "link": "[["}    # how to type it without the menu, shown on the right
-SECTIONS = {"type": "Basic blocks", "insert": "Basic blocks", "color": "Color", "goto": "Headings", "page": "Pages"}
+# The icons in ui/theme.py
+LINE_ICONS = {
+    "page": "page",
+    "link": "page",
+    "new_page": "add",
+    "table": "table",
+    "image": "picture",
+}
+KEYS = {
+    "h1": "#",
+    "h2": "##",
+    "h3": "###",
+    "bullet": "-",
+    "number": "1.",
+    "todo": "[]",
+    "toggle": ">",
+    "quote": '"',
+    # How to type it without the menu, shown on the right
+    "code": "```",
+    "divider": "---",
+    "link": "[[",
+}
+SECTIONS = {
+    "type": "Basic blocks",
+    "insert": "Basic blocks",
+    "color": "Color",
+    "goto": "Headings",
+    "page": "Pages",
+}
 WIDTH = px(324)
 SECTION_HEIGHT = px(30)
 
@@ -39,11 +75,16 @@ SECTION_HEIGHT = px(30)
 def find_items(query, items=ITEMS):
     """The items whose name or short name (h1, todo) contains query."""
     query = fold(query)
-    return [item for item in items if query in fold(item[0]) or (query and item[2].startswith(query))]
+    return [
+        item for item in items if query in fold(item[0]) or (query and item[2].startswith(query))
+    ]
 
 
 class MenuList(wx.VListBox):
-    """A list that draws its own rows: icon or color sample, name, shortcut on the right; sections have headings."""
+    """A list that draws its own rows: icon or color sample, name, shortcut on the right.
+
+    Sections have headings.
+    """
 
     def __init__(self, parent):
         super().__init__(parent, size=(WIDTH, 12 * ROW_HEIGHT), style=wx.BORDER_NONE)
@@ -59,7 +100,7 @@ class MenuList(wx.VListBox):
 
     def section(self, n):
         """The name of the section if it starts at row n, otherwise an empty text."""
-        names = [SECTIONS.get(item[1], "Pages") for item in self.items[max(0, n - 1):n + 1]]
+        names = [SECTIONS.get(item[1], "Pages") for item in self.items[max(0, n - 1) : n + 1]]
         return names[-1] if n == 0 or names[0] != names[-1] else ""
 
     def OnMeasureItem(self, n):
@@ -71,16 +112,30 @@ class MenuList(wx.VListBox):
         dc.DrawRectangle(rect)
         if self.IsSelected(n):
             dc.SetBrush(wx.Brush(self.theme["line"]))
-            dc.DrawRoundedRectangle(rect.x + px(4), rect.GetBottom() - ROW_HEIGHT + 1, rect.width - px(8), ROW_HEIGHT, px(6))
+            dc.DrawRoundedRectangle(
+                rect.x + px(4),
+                rect.GetBottom() - ROW_HEIGHT + 1,
+                rect.width - px(8),
+                ROW_HEIGHT,
+                px(6),
+            )
 
     def OnDrawItem(self, dc, rect, n):
         name, kind, value = self.items[n]
         dc.SetFont(self.small_font)
         dc.SetTextForeground(self.theme["faint"])
         if self.section(n):
-            dc.DrawLabel(self.section(n), wx.Rect(rect.x + px(14), rect.y + px(4), rect.width, SECTION_HEIGHT - px(4)), wx.ALIGN_CENTRE_VERTICAL)
+            dc.DrawLabel(
+                self.section(n),
+                wx.Rect(rect.x + px(14), rect.y + px(4), rect.width, SECTION_HEIGHT - px(4)),
+                wx.ALIGN_CENTRE_VERTICAL,
+            )
         row = wx.Rect(rect.x, rect.GetBottom() - ROW_HEIGHT + 1, rect.width, ROW_HEIGHT)
-        dc.DrawLabel(KEYS.get(value or kind, ""), wx.Rect(row.x, row.y, row.width - px(14), row.height), wx.ALIGN_CENTRE_VERTICAL | wx.ALIGN_RIGHT)
+        dc.DrawLabel(
+            KEYS.get(value or kind, ""),
+            wx.Rect(row.x, row.y, row.width - px(14), row.height),
+            wx.ALIGN_CENTRE_VERTICAL | wx.ALIGN_RIGHT,
+        )
 
         place = wx.Rect(row.x + px(12), row.y + px(4), px(22), px(22))
         if kind in LINE_ICONS or value in LINE_ICONS:
@@ -89,7 +144,11 @@ class MenuList(wx.VListBox):
             draw_block_icon(dc, kind if kind in GLYPHS else value, place, self.theme)
         dc.SetFont(self.name_font)
         dc.SetTextForeground(self.theme["text"])
-        dc.DrawLabel(name, wx.Rect(row.x + px(44), row.y, row.width - px(100), row.height), wx.ALIGN_CENTRE_VERTICAL)
+        dc.DrawLabel(
+            name,
+            wx.Rect(row.x + px(44), row.y, row.width - px(100), row.height),
+            wx.ALIGN_CENTRE_VERTICAL,
+        )
 
 
 class SlashMenu(wx.PopupWindow):
@@ -110,7 +169,7 @@ class SlashMenu(wx.PopupWindow):
         bottom.AddStretchSpacer()
         bottom.Add(self.footer[1], 0, wx.ALL, px(10))
         self.inside.SetSizer(bottom)
-        sizer = wx.BoxSizer(wx.VERTICAL)      # 1-pixel edges: the color of the window behind shows
+        sizer = wx.BoxSizer(wx.VERTICAL)  # 1-pixel edges: the color of the window behind shows
         sizer.Add(self.list, 0, wx.LEFT | wx.TOP | wx.RIGHT, 1)
         sizer.Add(self.inside, 0, wx.EXPAND | wx.ALL, 1)
         self.SetSizerAndFit(sizer)
@@ -128,7 +187,8 @@ class SlashMenu(wx.PopupWindow):
     def open_below(self, box, find):
         """find(query) gives the list of (name, kind, value) to show."""
         self.find = find
-        self.Position(box.ClientToScreen((0, 0)), (0, box.GetSize().height))    # opens above if it does not fit on the screen
+        # Opens above if it does not fit on the screen
+        self.Position(box.ClientToScreen((0, 0)), (0, box.GetSize().height))
         self.Show()
         self.filter("")
 

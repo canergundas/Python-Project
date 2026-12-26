@@ -1,4 +1,5 @@
 """The date picker: type the date or click it in the month."""
+
 from calendar import Calendar
 from datetime import date, timedelta
 
@@ -33,7 +34,8 @@ class Month(wx.Panel):
         return Calendar().monthdatescalendar(self.day.year, self.day.month)
 
     def at(self, point):
-        week, day = point.y // CELL - 1, point.x // CELL    # the first row has the names of the days
+        # The first row has the names of the days
+        week, day = point.y // CELL - 1, point.x // CELL
         weeks = self.weeks()
         return weeks[week][day] if 0 <= week < len(weeks) and 0 <= day < 7 else None
 
@@ -65,7 +67,11 @@ class Month(wx.Panel):
                 if day == self.day or day == self.hovered:
                     draw_round(dc, cell, px(5), theme["accent" if day == self.day else "hover"])
                 dc.SetFont(ui_font(9.5, 700 if day == date.today() else 400))
-                dc.SetTextForeground(wx.WHITE if day == self.day else theme["text" if day.month == self.day.month else "faint"])
+                dc.SetTextForeground(
+                    wx.WHITE
+                    if day == self.day
+                    else theme["text" if day.month == self.day.month else "faint"]
+                )
                 dc.DrawLabel(str(day.day), cell, wx.ALIGN_CENTRE)
 
 
@@ -78,8 +84,11 @@ class DatePicker(Popup):
         self.name = wx.StaticText(self.body)
         self.name.SetFont(ui_font(weight=600))
         self.name.SetForegroundColour(theme["text"])
-        self.month = Month(self.body, date.fromisoformat(stored) if stored else date.today(),
-                           lambda day: self.pick(day.isoformat()))
+        self.month = Month(
+            self.body,
+            date.fromisoformat(stored) if stored else date.today(),
+            lambda day: self.pick(day.isoformat()),
+        )
         months = wx.BoxSizer(wx.HORIZONTAL)
         months.Add(self.name, 1, wx.ALIGN_CENTRE_VERTICAL | wx.LEFT, px(8))
         months.Add(self.button("", lambda: self.step_month(-1), "left"))
@@ -126,7 +135,7 @@ class DatePicker(Popup):
             self.box.ChangeValue(show_value(DATE, day.isoformat()))
             self.go(day)
         elif key in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and wx.Window.FindFocus() == self.box:
-            if self.written() is not None:    # if it is wrong, the window stays open
+            if self.written() is not None:  # if it is wrong, the window stays open
                 self.pick(self.written())
         else:
             return False

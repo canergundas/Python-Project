@@ -1,11 +1,16 @@
-"""The gallery view of a database: cards with an image or the start of the text on top, title and values below."""
+"""The gallery view of a database.
+
+Each card has an image or the start of the text on top, the title and values below.
+"""
+
 import wx
 
 from ui.pictures import fill_area, read_image
 from ui.theme import THEME, color_scrollbar, px
 from ui.widgets import draw_icon, draw_round, draw_tag, draw_text, ui_font
 
-CARD_WIDTH, SPACE = px(250), px(14)    # a card is at least this wide, the remaining space is shared
+# A card is at least this wide, the remaining space is shared
+CARD_WIDTH, SPACE = px(250), px(14)
 COVER = px(150)
 LINE = px(24)
 ENTER = (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
@@ -18,10 +23,11 @@ class Gallery(wx.VScrolledWindow):
         super().__init__(parent, style=wx.WANTS_CHARS)
         self.on_open, self.on_new, self.on_menu = on_open, on_new, on_menu
         self.theme = THEME
-        self.rows, self.cards = [], []    # database rows, and cards as (title, values, icon)
+        self.rows, self.cards = [], []  # database rows, and cards as (title, values, icon)
         self.previews, self.covers = {}, {}
-        self.load = None                  # load(image name): the content of the file
-        self.bitmaps = {}                 # covers cut to the width of the card, {image name: wx.Bitmap or None}
+        self.load = None  # load(image name): the content of the file
+        # Covers cut to the width of the card, {image name: wx.Bitmap or None}
+        self.bitmaps = {}
         self.hovered = -1
         self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
         self.Bind(wx.EVT_PAINT, self.on_paint)
@@ -33,13 +39,25 @@ class Gallery(wx.VScrolledWindow):
         self.Bind(wx.EVT_KEY_DOWN, self.on_key)
 
     def fill(self, rows, cards, previews, covers, load):
-        """previews: {row id: start of the text}; covers: {row id: image name}; load(name): content of the image."""
-        self.rows, self.cards, self.previews, self.covers, self.load = rows, cards, previews, covers, load
+        """previews: {row id: start of the text}.
+
+        covers: {row id: image name}; load(name): content of the image.
+        """
+        self.rows, self.cards, self.previews, self.covers, self.load = (
+            rows,
+            cards,
+            previews,
+            covers,
+            load,
+        )
         self.hovered = -1
         self.arrange()
 
     def cover(self, page_id, width):
-        """The cover of the card, or None. Large photos open slowly, so only those of visible cards are read."""
+        """The cover of the card, or None.
+
+        Large photos open slowly, so only those of visible cards are read.
+        """
         name = self.covers.get(page_id)
         if name and name not in self.bitmaps:
             image = read_image(self.load(name))
@@ -57,15 +75,30 @@ class Gallery(wx.VScrolledWindow):
         return max((self.GetClientSize().width + SPACE) // (CARD_WIDTH + SPACE), 1)
 
     def card_width(self):
-        return max((self.GetClientSize().width - SPACE * (self.columns() - 1)) // self.columns(), px(60))
+        return max(
+            (self.GetClientSize().width - SPACE * (self.columns() - 1)) // self.columns(), px(60)
+        )
 
     def OnGetRowHeight(self, r):
         """A row is as tall as its card with the most values."""
         first = r * self.columns()
-        return COVER + LINE * (1 + max((len(card[1]) for card in self.cards[first:first + self.columns()]), default=0)) + px(16) + SPACE
+        return (
+            COVER
+            + LINE
+            * (
+                1
+                + max(
+                    (len(card[1]) for card in self.cards[first : first + self.columns()]),
+                    default=0,
+                )
+            )
+            + px(16)
+            + SPACE
+        )
 
     def arrange(self):
-        self.SetRowCount(-(-(len(self.cards) + 1) // self.columns()))    # rounded up; +1: the "New page" card
+        # Rounded up; +1: the "New page" card
+        self.SetRowCount(-(-(len(self.cards) + 1) // self.columns()))
         self.Refresh()
 
     def on_size(self, event):
@@ -80,7 +113,9 @@ class Gallery(wx.VScrolledWindow):
         if not first <= r < self.GetVisibleRowsEnd():
             return None
         y = sum(self.OnGetRowHeight(i) for i in range(first, r))
-        return wx.Rect(c * (self.card_width() + SPACE), y, self.card_width(), self.OnGetRowHeight(r) - SPACE)
+        return wx.Rect(
+            c * (self.card_width() + SPACE), y, self.card_width(), self.OnGetRowHeight(r) - SPACE
+        )
 
     def card_at(self, point):
         for n in range(len(self.cards) + 1):
@@ -108,7 +143,12 @@ class Gallery(wx.VScrolledWindow):
             self.on_menu(self.rows[n])
 
     def on_key(self, event):
-        steps = {wx.WXK_LEFT: -1, wx.WXK_RIGHT: 1, wx.WXK_UP: -self.columns(), wx.WXK_DOWN: self.columns()}
+        steps = {
+            wx.WXK_LEFT: -1,
+            wx.WXK_RIGHT: 1,
+            wx.WXK_UP: -self.columns(),
+            wx.WXK_DOWN: self.columns(),
+        }
         if event.GetKeyCode() in steps:
             n = min(max(self.hovered + steps[event.GetKeyCode()], 0), len(self.cards))
             if self.card_rect(n) is None:
@@ -133,7 +173,13 @@ class Gallery(wx.VScrolledWindow):
                 self.draw_new(dc, rect)
 
     def draw_new(self, dc, rect):
-        draw_round(dc, rect, px(8), self.theme["hover" if self.hovered == len(self.cards) else "back"], self.theme["line"])
+        draw_round(
+            dc,
+            rect,
+            px(8),
+            self.theme["hover" if self.hovered == len(self.cards) else "back"],
+            self.theme["line"],
+        )
         dc.SetFont(ui_font())
         dc.SetTextForeground(self.theme["faint"])
         dc.DrawLabel("+ New page", rect, wx.ALIGN_CENTRE)
@@ -148,9 +194,17 @@ class Gallery(wx.VScrolledWindow):
         else:
             dc.SetFont(ui_font(8.5))
             dc.SetTextForeground(theme["faint"])
-            dc.SetClippingRegion(rect.x + px(12), rect.y + px(10), rect.width - px(24), COVER - px(18))
+            dc.SetClippingRegion(
+                rect.x + px(12), rect.y + px(10), rect.width - px(24), COVER - px(18)
+            )
             for i, line in enumerate(self.previews.get(page_id, "").split("\n")[:8]):
-                draw_text(dc, line, wx.Rect(rect.x + px(12), rect.y + px(10) + i * px(17), rect.width - px(24), px(17)))
+                draw_text(
+                    dc,
+                    line,
+                    wx.Rect(
+                        rect.x + px(12), rect.y + px(10) + i * px(17), rect.width - px(24), px(17)
+                    ),
+                )
             dc.DestroyClippingRegion()
         dc.SetPen(wx.Pen(theme["line"]))
         dc.DrawLine(rect.x + 1, rect.y + COVER, rect.x + rect.width - 2, rect.y + COVER)

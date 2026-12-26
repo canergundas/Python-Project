@@ -1,4 +1,5 @@
 """The "⋯" menu in the top bar: what can be done with the open page."""
+
 from dataclasses import replace
 from pathlib import Path
 
@@ -8,6 +9,7 @@ from core.csv_file import from_csv, to_csv
 from core.database import Database
 from core.markdown import from_markdown, to_markdown
 from core.store import StoreError
+from ui.block_menu import count_text
 from ui.dialogs import ask, show_error
 from ui.history_dialog import HistoryDialog
 from ui.menu import show_menu
@@ -31,7 +33,10 @@ class PageMenu:
         if frame.database_view.IsShown():
             items += [("Turn into normal page", self.to_page, "page")]
         else:
-            items += [("Version history", self.open_history, "history"), ("Turn into database", self.to_database, "database")]
+            items += [
+                ("Version history", self.open_history, "history"),
+                ("Turn into database", self.to_database, "database"),
+            ]
         items += [None, ("Import Markdown…", self.import_markdown, "import")]
         if frame.editor.IsShown():
             items.append(("Export Markdown…", self.export_markdown, "export"))
@@ -41,7 +46,13 @@ class PageMenu:
         items += [None, ("Move to trash", lambda: frame.sidebar.delete_page(page_id), "trash")]
         if frame.editor.IsShown():
             blocks = frame.document.blocks
-            items += [None, ("{} words, {} characters".format(*frame.document.count(0, len(blocks) - 1)), None)]
+            items += [
+                None,
+                (
+                    count_text(*frame.document.count(0, len(blocks) - 1)),
+                    None,
+                ),
+            ]
         return items
 
     def look_items(self):
@@ -51,9 +62,19 @@ class PageMenu:
             return lambda: self.frame.set_look(replace(look, **values))
 
         return [
-            ("Font", [(name + "\t✓" * (look.font == font), change(font=font))
-                           for name, font in (("Default", ""), ("Serif", "serif"), ("Mono", "mono"))], "font"),
-            ("Small text\t" + ("on" if look.small else "off"), change(small=not look.small), "small"),
+            (
+                "Font",
+                [
+                    (name + "\t✓" * (look.font == font), change(font=font))
+                    for name, font in (("Default", ""), ("Serif", "serif"), ("Mono", "mono"))
+                ],
+                "font",
+            ),
+            (
+                "Small text\t" + ("on" if look.small else "off"),
+                change(small=not look.small),
+                "small",
+            ),
             ("Full width\t" + ("on" if look.wide else "off"), change(wide=not look.wide), "wide"),
             None,
         ]
@@ -63,17 +84,24 @@ class PageMenu:
     def open_history(self):
         if not self.frame.save_now():
             return
-        with HistoryDialog(self.frame, self.frame.history, self.frame.current_page_id, self.frame) as dialog:
+        with HistoryDialog(
+            self.frame, self.frame.history, self.frame.current_page_id, self.frame
+        ) as dialog:
             dialog.CentreOnParent()
             if dialog.ShowModal() == wx.ID_OK:
-                self.frame.editor.restore(dialog.chosen_blocks())    # can be undone with Ctrl+Z
+                self.frame.editor.restore(dialog.chosen_blocks())  # can be undone with Ctrl+Z
 
     def to_database(self):
         self.convert(lambda page_id: self.frame.database_view.data.save(page_id, Database.new()))
 
     def to_page(self):
-        if ask(self.frame, "The rows stay as pages, but all their values, such as Status and Date, will be deleted.\n"
-                           "This cannot be undone.", "Turn into normal page"):
+        if ask(
+            self.frame,
+            "The rows stay as pages, but all their values, such as Status and Date, "
+            "will be deleted.\n"
+            "This cannot be undone.",
+            "Turn into normal page",
+        ):
             self.convert(self.frame.database_view.data.remove)
 
     def convert(self, action):
@@ -91,7 +119,7 @@ class PageMenu:
     # --- Markdown ---
 
     def export_markdown(self):
-        if not self.frame.save_now():    # the file must have the latest text and title
+        if not self.frame.save_now():  # the file must have the latest text and title
             return
         path = self.ask_save(".md", MARKDOWN)
         if path:
@@ -108,13 +136,15 @@ class PageMenu:
             return dialog.GetPath() if dialog.ShowModal() == wx.ID_OK else None
 
     def ask_open(self, kind):
-        with wx.FileDialog(self.frame, "Import", "", "", kind, wx.FD_OPEN | wx.FD_FILE_MUST_EXIST) as dialog:
+        with wx.FileDialog(
+            self.frame, "Import", "", "", kind, wx.FD_OPEN | wx.FD_FILE_MUST_EXIST
+        ) as dialog:
             return dialog.GetPath() if dialog.ShowModal() == wx.ID_OK else None
 
     def write_file(self, path, text):
         try:
             Path(path).write_text(text, encoding="utf-8")
-            for block in self.frame.document.blocks:    # images go to the images folder next to it
+            for block in self.frame.document.blocks:  # images go to the images folder next to it
                 data = self.frame.images.load(block.image)
                 if data:
                     (Path(path).parent / "images").mkdir(exist_ok=True)
@@ -128,13 +158,17 @@ class PageMenu:
             self.read_file(path)
 
     def read_file(self, path):
-        """Opens a new page from a file. A "# Heading" line at the start becomes the title, because export writes it that way."""
+        """Opens a new page from a file.
+
+        A "# Heading" line at the start becomes the title, because export writes it that way.
+        """
         try:
             blocks = from_markdown(Path(path).read_text(encoding="utf-8-sig"))
             for block in blocks:
                 file = Path(path).parent / "images" / block.image
                 if block.image and file.is_file():
-                    self.frame.images.add(file.read_bytes())    # the name comes from the content, so the link does not break
+                    # The name comes from the content, so the link does not break
+                    self.frame.images.add(file.read_bytes())
         except (OSError, ValueError) as err:
             show_error(self.frame, f"Could not read the file: {err}")
             return
@@ -160,7 +194,8 @@ class PageMenu:
 
     def write_csv(self, path, text):
         try:
-            Path(path).write_text(text, encoding="utf-8-sig", newline="")    # lets Excel recognize Turkish letters
+            # Lets Excel recognize Turkish letters
+            Path(path).write_text(text, encoding="utf-8-sig", newline="")
         except OSError as err:
             show_error(self.frame, f"Could not write the file: {err}")
 

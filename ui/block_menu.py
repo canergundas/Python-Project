@@ -1,4 +1,5 @@
 """The rows of the menus opened by the ⋮⋮ handle and the format bar."""
+
 from ui.slash_menu import TYPES
 from ui.theme import COLOR_NAMES
 
@@ -9,18 +10,25 @@ def row(name, value, now, action):
 
 
 def type_items(now, on_type):
-    return [row(name, value, now, on_type) for name, value in TYPES[:-1]]    # a block with text is not turned into a divider
+    # A block with text is not turned into a divider
+    return [row(name, value, now, on_type) for name, value in TYPES[:-1]]
 
 
 def color_items(now, on_color):
     items = [("Text color", None), row("Default text", "", now, on_color)]
     items += [row(name + " text", value, now, on_color) for name, value in COLOR_NAMES]
     items += [("Background color", None)]
-    return items + [row(name + " background", value + "_back", now, on_color) for name, value in COLOR_NAMES]
+    return items + [
+        row(name + " background", value + "_back", now, on_color) for name, value in COLOR_NAMES
+    ]
+
+
+def count_text(words, characters):
+    return f"{words} words, {characters} characters"
 
 
 def block_items(block_type, color, count, on_type, on_color, on_duplicate, on_delete):
-    """type and color: the block's current type and color. count: (words, characters)."""
+    """block_type and color: the block's current type and color. count: (words, characters)."""
     return [
         ("Turn into", type_items(block_type, on_type), "turn"),
         ("Color", color_items(color, on_color), "color"),
@@ -28,5 +36,5 @@ def block_items(block_type, color, count, on_type, on_color, on_duplicate, on_de
         ("Duplicate\tCtrl+D", on_duplicate, "copy"),
         ("Delete\tDel", on_delete, "trash"),
         None,
-        ("{} words, {} characters".format(*count), None),
+        (count_text(*count), None),
     ]

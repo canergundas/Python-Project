@@ -26,14 +26,18 @@ class BackupTest(unittest.TestCase):
 
     def test_once_a_day_and_oldest_deleted(self):
         first = date(2026, 12, 28)
-        other = self.folder / "notes-important.db"    # a file that we did not name is not touched
+        other = self.folder / "notes-important.db"  # a file that we did not name is not touched
         self.folder.mkdir()
         other.write_text("")
         for n in range(KEEP + 2):
-            self.assertIsNotNone(daily_backup(self.store.db, self.folder, first + timedelta(days=n)))
+            self.assertIsNotNone(
+                daily_backup(self.store.db, self.folder, first + timedelta(days=n))
+            )
             self.assertIsNone(daily_backup(self.store.db, self.folder, first + timedelta(days=n)))
         days = [f"notes-{first + timedelta(days=n)}.db" for n in range(2, KEEP + 2)]
-        self.assertEqual(sorted(path.name for path in self.folder.iterdir()), sorted(days + [other.name]))
+        self.assertEqual(
+            sorted(path.name for path in self.folder.iterdir()), sorted(days + [other.name])
+        )
 
     def test_unfinished_copy_is_replaced(self):
         self.folder.mkdir()

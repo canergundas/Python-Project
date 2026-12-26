@@ -1,13 +1,13 @@
 import json
 import sqlite3
+from collections import deque
 from datetime import datetime
 
 from core.document import Block
 from core.links import fold
 
-
 StoreError = sqlite3.Error
-SNIPPET = 40    # letters shown on each side of the word found in a search
+SNIPPET = 40  # letters shown on each side of the word found in a search
 
 
 SCHEMA = (
@@ -69,10 +69,7 @@ class Store:
                 self._ensure_column("page", column, "TEXT NOT NULL DEFAULT ''")
 
     def _ensure_column(self, table, column, definition):
-        cols = {
-            row[1]
-            for row in self.db.execute(f"PRAGMA table_info({table})").fetchall()
-        }
+        cols = {row[1] for row in self.db.execute(f"PRAGMA table_info({table})").fetchall()}
         if column not in cols:
             self.db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
@@ -85,10 +82,7 @@ class Store:
 
     def pages(self):
         return self.db.execute(
-            "SELECT id, parent_id, title, status "
-            "FROM page "
-            "WHERE deleted = 0 "
-            "ORDER BY pos, id"
+            "SELECT id, parent_id, title, status FROM page WHERE deleted = 0 ORDER BY pos, id"
         ).fetchall()
 
     def add_page(self, parent_id, title):
@@ -164,14 +158,14 @@ class Store:
         copy_title = f"{title} (copy)" if title.strip() else ""
         root_pos = self._next_pos(parent_id)
 
-        copies = {}    # old page id -> id of its copy
+        copies = {}  # old page id -> id of its copy
         with self.db:
             self._copy_subtree(page_id, parent_id, copy_title, status, root_pos, copies)
             self._relink(copies)
         return copies[page_id]
 
     def _relink(self, copies):
-        """Links in a copy go to the copy of their target, not to the original, if the target was copied too."""
+        """Points links in a copy to the copy of their target, if it was copied too."""
         for new_id in copies.values():
             links = self.db.execute(
                 "SELECT id, extra FROM block WHERE page_id = ? AND type = 'page'",
@@ -195,8 +189,7 @@ class Store:
         new_id = copies[source_id] = cur.lastrowid
 
         blocks = self.db.execute(
-            "SELECT type, text, checked, pos, extra "
-            "FROM block WHERE page_id = ? ORDER BY pos",
+            "SELECT type, text, checked, pos, extra FROM block WHERE page_id = ? ORDER BY pos",
             (source_id,),
         ).fetchall()
         for b_type, b_text, b_checked, b_pos, b_extra in blocks:
@@ -248,10 +241,7 @@ class Store:
 
     def favorites(self):
         return self.db.execute(
-            "SELECT id, title "
-            "FROM page "
-            "WHERE deleted = 0 AND favorite = 1 "
-            "ORDER BY pos, id"
+            "SELECT id, title FROM page WHERE deleted = 0 AND favorite = 1 ORDER BY pos, id"
         ).fetchall()
 
     def set_icon(self, page_id, icon):
@@ -268,7 +258,10 @@ class Store:
             self.db.execute("UPDATE page SET opened = ? WHERE id = ?", (now(), page_id))
 
     def recent(self, limit=10):
-        """Recently opened pages, newest first: list of (id, title). Remembered after the program closes."""
+        """Recently opened pages, newest first: list of (id, title).
+
+        Remembered after the program closes.
+        """
         return self.db.execute(
             "SELECT id, title FROM page WHERE deleted = 0 AND opened != '' "
             "ORDER BY opened DESC LIMIT ?",
@@ -281,10 +274,7 @@ class Store:
 
     def load_blocks(self, page_id):
         rows = self.db.execute(
-            "SELECT type, text, checked, extra "
-            "FROM block "
-            "WHERE page_id = ? "
-            "ORDER BY pos",
+            "SELECT type, text, checked, extra FROM block WHERE page_id = ? ORDER BY pos",
             (page_id,),
         ).fetchall()
         return [Block.load(t, txt, chk, extra) for t, txt, chk, extra in rows]
@@ -325,7 +315,8 @@ class Store:
     def find(self, text):
         """The Ctrl+K search: list of (id, title, line found, time edited).
 
-        Matches in the title come first, then the most recently edited. The line is empty if only the title matches.
+        Matches in the title come first, then the most recently edited. The line is empty if only
+        the title matches.
         """
         query = fold(text.strip())
         if not query:
@@ -339,7 +330,10 @@ class Store:
             "ORDER BY instr(fold(title), ?) = 0, edited DESC, id",
             (query, query, query),
         ).fetchall()
-        return [(page_id, title, snippet(line, query) if line else "", edited) for page_id, title, edited, line in rows]
+        return [
+            (page_id, title, snippet(line, query) if line else "", edited)
+            for page_id, title, edited, line in rows
+        ]
 
     def set_status(self, page_id, status):
         with self.db:
@@ -350,9 +344,9 @@ class Store:
 
     def _descendants(self, page_id, deleted_filter=None):
         ids = []
-        queue = [page_id]
+        queue = deque([page_id])
         while queue:
-            cur = queue.pop(0)
+            cur = queue.popleft()
             if deleted_filter is None:
                 rows = self.db.execute(
                     "SELECT id FROM page WHERE parent_id = ?",
@@ -407,10 +401,7 @@ class Store:
 
     def trashed_pages(self):
         return self.db.execute(
-            "SELECT id, parent_id, title "
-            "FROM page "
-            "WHERE deleted != 0 "
-            "ORDER BY id"
+            "SELECT id, parent_id, title FROM page WHERE deleted != 0 ORDER BY id"
         ).fetchall()
 
     def close(self):

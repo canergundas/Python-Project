@@ -52,7 +52,9 @@ class LookStoreTest(unittest.TestCase):
         copy = self.store.duplicate_page(page)
         self.looks.copy(page, copy)
         inside = [page_id for page_id, parent, _, _ in self.store.pages() if parent == copy]
-        self.assertEqual([self.looks.load(page_id).icon for page_id in [copy] + inside], ["📚", "🌱", "🌳"])
+        self.assertEqual(
+            [self.looks.load(page_id).icon for page_id in [copy] + inside], ["📚", "🌱", "🌳"]
+        )
 
     def test_cover_images_are_kept(self):
         History(self.store.db)
@@ -77,7 +79,10 @@ class PageLookTest(unittest.TestCase):
         self.addCleanup(self.store.close)
         self.page = self.store.add_page(None, "Page")
         self.other = self.store.add_page(None, "Other")
-        self.store.save_blocks(self.other, [Block("page", "", page=self.page), Block("h1", "Header"), Block(text="text")])
+        self.store.save_blocks(
+            self.other,
+            [Block("page", "", page=self.page), Block("h1", "Header"), Block(text="text")],
+        )
         self.frame = MainFrame(self.store)
         self.frame.SetPosition((-3000, 0))
         self.frame.ShowWithoutActivating()
@@ -88,7 +93,10 @@ class PageLookTest(unittest.TestCase):
         self.frame.open_page(self.page)
         self.frame.editor.head.change(icon="🚀")
         self.assertEqual(self.frame.looks.load(self.page).icon, "🚀")
-        self.assertEqual([row.icon for row in self.frame.sidebar.list.rows if row.kind == "page"], ["🚀", "page"])
+        self.assertEqual(
+            [row.icon for row in self.frame.sidebar.list.rows if row.kind == "page"],
+            ["🚀", "page"],
+        )
         path = [child.GetWindow().icon for child in self.frame.top_bar.path.GetChildren()]
         self.assertEqual(path, ["🚀"])
         self.frame.open_page(self.other)
@@ -107,7 +115,7 @@ class PageLookTest(unittest.TestCase):
         self.assertGreater(title.GetPosition().y, before + 100)
         head.change(cover=f"image:{self.frame.images.add(png())}")
         self.assertEqual(head.image.GetSize(), (8, 4))
-        head.change(cover="image:99")    # a missing image does not break the page
+        head.change(cover="image:99")  # a missing image does not break the page
         self.assertIsNone(head.image)
         head.change(cover="")
         self.assertEqual(title.GetPosition().y, before)
@@ -115,10 +123,13 @@ class PageLookTest(unittest.TestCase):
     def test_cover_menu(self):
         self.frame.open_page(self.page)
         head = self.frame.editor.head
-        with patch("ui.page_head.show_menu", lambda window, items, point: choose(items, "Color", "Blue")):
+        with patch(
+            "ui.page_head.show_menu", lambda window, items, point: choose(items, "Color", "Blue")
+        ):
             head.cover_menu()
         self.assertEqual(self.frame.look.cover, "blue")
-        with patch("ui.page_head.pick_image", lambda parent, images: None):    # the file dialog was cancelled
+        # The file dialog was cancelled
+        with patch("ui.page_head.pick_image", lambda parent, images: None):
             head.pick_cover()
         self.assertEqual(self.frame.look.cover, "blue")
 
@@ -132,7 +143,7 @@ class PageLookTest(unittest.TestCase):
         wx.Yield()
         self.assertGreaterEqual(self.frame.editor.rows[2].box.GetSize().width, width)
 
-    @patch("ui.editor.PAGE_WIDTH", 400)    # leaves wide margins, also on a small screen
+    @patch("ui.editor.PAGE_WIDTH", 400)  # leaves wide margins, also on a small screen
     def test_font_size_and_width(self):
         self.frame.open_page(self.other)
         editor = self.frame.editor
@@ -142,8 +153,12 @@ class PageLookTest(unittest.TestCase):
         choose(self.frame.page_menu.items(), "Small text")
         choose(self.frame.page_menu.items(), "Full width")
         wx.Yield()
-        self.assertEqual(self.frame.looks.load(self.other), Look(font="mono", small=True, wide=True))
-        self.assertEqual({row.box.GetFont().GetFaceName() for row in editor.rows}, {face(CODE_FONT)})
+        self.assertEqual(
+            self.frame.looks.load(self.other), Look(font="mono", small=True, wide=True)
+        )
+        self.assertEqual(
+            {row.box.GetFont().GetFaceName() for row in editor.rows}, {face(CODE_FONT)}
+        )
         self.assertLess(box.GetFont().GetFractionalPointSize(), size)
         self.assertGreater(box.GetSize().width, width)
         self.frame.open_page(self.page)
@@ -184,7 +199,9 @@ class DatePickerTest(unittest.TestCase):
 
     def test_write_and_step(self):
         picker = self.open("2026-12-31")
-        self.assertEqual((picker.box.GetValue(), picker.name.GetLabel()), ("31 December 2026", "December 2026"))
+        self.assertEqual(
+            (picker.box.GetValue(), picker.name.GetLabel()), ("31 December 2026", "December 2026")
+        )
         picker.box.SetValue("5.2.2027")
         self.assertEqual(picker.name.GetLabel(), "February 2027")
         picker.on_key(wx.WXK_DOWN)

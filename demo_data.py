@@ -36,7 +36,11 @@ def create_demo(path):
                 Block("h2", "Architecture"),
                 Block("number", "core/: business logic and SQLite database"),
                 Block("number", "ui/: wxPython window, tree and block editor"),
-                Block("code", "with self.db:\n    self.db.execute('DELETE FROM block WHERE page_id = ?', (page_id,))"),
+                Block(
+                    "code",
+                    "with self.db:\n"
+                    "    self.db.execute('DELETE FROM block WHERE page_id = ?', (page_id,))",
+                ),
             ],
         )
 
@@ -78,7 +82,10 @@ def create_demo(path):
         data.add_rows(
             homework,
             [
-                ("Project report", {1: "In progress", 2: "2027-01-08", 3: "30", 4: "Python\nReport"}),
+                (
+                    "Project report",
+                    {1: "In progress", 2: "2027-01-08", 3: "30", 4: "Python\nReport"},
+                ),
                 ("Code rehearsal", {1: "To do", 2: "2027-01-11", 4: "Python\nPresentation"}),
                 ("Choosing a topic", {1: "Done", 2: "2026-12-24", 3: "10"}),
             ],
@@ -114,11 +121,16 @@ def create_many(path, count):
 def main():
     parser = argparse.ArgumentParser(description="Makes demo data for Notion Clone")
     parser.add_argument("output", nargs="?", default="demo.db", help="the .db file to create")
-    parser.add_argument("--count", type=int, default=0, help="make this many test pages instead of the demo content")
+    parser.add_argument(
+        "--count",
+        type=int,
+        default=0,
+        help="make this many test pages instead of the demo content",
+    )
     args = parser.parse_args()
 
     out = Path(args.output)
-    if out.exists():    # a real notes file given by mistake must not be deleted
+    if out.exists():  # a real notes file given by mistake must not be deleted
         parser.error(f"{out} already exists. Delete it first or choose another name.")
 
     if args.count > 0:

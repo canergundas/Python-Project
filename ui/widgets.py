@@ -1,4 +1,5 @@
 """Shared drawing (rounded box, tag, checkbox) and Notion's borderless button."""
+
 from functools import cache
 from math import ceil
 
@@ -6,12 +7,25 @@ import wx
 
 from ui.theme import BODY_FONT, EMOJI_FONT, ICONS, SCALE, THEME, UI_SIZE, face, icon, icon_font, px
 
-ICONS.update({
-    "table": ("\uE80A", "▦"), "board": ("\uECA5", "▥"), "list": ("\uE8FD", "☰"), "filter": ("\uE71C", "▽"),
-    "sort": ("\uE8CB", "⇅"), "check": ("\uE73E", "✓"), "title": ("Aa", "Aa"), "text": ("\uE8E3", "≡"),
-    "number": ("#", "#"), "select": ("\uE70D", "⌄"), "multi_select": ("\uE8FD", "☰"),
-    "calendar": ("\uE787", "▦"), "gallery": ("\uF0E2", "▤"), "date": ("\uE787", "▦"), "checkbox": ("\uE73A", "☑"),
-})
+ICONS.update(
+    {
+        "table": ("\ue80a", "▦"),
+        "board": ("\ueca5", "▥"),
+        "list": ("\ue8fd", "☰"),
+        "filter": ("\ue71c", "▽"),
+        "sort": ("\ue8cb", "⇅"),
+        "check": ("\ue73e", "✓"),
+        "title": ("Aa", "Aa"),
+        "text": ("\ue8e3", "≡"),
+        "number": ("#", "#"),
+        "select": ("\ue70d", "⌄"),
+        "multi_select": ("\ue8fd", "☰"),
+        "calendar": ("\ue787", "▦"),
+        "gallery": ("\uf0e2", "▤"),
+        "date": ("\ue787", "▦"),
+        "checkbox": ("\ue73a", "☑"),
+    }
+)
 
 
 @cache
@@ -29,7 +43,9 @@ def draw_round(dc, rect, radius, fill, line=None):
 
 def draw_text(dc, text, rect, align=wx.ALIGN_LEFT):
     """Centers the text vertically; shortens it with … if it does not fit."""
-    text = wx.Control.Ellipsize(text, dc, wx.ELLIPSIZE_END, max(rect.width, 0), wx.ELLIPSIZE_FLAGS_NONE)
+    text = wx.Control.Ellipsize(
+        text, dc, wx.ELLIPSIZE_END, max(rect.width, 0), wx.ELLIPSIZE_FLAGS_NONE
+    )
     dc.DrawLabel(text, rect, align | wx.ALIGN_CENTRE_VERTICAL)
 
 
@@ -37,29 +53,34 @@ def draw_text(dc, text, rect, align=wx.ALIGN_LEFT):
 def emoji_bitmap(emoji, size):
     """A color picture of the emoji with a transparent background; None without Direct2D (Mac).
 
-    Direct2D is the only way to draw color emojis on Windows. It does not draw directly in the window,
-    because it does not recognize AutoBufferedPaintDC.
+    Direct2D is the only way to draw color emojis on Windows. It does not draw directly in the
+    window, because it does not recognize AutoBufferedPaintDC.
     """
     direct = wx.GraphicsRenderer.GetDirect2DRenderer()
     if not direct:
         return None
-    font = wx.Font(wx.FontInfo(size * SCALE).FaceName(face(EMOJI_FONT)))    # the bitmap does not know the display scale, so we enlarge it
+    # The bitmap does not know the display scale, so we enlarge it
+    font = wx.Font(wx.FontInfo(size * SCALE).FaceName(face(EMOJI_FONT)))
     ruler = direct.CreateMeasuringContext()
     ruler.SetFont(font, wx.BLACK)
     width, height = (ceil(length) for length in ruler.GetTextExtent(emoji))
     image = wx.Image(width, height)
-    image.SetAlpha(bytes(width * height))    # all pixels transparent
+    image.SetAlpha(bytes(width * height))  # all pixels transparent
     context = direct.CreateContextFromImage(image)
     context.SetFont(font, wx.BLACK)
     context.DrawText(emoji, 0, 0)
-    del context    # the drawing only reaches the bitmap now
+    del context  # the drawing only reaches the bitmap now
     return wx.Bitmap(image)
 
 
 def draw_emoji(dc, emoji, rect, size):
     bitmap = emoji_bitmap(emoji, size)
     if bitmap:
-        dc.DrawBitmap(bitmap, rect.x + (rect.width - bitmap.GetWidth()) // 2, rect.y + (rect.height - bitmap.GetHeight()) // 2)
+        dc.DrawBitmap(
+            bitmap,
+            rect.x + (rect.width - bitmap.GetWidth()) // 2,
+            rect.y + (rect.height - bitmap.GetHeight()) // 2,
+        )
     else:
         dc.SetFont(wx.Font(wx.FontInfo(size).FaceName(face(EMOJI_FONT))))
         dc.DrawLabel(emoji, rect, wx.ALIGN_CENTRE)
@@ -91,7 +112,13 @@ def draw_tag(dc, text, rect, fill, color):
 
 def draw_check(dc, x, y, checked, theme):
     box = wx.Rect(x, y, px(16), px(16))
-    draw_round(dc, box, 3, theme["accent"] if checked else theme["back"], theme["accent"] if checked else theme["soft"])
+    draw_round(
+        dc,
+        box,
+        3,
+        theme["accent"] if checked else theme["back"],
+        theme["accent"] if checked else theme["soft"],
+    )
     if checked:
         draw_icon(dc, "check", box, wx.WHITE, 8)
 
@@ -103,13 +130,16 @@ def draw_switch(dc, x, y, on, theme):
 
 
 class FlatButton(wx.Control):
-    """A borderless button; its background lights up on hover. kind: "" plain, "primary" blue, "chip" rounded tag."""
+    """A borderless button.
+
+    Its background lights up on hover. kind: "" plain, "primary" blue, "chip" rounded tag.
+    """
 
     def __init__(self, parent, label="", icon="", kind="", button_id=wx.ID_ANY):
         super().__init__(parent, button_id, style=wx.BORDER_NONE | wx.WANTS_CHARS)
         self.icon, self.kind = icon, kind
-        self.active = False    # the selected tab
-        self.color = "faint"   # the color of the text and icon in the theme
+        self.active = False  # the selected tab
+        self.color = "faint"  # the color of the text and icon in the theme
         self.hovered = self.pressed = False
         self.theme, self.back = THEME, "back"
         self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
@@ -127,7 +157,11 @@ class FlatButton(wx.Control):
         self.SetLabel(label)
         dc = wx.ClientDC(self)
         dc.SetFont(ui_font())
-        width = (dc.GetTextExtent(label).width if label else 0) + (px(22) if self.icon else 0) + (px(16) if label else px(6))
+        width = (
+            (dc.GetTextExtent(label).width if label else 0)
+            + (px(22) if self.icon else 0)
+            + (px(16) if label else px(6))
+        )
         size = wx.Size(width, px(24) if self.kind == "chip" else px(28))
         self.SetMinSize(size)
         self.SetSize(size)
@@ -141,17 +175,17 @@ class FlatButton(wx.Control):
         self.Refresh()
 
     def on_press(self, event):
-        self.pressed = True    # no Skip: the clicked button must not take the keyboard focus
+        self.pressed = True  # no Skip: the clicked button must not take the keyboard focus
 
     def on_release(self, event):
-        if self.pressed:    # a click pressed elsewhere and released here does not count
+        if self.pressed:  # a click pressed elsewhere and released here does not count
             self.pressed = False
             self.click()
 
     def on_key(self, event):
         if event.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER, wx.WXK_SPACE):
             self.click()
-        elif not self.HandleAsNavigationKey(event):    # Tab moves to the next button
+        elif not self.HandleAsNavigationKey(event):  # Tab moves to the next button
             event.Skip()
 
     def click(self):
@@ -170,10 +204,18 @@ class FlatButton(wx.Control):
             color, fill = theme["accent"], theme["select"]
         elif self.kind == "primary" and self.IsEnabled():
             color, fill = wx.WHITE, theme["accent"]
-        draw_round(dc, rect, px(12) if self.kind == "chip" else px(6), fill, theme["accent"] if self.HasFocus() else None)
+        draw_round(
+            dc,
+            rect,
+            px(12) if self.kind == "chip" else px(6),
+            fill,
+            theme["accent"] if self.HasFocus() else None,
+        )
         x = px(8) if self.GetLabel() else 0
         if self.icon:
-            draw_icon(dc, self.icon, wx.Rect(x, 0, px(16) if x else rect.width, rect.height), color)
+            draw_icon(
+                dc, self.icon, wx.Rect(x, 0, px(16) if x else rect.width, rect.height), color
+            )
             x += px(22)
         dc.SetFont(ui_font())
         dc.SetTextForeground(color)

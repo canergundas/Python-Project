@@ -1,4 +1,5 @@
 """Where the notes are kept. Knows nothing about the interface."""
+
 from pathlib import Path
 
 

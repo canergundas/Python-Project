@@ -1,20 +1,25 @@
 """Dialogs for questions, errors and text input."""
+
 import wx
 
 from ui.theme import THEME as theme
-from ui.theme import round_corners, px
+from ui.theme import px, round_corners
 from ui.widgets import FlatButton, ui_font
 
-WIDTH = px(280)    # the widest a question can be
+WIDTH = px(280)  # the widest a question can be
 
 
 class MessageBox(wx.Dialog):
-    """A dark box without a title bar: text on top, buttons below. Esc is the same as the last button."""
+    """A dark box without a title bar: text on top, buttons below.
+
+    Esc is the same as the last button.
+    """
 
     def __init__(self, parent, message, buttons):
         """buttons: list of (label, id); the first is blue, the last has the keyboard focus."""
         super().__init__(parent, title="Notion Clone", style=wx.BORDER_NONE)
-        self.SetBackgroundColour(theme["line"])    # a 1-pixel border: this color shows at the edges
+        # A 1-pixel border: this color shows at the edges
+        self.SetBackgroundColour(theme["line"])
         self.cancel = buttons[-1][1]
         self.body = body = wx.Panel(self)
         body.SetBackgroundColour(theme["popup"])
@@ -54,7 +59,13 @@ class TextQuestion(MessageBox):
         super().__init__(parent, title, [("OK", wx.ID_OK), ("Cancel", wx.ID_CANCEL)])
         frame = wx.Panel(self.body, size=(WIDTH, px(34)))
         frame.SetBackgroundColour(theme["search"])
-        self.box = wx.TextCtrl(frame, value=value, pos=(px(8), px(7)), size=(WIDTH - px(16), px(22)), style=wx.BORDER_NONE | wx.TE_PROCESS_ENTER)
+        self.box = wx.TextCtrl(
+            frame,
+            value=value,
+            pos=(px(8), px(7)),
+            size=(WIDTH - px(16), px(22)),
+            style=wx.BORDER_NONE | wx.TE_PROCESS_ENTER,
+        )
         self.box.SetFont(ui_font())
         self.box.SetBackgroundColour(theme["search"])
         self.box.SetForegroundColour(theme["search_text"])

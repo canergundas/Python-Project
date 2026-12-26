@@ -1,7 +1,8 @@
 """Tests that icons are really drawn.
 
-    wx only prints an error in a paint event, so a test does not see it; that is why it is caught here.
-    """
+wx only prints an error in a paint event, so a test does not see it; that is why it is caught here.
+"""
+
 import unittest
 from unittest.mock import patch
 
@@ -32,8 +33,10 @@ class EmojiPaintTest(unittest.TestCase):
 
         window.SetSize(400, 300)
         self.frame.ShowWithoutActivating()
-        with patch("sys.excepthook", lambda kind, error, trace: errors.append(repr(error))), \
-                patch("ui.widgets.draw_emoji", draw):
+        with (
+            patch("sys.excepthook", lambda kind, error, trace: errors.append(repr(error))),
+            patch("ui.widgets.draw_emoji", draw),
+        ):
             window.Refresh()
             window.Update()
         self.assertEqual(errors, [])
@@ -47,14 +50,19 @@ class EmojiPaintTest(unittest.TestCase):
         draw_emoji(dc, "📚", wx.Rect(10, 10, 40, 40), 16)
         dc.SelectObject(wx.NullBitmap)
         image = bitmap.ConvertToImage()
-        colors = {tuple(image.GetData()[i:i + 3]) for i in range(0, 3 * 60 * 60, 3)}
-        self.assertEqual((image.GetRed(0, 0), image.GetGreen(0, 0), image.GetBlue(0, 0)), (255, 0, 0))
-        self.assertGreater(len(colors), 1)    # the emoji has been drawn too
+        colors = {tuple(image.GetData()[i : i + 3]) for i in range(0, 3 * 60 * 60, 3)}
+        self.assertEqual(
+            (image.GetRed(0, 0), image.GetGreen(0, 0), image.GetBlue(0, 0)), (255, 0, 0)
+        )
+        self.assertGreater(len(colors), 1)  # the emoji has been drawn too
 
     def test_emoji_grows_with_screen(self):
-        normal = emoji_bitmap.__wrapped__("📚", 40).GetWidth()    # __wrapped__: skips the old picture in the cache
+        # __wrapped__: skips the old picture in the cache
+        normal = emoji_bitmap.__wrapped__("📚", 40).GetWidth()
         with patch("ui.widgets.SCALE", 1.5):
-            self.assertAlmostEqual(emoji_bitmap.__wrapped__("📚", 40).GetWidth(), normal * 1.5, delta=2)
+            self.assertAlmostEqual(
+                emoji_bitmap.__wrapped__("📚", 40).GetWidth(), normal * 1.5, delta=2
+            )
 
     def test_button(self):
         self.check_paint(FlatButton(self.frame, "Page", "📚"))

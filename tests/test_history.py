@@ -54,7 +54,7 @@ class HistoryTest(unittest.TestCase):
     def test_typing_for_an_hour_gives_several_versions(self):
         for minute in range(60):
             self.history.add(1, text(f"text {minute}"), T0 + timedelta(minutes=minute))
-        self.assertEqual(len(self.history.versions(1)), 6)    # minutes 0, 10, 20, 30, 40, 50
+        self.assertEqual(len(self.history.versions(1)), 6)  # minutes 0, 10, 20, 30, 40, 50
 
     def test_limit_deletes_oldest_of_only_that_page(self):
         self.history.add(2, text("other page"), T0)
@@ -66,8 +66,15 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual(len(self.history.versions(2)), 1)
 
     def test_round_trip_keeps_all_fields(self):
-        block = Block("todo", "Çöğşıü 🎉", checked=True, indent=2, color="red_back", open=False,
-                      styles=change_style("Çöğşıü 🎉", "", 0, 6, BOLD, True))
+        block = Block(
+            "todo",
+            "Çöğşıü 🎉",
+            checked=True,
+            indent=2,
+            color="red_back",
+            open=False,
+            styles=change_style("Çöğşıü 🎉", "", 0, 6, BOLD, True),
+        )
         self.history.add(1, [block], T0)
         version_id = self.history.versions(1)[0][0]
         self.assertEqual(self.history.load(version_id), [block])
@@ -84,7 +91,9 @@ class HistoryTest(unittest.TestCase):
             self.history.add(1, text(str(i)), T0 + timedelta(minutes=MINUTES * i))
         before = self.history.versions(1)
         # If the new version is added but the old one cannot be deleted, adding must be undone too.
-        self.db.execute("CREATE TRIGGER fail BEFORE DELETE ON version BEGIN SELECT RAISE(ABORT, 'boom'); END")
+        self.db.execute(
+            "CREATE TRIGGER fail BEFORE DELETE ON version BEGIN SELECT RAISE(ABORT, 'boom'); END"
+        )
         with self.assertRaises(sqlite3.Error):
             self.history.add(1, text("new"), T0 + timedelta(minutes=MINUTES * (LIMIT + 1)))
         self.assertEqual(self.history.versions(1), before)
@@ -104,7 +113,7 @@ class HistoryDialogTest(unittest.TestCase):
 
     def open(self, history):
         dialog = HistoryDialog(None, history, 1)
-        dialog.Move((-3000, 0))    # must not appear on the screen; ShowModal is not called
+        dialog.Move((-3000, 0))  # must not appear on the screen; ShowModal is not called
         self.dialogs.append(dialog)
         return dialog
 

@@ -3,41 +3,72 @@
 Nesting is kept in a flat list: the children of a block are the blocks right after it
 that have a larger indent.
 """
+
 import json
 from dataclasses import dataclass, replace
 
-from core.styles import DIGITS, change_color, change_style, clean, fill, find_mark, follow_text, has_style
+from core.styles import (
+    DIGITS,
+    change_color,
+    change_style,
+    clean,
+    fill,
+    find_mark,
+    follow_text,
+    has_style,
+)
 
 # Pressing Enter in these continues with the same type
 LIST_TYPES = ("bullet", "number", "todo", "toggle")
 SHORTCUTS = {
-    "# ": "h1", "## ": "h2", "### ": "h3",
-    "- ": "bullet", "* ": "bullet", "+ ": "bullet", "1. ": "number",
-    "[] ": "todo", "> ": "toggle", '" ': "quote", "---": "divider",
+    "# ": "h1",
+    "## ": "h2",
+    "### ": "h3",
+    "- ": "bullet",
+    "* ": "bullet",
+    "+ ": "bullet",
+    "1. ": "number",
+    "[] ": "todo",
+    "> ": "toggle",
+    '" ': "quote",
+    "---": "divider",
 }
-ATOMIC = ("divider", "page", "image", "table")    # blocks that cannot be typed in, only selected as a whole
+# Blocks that cannot be typed in, only selected as a whole
+ATOMIC = ("divider", "page", "image", "table")
 MAX_INDENT = 8
 
 
 @dataclass
 class Block:
-    type: str = "text"      # text h1 h2 h3 bullet number todo toggle quote callout code divider page image table
+    # text h1 h2 h3 bullet number todo toggle quote callout code divider page image table
+    type: str = "text"
     text: str = ""
-    checked: bool = False   # only for todo
-    indent: int = 0         # how many levels deep
-    color: str = ""         # "red" is a text color, "red_back" a background
-    open: bool = True       # only for toggle
-    styles: str = ""        # the style of each letter (core/styles.py)
-    page: int = 0           # only for page: the page the link opens; the text is that page's title
-    image: str = ""         # only for image: its name in core/images.py; the text is the caption
-    size: int = 0           # only for image: width as a percentage of the page; 0 is its own size
-    header: bool = False    # only for table: is the first row a header?
-    icon: str = ""          # only for callout: the icon, if it was changed
+    checked: bool = False  # only for todo
+    indent: int = 0  # how many levels deep
+    color: str = ""  # "red" is a text color, "red_back" a background
+    open: bool = True  # only for toggle
+    styles: str = ""  # the style of each letter (core/styles.py)
+    page: int = 0  # only for page: the page the link opens; the text is that page's title
+    image: str = ""  # only for image: its name in core/images.py; the text is the caption
+    size: int = 0  # only for image: width as a percentage of the page; 0 is its own size
+    header: bool = False  # only for table: is the first row a header?
+    icon: str = ""  # only for callout: the icon, if it was changed
 
     def extra(self):
         """The extra column in the database: every field except type, text and checked."""
-        return json.dumps({"indent": self.indent, "color": self.color, "open": self.open, "styles": self.styles,
-                           "page": self.page, "image": self.image, "size": self.size, "header": self.header, "icon": self.icon})
+        return json.dumps(
+            {
+                "indent": self.indent,
+                "color": self.color,
+                "open": self.open,
+                "styles": self.styles,
+                "page": self.page,
+                "image": self.image,
+                "size": self.size,
+                "header": self.header,
+                "icon": self.icon,
+            }
+        )
 
     @classmethod
     def load(cls, block_type, text, checked, extra="{}"):
@@ -55,16 +86,19 @@ class Block:
 
 
 class Document:
-    """i, first and last are block positions (last is included); cursor is a position in the text.
+    """i, first and last are block positions (last is included).
 
-    Operations return the (block, cursor) place the cursor should go to, or None if there was nothing to do.
+    Cursor is a position in the text.
+
+    Operations return the (block, cursor) place the cursor should go to, or None if there was
+    nothing to do.
     """
 
     def __init__(self, blocks=None):
         self.blocks = blocks or [Block()]
-        self.undo_steps = []    # older copies of the block list
+        self.undo_steps = []  # older copies of the block list
         self.redo_steps = []
-        self.typing = None      # position of the block being typed in
+        self.typing = None  # position of the block being typed in
 
     # --- Nesting ---
 
@@ -82,7 +116,7 @@ class Document:
     def visible(self):
         """For each block: is it on the screen, or inside a closed toggle list?"""
         result = []
-        closed = None    # indent of the closed list we are in
+        closed = None  # indent of the closed list we are in
         for block in self.blocks:
             if closed is not None and block.indent <= closed:
                 closed = None
@@ -92,7 +126,7 @@ class Document:
         return result
 
     def neighbor(self, i, step):
-        """The first visible block in the direction of step (-1 up, 1 down); None if there is none."""
+        """The next visible block in the direction of step (-1 up, 1 down), or None."""
         visible = self.visible()
         i += step
         while 0 <= i < len(self.blocks):
@@ -122,11 +156,14 @@ class Document:
         """cursor: where the cursor is after the change; the end of the text if not given."""
         if text == self.blocks[i].text:
             return
-        if self.typing != i:    # letters typed one after another in the same block count as one step
+        # Letters typed one after another in the same block count as one step
+        if self.typing != i:
             self.remember()
             self.typing = i
         block = self.blocks[i]
-        block.styles = follow_text(block.text, block.styles, text, len(text) if cursor is None else cursor)
+        block.styles = follow_text(
+            block.text, block.styles, text, len(text) if cursor is None else cursor
+        )
         block.text = text
 
     def end_typing(self):
@@ -147,9 +184,10 @@ class Document:
             self.cut(i, cursor, end)
         block = self.blocks[i]
         if block.type == "code":
-            block.text = block.text[:cursor] + "\n" + block.text[cursor:]    # code has no styles
+            block.text = block.text[:cursor] + "\n" + block.text[cursor:]  # code has no styles
             return i, cursor + 1
-        if block.type in LIST_TYPES and not block.text:    # an empty item first moves out, then ends the list
+        # An empty item first moves out, then ends the list
+        if block.type in LIST_TYPES and not block.text:
             if block.indent:
                 self.shift_range(i, self.children_end(i), -1)
             else:
@@ -158,7 +196,8 @@ class Document:
             return i, 0
 
         new_type = block.type if block.type in LIST_TYPES else "text"
-        if cursor == 0 and block.text:    # Enter at the start: an empty block goes above and the text keeps its type
+        # Enter at the start: an empty block goes above and the text keeps its type
+        if cursor == 0 and block.text:
             self.blocks.insert(i, Block(new_type, indent=block.indent))
             return i + 1, 0
         new = Block(new_type, indent=block.indent)
@@ -168,7 +207,8 @@ class Document:
         end = self.children_end(i)
         if block.type == "toggle" and not block.open:
             place = end
-        elif block.type == "toggle" or end > i + 1:    # goes before the children, so that they stay where they are
+        # Goes before the children, so that they stay where they are
+        elif block.type == "toggle" or end > i + 1:
             new.indent = min(block.indent + 1, MAX_INDENT)
             if block.type == "toggle":
                 new.type = "text"
@@ -199,7 +239,10 @@ class Document:
         return i + 1, 0
 
     def merge_up(self, i):
-        """Backspace at the start: removes the type first, then the indent, then joins the block above."""
+        """Backspace at the start of a block.
+
+        Removes the type first, then the indent, then joins the block above.
+        """
         block = self.blocks[i]
         if block.type != "text":
             self.remember()
@@ -223,7 +266,8 @@ class Document:
     def join(self, above, i):
         self.remember()
         first, second = self.blocks[above], self.blocks[i]
-        if first.type in ATOMIC or second.type in ATOMIC:    # these are never joined, they are deleted
+        # These are never joined, they are deleted
+        if first.type in ATOMIC or second.type in ATOMIC:
             gone = i if second.type in ATOMIC else above
             del self.blocks[gone]
             self.fix_indents()
@@ -232,15 +276,20 @@ class Document:
         first.add(second)
         end = self.children_end(i)
         del self.blocks[i]
-        self.shift_range(i, end - 1, first.indent - second.indent)    # the children stay below the joined block
+        # The children stay below the joined block
+        self.shift_range(i, end - 1, first.indent - second.indent)
         return above, cursor
 
     def shortcut(self, i, cursor):
-        """Changes the block's type if there is a shortcut such as "# " to the left of the cursor."""
+        """Changes the block's type if a shortcut such as "# " is left of the cursor."""
         block = self.blocks[i]
         prefix = block.text[:cursor]
         block_type = SHORTCUTS.get(prefix)
-        if block_type is None or block.type == "code" or (block_type == "divider" and block.text != prefix):
+        if (
+            block_type is None
+            or block.type == "code"
+            or (block_type == "divider" and block.text != prefix)
+        ):
             return None
         self.remember()
         block = self.blocks[i] = block.part(cursor)
@@ -252,7 +301,10 @@ class Document:
         return i + 1, 0
 
     def insert_blocks(self, i, cursor, new, end=None):
-        """Paste. Replaces an empty text block, otherwise goes in at the cursor; cursor-end is deleted."""
+        """Paste.
+
+        Replaces an empty text block, otherwise goes in at the cursor; cursor-end is deleted.
+        """
         if self.blocks[i].type in ATOMIC:
             return self.insert_after(i, new)
         self.remember()
@@ -271,15 +323,15 @@ class Document:
         indent = block.indent
         start = i + 1
         if block.type == "text" and not block.text:
-            start = i                      # in place of the empty block
+            start = i  # in place of the empty block
         elif block.type == "toggle" and not block.open:
-            start = end                    # below the closed list
+            start = end  # below the closed list
         elif end > i + 1:
-            indent += 1                    # before the children, if there are any
+            indent += 1  # before the children, if there are any
         new = [replace(b, indent=b.indent + indent) for b in new]
         if rest.text:
             new.append(Block(text=rest.text, styles=rest.styles, indent=indent))
-        self.blocks[start:max(start, i + 1)] = new
+        self.blocks[start : max(start, i + 1)] = new
         self.fix_indents()
         self.reveal(start)
         return start + len(new) - 1 - bool(rest.text), cursor_end
@@ -288,7 +340,7 @@ class Document:
 
     def set_type(self, first, block_type, last=None):
         self.remember()
-        for block in self.blocks[first:(first if last is None else last) + 1]:
+        for block in self.blocks[first : (first if last is None else last) + 1]:
             block.type = block_type
             block.checked = False
             block.page = 0
@@ -297,9 +349,16 @@ class Document:
                 block.styles = ""
 
     def set_style(self, first, last, style, start=0, end=None):
-        """Gives the text between start and end this style in every block; removes it if all of it has the style."""
+        """Gives the text between start and end this style in every block.
+
+        Removes it if all of it has the style.
+        """
         self.remember()
-        blocks = [block for block in self.blocks[first:last + 1] if block.type != "code" and block.type not in ATOMIC]
+        blocks = [
+            block
+            for block in self.blocks[first : last + 1]
+            if block.type != "code" and block.type not in ATOMIC
+        ]
         on = not all(has_style(block.text, block.styles, start, end, style) for block in blocks)
         for block in blocks:
             stop = len(block.text) if end is None else end
@@ -311,13 +370,16 @@ class Document:
         block.styles = change_color(block.text, block.styles, start, end, color)
 
     def set_letter_style(self, i, place, value):
-        """The style of a letter that was just typed. It is part of the typing step and is not undone separately."""
+        """The style of a letter that was just typed.
+
+        It is part of the typing step and is not undone separately.
+        """
         block = self.blocks[i]
         styles = fill(block.text, block.styles)
-        block.styles = clean(styles[:place] + DIGITS[value] + styles[place + 1:])
+        block.styles = clean(styles[:place] + DIGITS[value] + styles[place + 1 :])
 
     def inline_mark(self, i, cursor):
-        """If a text such as **bold** was just finished to the left of the cursor, removes the marks and applies the style."""
+        """Turns a text such as **bold**, just finished left of the cursor, into the style."""
         block = self.blocks[i]
         found = None if block.type == "code" else find_mark(block.text, cursor)
         if found is None:
@@ -335,7 +397,7 @@ class Document:
 
     def set_color(self, first, last, color):
         self.remember()
-        for block in self.blocks[first:last + 1]:
+        for block in self.blocks[first : last + 1]:
             block.color = color
 
     def set_table(self, i, text, header):
@@ -362,7 +424,11 @@ class Document:
     def shift(self, first, last, step):
         """Tab (step 1) and Shift+Tab (step -1). False if it is not possible."""
         block = self.blocks[first]
-        if step == 1 and (first == 0 or block.indent > self.blocks[first - 1].indent or block.indent == MAX_INDENT):
+        if step == 1 and (
+            first == 0
+            or block.indent > self.blocks[first - 1].indent
+            or block.indent == MAX_INDENT
+        ):
             return False
         if step == -1 and block.indent == 0:
             return False
@@ -377,14 +443,17 @@ class Document:
         self.fix_indents()
 
     def move_to(self, first, last, gap):
-        """Moves the blocks and their children in front of the block at gap; returns the new first position."""
+        """Moves the blocks and their children in front of the block at gap.
+
+        Returns the new first position.
+        """
         end = self.range_end(first, last)
         if first <= gap <= end:
             return first
         self.remember()
         moved = self.blocks[first:end]
         next_to = self.blocks[gap if gap < len(self.blocks) else self.neighbor(gap, -1)]
-        change = next_to.indent - moved[0].indent    # lines up with its new neighbor
+        change = next_to.indent - moved[0].indent  # lines up with its new neighbor
         for block in moved:
             block.indent = max(0, block.indent + change)
         del self.blocks[first:end]
@@ -407,7 +476,7 @@ class Document:
     def delete(self, first, last):
         self.remember()
         above = self.neighbor(first, -1)
-        del self.blocks[first:self.range_end(first, last)]
+        del self.blocks[first : self.range_end(first, last)]
         if not self.blocks:
             self.blocks.append(Block())
         self.fix_indents()
@@ -426,13 +495,20 @@ class Document:
     # --- Information ---
 
     def set_titles(self, titles):
-        """Sets the text of page links to the current titles of the pages; this is not an undo step."""
+        """Sets the text of page links to the current titles of the pages.
+
+        This is not an undo step.
+        """
         for block in self.blocks:
             if block.type == "page":
                 block.text = titles.get(block.page, block.text)
 
     def headings(self):
-        return [(i, block) for i, block in enumerate(self.blocks) if block.type in ("h1", "h2", "h3") and block.text]
+        return [
+            (i, block)
+            for i, block in enumerate(self.blocks)
+            if block.type in ("h1", "h2", "h3") and block.text
+        ]
 
     def number(self, i):
         """The number of a numbered item in its own list."""
@@ -446,7 +522,7 @@ class Document:
 
     def count(self, first, last):
         """The (word, character) count of the selected blocks."""
-        text = "\n".join(block.text for block in self.blocks[first:last + 1])
+        text = "\n".join(block.text for block in self.blocks[first : last + 1])
         return len(text.split()), len(text.replace("\n", ""))
 
     # --- Undo ---
@@ -469,7 +545,8 @@ class Document:
         return self.go_back(self.redo_steps, self.undo_steps)
 
     def go_back(self, source, target):
-        while source and source[-1] == self.blocks:    # operations that changed nothing are skipped
+        # Operations that changed nothing are skipped
+        while source and source[-1] == self.blocks:
             source.pop()
         if not source:
             return False

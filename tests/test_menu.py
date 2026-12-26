@@ -1,4 +1,5 @@
 """Tests our own menu outside the screen by sending mouse and key events."""
+
 import unittest
 
 import wx
@@ -24,12 +25,22 @@ class MenuTest(unittest.TestCase):
         self.picked = []
         self.frame = wx.Frame(None, pos=(-3000, 0))
         self.addCleanup(self.frame.Destroy)
-        self.menu = Menu(self.frame, [
-            ("Section", None),
-            ("One\tCtrl+B", lambda: self.picked.append(1)),
-            None,
-            ("Child", [("Two", lambda: self.picked.append(2)), ("Three", lambda: self.picked.append(3))]),
-        ], search=True)
+        self.menu = Menu(
+            self.frame,
+            [
+                ("Section", None),
+                ("One\tCtrl+B", lambda: self.picked.append(1)),
+                None,
+                (
+                    "Child",
+                    [
+                        ("Two", lambda: self.picked.append(2)),
+                        ("Three", lambda: self.picked.append(3)),
+                    ],
+                ),
+            ],
+            search=True,
+        )
         self.menu.open(wx.Point(0, 0), activate=False)
         self.addCleanup(self.menu.close)
 
@@ -57,7 +68,7 @@ class MenuTest(unittest.TestCase):
     def test_submenu(self):
         self.press(self.menu, wx.WXK_UP, wx.WXK_RIGHT)
         submenu = self.menu.submenu
-        self.press(submenu, wx.WXK_LEFT)    # only the submenu closes
+        self.press(submenu, wx.WXK_LEFT)  # only the submenu closes
         self.assertIsNone(self.menu.submenu)
         self.assertFalse(self.menu.closed)
         self.press(self.menu, wx.WXK_RETURN)
@@ -66,7 +77,7 @@ class MenuTest(unittest.TestCase):
         self.assertTrue(self.menu.closed)
 
     def test_mouse(self):
-        self.mouse(self.menu, wx.wxEVT_LEFT_UP, 5)    # a section heading cannot be selected
+        self.mouse(self.menu, wx.wxEVT_LEFT_UP, 5)  # a section heading cannot be selected
         self.assertFalse(self.menu.closed)
         self.mouse(self.menu, wx.wxEVT_MOTION, 2 * LINE + SEPARATOR + 5)
         self.assertTrue(self.menu.submenu.IsShown())

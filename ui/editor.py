@@ -1,4 +1,5 @@
 """Shows the blocks of a page; manages the keyboard, focus, selection and dragging."""
+
 import io
 import sys
 from dataclasses import replace
@@ -23,54 +24,75 @@ from ui.pictures import pick_image
 from ui.properties import PropertyPanel
 from ui.slash_menu import ITEMS, PAGE_ITEMS, SlashMenu, find_items
 from ui.text_box import GTK, TextBox, is_altgr
-from ui.theme import BODY_FONT, HANDLES_WIDTH, PAGE_FONTS, PAGE_TOP, PAGE_WIDTH, SMALL, THEME, TITLE_SIZE, color_scrollbar, face, px
+from ui.theme import (
+    BODY_FONT,
+    HANDLES_WIDTH,
+    PAGE_FONTS,
+    PAGE_TOP,
+    PAGE_WIDTH,
+    SMALL,
+    THEME,
+    TITLE_SIZE,
+    color_scrollbar,
+    face,
+    px,
+)
 from ui.widgets import FlatButton
 
-WIDE_SIDE = px(96)    # space at both sides when "Full width" is on
+WIDE_SIDE = px(96)  # space at both sides when "Full width" is on
 ENTER = (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
 STEPS = {wx.WXK_UP: -1, wx.WXK_DOWN: 1}
-TYPE_KEYS = dict(zip("012345678", ("text", "h1", "h2", "h3", "todo", "bullet", "number", "toggle", "code")))
+TYPE_KEYS = dict(
+    zip("012345678", ("text", "h1", "h2", "h3", "todo", "bullet", "number", "toggle", "code"))
+)
 
-STYLE_KEYS = {"B": BOLD, "I": ITALIC, "U": UNDERLINE, "E": CODE}    # with Ctrl; strikethrough is Ctrl+Shift+S
+# With Ctrl; strikethrough is Ctrl+Shift+S
+STYLE_KEYS = {"B": BOLD, "I": ITALIC, "U": UNDERLINE, "E": CODE}
 
 
 class Editor(ScrolledPanel):
     def __init__(self, parent, on_change, pages=None, readonly=False):
-        """pages: page_titles(), page_icons(), open_page(id), create_page(title) -> id, set_title(title),
-        property_row(), backlinks() -> [(id, title)] and the look of the page (look, set_look, images).
-        Without it there are no page links and icons. readonly: only shows the page (for the version history)."""
+        """Makes an empty editor.
+
+        pages has page_titles(), page_icons(), open_page(id), create_page(title) -> id,
+        set_title(title), property_row(), backlinks() -> [(id, title)] and the look of the page
+        (look, set_look, images). Without it there are no page links and icons. readonly: only
+        shows the page (for the version history).
+        """
         super().__init__(parent, style=wx.WANTS_CHARS)
         self.on_change = on_change
         self.pages = pages
         self.readonly = readonly
         self.document = Document()
         self.theme = THEME
-        self.room = 0              # the width the page may use
-        self.rows = []             # one row for each block, in the same order
-        self.selected = None       # (first, last) positions of the selected blocks
-        self.anchor = 0            # the block where the selection started
-        self.copied = ("", [])     # the text we last put on the clipboard, and its original blocks
+        self.room = 0  # the width the page may use
+        self.rows = []  # one row for each block, in the same order
+        self.selected = None  # (first, last) positions of the selected blocks
+        self.anchor = 0  # the block where the selection started
+        self.copied = ("", [])  # the text we last put on the clipboard, and its original blocks
         self.menu = SlashMenu(self, self.pick_from_menu)
         self.bar = FormatBar(self, self.bar_types, self.bar_style, self.bar_colors)
-        self.menu_place = None     # the (block, start, end) place of the "/head" text
-        self.menu_prefix = "/"     # the mark that opened the menu: "/" or "[["
-        self.next_style = None     # the (block, cursor, style) of the next letter
-        self.dragged = None        # the (first, last) positions being dragged
+        self.menu_place = None  # the (block, start, end) place of the "/head" text
+        self.menu_prefix = "/"  # the mark that opened the menu: "/" or "[["
+        self.next_style = None  # the (block, cursor, style) of the next letter
+        self.dragged = None  # the (first, last) positions being dragged
         self.drag_y = 0
         self.drop_line = wx.Panel(self, size=(-1, 3))
         self.drop_line.Hide()
-        self.title = TextBox(self)    # the title of the page
+        self.title = TextBox(self)  # the title of the page
         self.title.Bind(wx.EVT_TEXT, self.on_title)
         self.shown_title = ""
         self.title.Bind(wx.EVT_KEY_DOWN, self.on_title_key)
         self.title.Bind(wx.EVT_SET_FOCUS, self.on_title_focus)
         self.look = Look()
-        self.head = PageHead(self, pages, self.title) if pages and not readonly else None    # cover and icon
-        self.links = FlatButton(self, icon="link")    # the pages that link to this one
+        # Cover and icon
+        self.head = PageHead(self, pages, self.title) if pages and not readonly else None
+        self.links = FlatButton(self, icon="link")  # the pages that link to this one
         self.links.Bind(wx.EVT_BUTTON, lambda event: self.open_backlinks())
         self.links.Hide()
-        self.properties = PropertyPanel(self, pages) if pages and not readonly else None    # if the page is a row of a database
-        self.page = wx.BoxSizer(wx.VERTICAL)    # the rows are laid out here
+        # If the page is a row of a database
+        self.properties = PropertyPanel(self, pages) if pages and not readonly else None
+        self.page = wx.BoxSizer(wx.VERTICAL)  # the rows are laid out here
         column = wx.BoxSizer(wx.VERTICAL)
         column.Add(self.title, 0, wx.EXPAND | wx.LEFT, HANDLES_WIDTH + EDGE)
         column.Add(self.links, 0, wx.LEFT, HANDLES_WIDTH + EDGE - px(6))
@@ -78,12 +100,15 @@ class Editor(ScrolledPanel):
             column.Add(self.properties, 0, wx.EXPAND | wx.LEFT, HANDLES_WIDTH + EDGE)
         column.AddSpacer(px(12))
         column.Add(self.page, 0, wx.EXPAND)
-        center = wx.BoxSizer(wx.HORIZONTAL)    # the space at the sides centers the page
+        center = wx.BoxSizer(wx.HORIZONTAL)  # the space at the sides centers the page
         self.left_space = center.Add((0, 0))
         center.Add(column, 1)
         self.right_space = center.Add((0, 0))
         sizer = wx.BoxSizer(wx.VERTICAL)
-        sizer.Add(self.head, 0, wx.EXPAND) if self.head else sizer.AddSpacer(PAGE_TOP)
+        if self.head:
+            sizer.Add(self.head, 0, wx.EXPAND)
+        else:
+            sizer.AddSpacer(PAGE_TOP)
         sizer.Add(center, 0, wx.EXPAND)
         sizer.AddSpacer(PAGE_TOP)
         self.SetSizer(sizer)
@@ -134,7 +159,9 @@ class Editor(ScrolledPanel):
         self.look = look
         if self.head:
             self.head.show(look)
-        font = wx.FontInfo(TITLE_SIZE * (SMALL if look.small else 1)).FaceName(face(PAGE_FONTS.get(look.font, BODY_FONT)))
+        font = wx.FontInfo(TITLE_SIZE * (SMALL if look.small else 1)).FaceName(
+            face(PAGE_FONTS.get(look.font, BODY_FONT))
+        )
         self.title.SetFont(wx.Font(font.Bold()))
         self.title.paint("", self.theme)
         self.title.set_hint("Untitled", True, self.theme["faint"])
@@ -182,33 +209,37 @@ class Editor(ScrolledPanel):
         new = self.document.blocks
         old = [row.shown for row in self.rows]
         shorter = min(len(old), len(new))
-        start = 0                                    # equal rows from the start
+        start = 0  # equal rows from the start
         while start < shorter and old[start] == new[start]:
             start += 1
-        end = 0                                      # equal rows from the end
+        end = 0  # equal rows from the end
         while end < shorter - start and old[-1 - end] == new[-1 - end]:
             end += 1
 
-        if not GTK:    # a frozen GTK text box cannot be measured
+        if not GTK:  # a frozen GTK text box cannot be measured
             self.Freeze()
         while len(self.rows) < len(new):
             self.add_row(len(self.rows) - end)
         while len(self.rows) > len(new):
             self.remove_row(len(self.rows) - end - 1)
         changed = set(range(start, len(new) - end))
-        self.show_blocks(range(len(new)))            # the selection color can also go away from rows that did not change
+        # The selection color can also go away from rows that did not change
+        self.show_blocks(range(len(new)))
         visible = self.document.visible()
         icons = self.pages.page_icons() if self.pages else {}
         for i, row in enumerate(self.rows):
-            row.set_marker(new[i], self.document.number(i) if new[i].type == "number" else 0,
-                           icons.get(new[i].page, ""))
+            row.set_marker(
+                new[i],
+                self.document.number(i) if new[i].type == "number" else 0,
+                icons.get(new[i].page, ""),
+            )
             if row.IsShown() != visible[i]:
                 row.Show(visible[i])
                 changed.add(i)
-        self.Layout()                                # the widths must be known first
+        self.Layout()  # the widths must be known first
         for i in changed:
             self.rows[i].Layout()
-            self.rows[i].fit_height()                # the number of lines depends on the width
+            self.rows[i].fit_height()  # the number of lines depends on the width
         self.place_rows()
         if self.IsFrozen():
             self.Thaw()
@@ -235,7 +266,7 @@ class Editor(ScrolledPanel):
         row.box.Bind(wx.EVT_LEFT_DOWN, self.on_box_click)
         row.box.Bind(wx.EVT_SET_FOCUS, self.on_focus)
         row.box.Bind(wx.EVT_KILL_FOCUS, self.on_focus_lost)
-        for kind in (wx.EVT_LEFT_UP, wx.EVT_KEY_UP):    # the selection is known only after these
+        for kind in (wx.EVT_LEFT_UP, wx.EVT_KEY_UP):  # the selection is known only after these
             row.box.Bind(kind, lambda event: (event.Skip(), wx.CallAfter(self.update_bar, row)))
         row.marker.Bind(wx.EVT_LEFT_DOWN, self.on_marker_click)
 
@@ -243,17 +274,18 @@ class Editor(ScrolledPanel):
         row = self.rows.pop(i)
         self.page.Detach(row)
         row.Hide()
-        wx.CallAfter(row.Destroy)    # the row may be inside its own key event right now
+        wx.CallAfter(row.Destroy)  # the row may be inside its own key event right now
 
     def place_rows(self):
         self.Layout()
-        self.FitInside()             # sets the scroll area to the total height
+        self.FitInside()  # sets the scroll area to the total height
 
     def on_size(self, event):
         event.Skip()
         room = self.room
         self.place_sides()
-        if self.room == room:    # only the height changed, or the scrollbar appeared: no need to measure the rows
+        # Only the height changed, or the scrollbar appeared: no need to measure the rows
+        if self.room == room:
             wx.CallAfter(lambda: self and self.Layout())
         else:
             wx.CallAfter(self.fit_all)
@@ -263,18 +295,21 @@ class Editor(ScrolledPanel):
 
         Space is always reserved for the scrollbar, so the rows keep their width when it appears.
         """
-        self.room = room = self.GetSize().width - wx.SystemSettings.GetMetric(wx.SYS_VSCROLL_X, self)
+        self.room = room = self.GetSize().width - wx.SystemSettings.GetMetric(
+            wx.SYS_VSCROLL_X, self
+        )
         side = (room - PAGE_WIDTH) // 2
         if self.look.wide:
-            side = min(side, WIDE_SIDE, room // 10)    # never wider than the normal margin
+            side = min(side, WIDE_SIDE, room // 10)  # never wider than the normal margin
         side = max(HANDLES_WIDTH, side)
-        self.left_space.AssignSpacer(side - HANDLES_WIDTH, 0)    # the handles are in the space to the left of the text
+        # The handles are in the space to the left of the text
+        self.left_space.AssignSpacer(side - HANDLES_WIDTH, 0)
         self.right_space.AssignSpacer(side + self.GetClientSize().width - room, 0)
         if self.head:
             self.head.set_left(side + EDGE)
 
     def fit_all(self):
-        if not self:                 # the window may have closed in the meantime
+        if not self:  # the window may have closed in the meantime
             return
         self.Layout()
         self.title.fit_height()
@@ -299,7 +334,9 @@ class Editor(ScrolledPanel):
 
     def scroll_to_cursor(self, box):
         """Scrolls the page if the cursor is outside the visible area."""
-        y = self.ScreenToClient(box.ClientToScreen(box.PositionToCoords(box.GetInsertionPoint()))).y
+        y = self.ScreenToClient(
+            box.ClientToScreen(box.PositionToCoords(box.GetInsertionPoint()))
+        ).y
         below = y + box.GetCharHeight() + px(12) - self.GetClientSize().height
         unit = self.GetScrollPixelsPerUnit()[1]
         if y < 0:
@@ -324,17 +361,22 @@ class Editor(ScrolledPanel):
     def on_focus(self, event):
         event.Skip()
         event.GetEventObject().show_hint(True)
-        wx.CallAfter(self.update_bar, event.GetEventObject().GetParent())    # so that it shows again after returning from the bar's menu
-        if self.selected:    # on returning to the window, Windows gives the focus to the box; the selection must continue
+        # So that it shows again after returning from the bar's menu
+        wx.CallAfter(self.update_bar, event.GetEventObject().GetParent())
+        # On returning to the window, Windows gives the focus to the box; the selection must
+        # continue
+        if self.selected:
             wx.CallAfter(self.keep_selection)
 
     def keep_selection(self):
-        if self and self.selected and self.GetTopLevelParent().IsActive():    # would loop forever while inactive
+        # Would loop forever while inactive
+        if self and self.selected and self.GetTopLevelParent().IsActive():
             self.take_focus()
 
     def take_focus(self):
         """Gives the keyboard to the editor itself instead of one of its text boxes."""
-        self.SetCanFocus(True)    # GTK does not let a window that has text boxes in it take the focus
+        # GTK does not let a window that has text boxes in it take the focus
+        self.SetCanFocus(True)
         self.SetFocusIgnoringChildren()
 
     def on_focus_lost(self, event):
@@ -356,7 +398,10 @@ class Editor(ScrolledPanel):
             event.Skip()
 
     def extend_selection(self, i):
-        """Shift+click: selects from the block with the cursor to the clicked one. False if it is the same block."""
+        """Shift+click: selects from the block with the cursor to the clicked one.
+
+        False if it is the same block.
+        """
         focused = [n for n, row in enumerate(self.rows) if row.box.HasFocus()]
         start = self.anchor if self.selected else focused[0] if focused else i
         if start == i:
@@ -374,7 +419,10 @@ class Editor(ScrolledPanel):
         self.on_change()
 
     def apply_to(self, first, last, cursor):
-        """Like apply, but the blocks stay selected if cursor is None (the key was pressed with blocks selected)."""
+        """Like apply, but the blocks stay selected if cursor is None.
+
+        That means the key was pressed with blocks selected.
+        """
         if cursor is not None:
             self.apply((first, cursor))
             return
@@ -397,9 +445,10 @@ class Editor(ScrolledPanel):
 
     def on_title(self, event):
         text = self.title.GetValue()
-        if text == self.shown_title:    # Windows also sends this event when the color or font changes
+        # Windows also sends this event when the color or font changes
+        if text == self.shown_title:
             return
-        if "\n" in text:    # pasted text may have several lines
+        if "\n" in text:  # pasted text may have several lines
             text = " ".join(text.split())
             self.title.ChangeValue(text)
             self.title.SetInsertionPointEnd()
@@ -447,15 +496,24 @@ class Editor(ScrolledPanel):
             self.sync()
             self.focus(*(place or mark))
             if mark:
-                self.next_style = (*mark, 0)    # plain text continues after the mark
-        elif typed and text[cursor - 1:cursor] == "/" and text[:cursor - 1][-1:] in ("", " ") and block.type != "code":
+                self.next_style = (*mark, 0)  # plain text continues after the mark
+        elif (
+            typed
+            and text[cursor - 1 : cursor] == "/"
+            and text[: cursor - 1][-1:] in ("", " ")
+            and block.type != "code"
+        ):
             self.open_menu(i, "/", cursor, self.find_commands)
         elif typed and self.pages and text[:cursor].endswith("[[") and block.type != "code":
             self.open_menu(i, "[[", cursor, self.find_pages)
         elif self.menu.IsShown():
             start = self.menu_place[1]
-            query = start + len(self.menu_prefix)    # where the searched text starts
-            if text[start:query] == self.menu_prefix and cursor >= query and text[query:query + 1] != " ":
+            query = start + len(self.menu_prefix)  # where the searched text starts
+            if (
+                text[start:query] == self.menu_prefix
+                and cursor >= query
+                and text[query : query + 1] != " "
+            ):
                 self.menu_place = (i, start, cursor)
                 self.menu.filter(text[query:cursor])
             else:
@@ -475,13 +533,16 @@ class Editor(ScrolledPanel):
         start, end = box.get_selected_range()
         block = self.document.blocks[i]
         length = len(block.text)
-        control, shift = event.GetModifiers() == wx.MOD_CONTROL, event.GetModifiers() == wx.MOD_SHIFT
+        control, shift = (
+            event.GetModifiers() == wx.MOD_CONTROL,
+            event.GetModifiers() == wx.MOD_SHIFT,
+        )
         if key == wx.WXK_TAB and block.type == "code" and not event.HasAnyModifiers():
             box.WriteText("    ")
         elif self.block_key(event, i, i, start):
             pass
         elif key in ENTER and event.ShiftDown():
-            box.WriteText("\n")    # Windows itself would insert \v instead of \n
+            box.WriteText("\n")  # Windows itself would insert \v instead of \n
         elif key in ENTER:
             self.apply(self.document.split(i, start, end))
         elif key == wx.WXK_BACK and start == end == 0:
@@ -490,36 +551,43 @@ class Editor(ScrolledPanel):
             self.apply_if(self.document.merge_down(i))
         elif key == wx.WXK_ESCAPE:
             self.select(i, i)
-        elif key in STEPS and not event.ControlDown() and self.on_edge_line(box, 0 if key == wx.WXK_UP else box.GetLastPosition()):
+        elif (
+            key in STEPS
+            and not event.ControlDown()
+            and self.on_edge_line(box, 0 if key == wx.WXK_UP else box.GetLastPosition())
+        ):
             self.leave_box(i, STEPS[key], event)
-        elif control and key == ord("A"):    # first the text of the block, on the second press all blocks
+        # First the text of the block, on the second press all blocks
+        elif control and key == ord("A"):
             box.SelectAll() if (start, end) != (0, length) else self.select(0, len(self.rows) - 1)
         elif (control and key == ord("V")) or (shift and key == wx.WXK_INSERT):
             self.paste_into_text(i)
-        elif (control and key in (ord("C"), ord("X"), wx.WXK_INSERT)) or (shift and key == wx.WXK_DELETE):
-            if start != end:    # the box copies the text, we keep its styles
+        elif (control and key in (ord("C"), ord("X"), wx.WXK_INSERT)) or (
+            shift and key == wx.WXK_DELETE
+        ):
+            if start != end:  # the box copies the text, we keep its styles
                 part = block.part(start, end)
                 self.copied = (part.text, [Block(text=part.text, styles=part.styles)])
             event.Skip()
         elif self.style_of(event):
             self.change_style(i, start, end, self.style_of(event))
         elif event.ControlDown() and not event.AltDown() and ord("A") <= key <= ord("Z"):
-            pass    # the box's own shortcuts (such as Ctrl+R to align right) are not used
+            pass  # the box's own shortcuts (such as Ctrl+R to align right) are not used
         else:
-            event.Skip()    # the text box handles the other keys
+            event.Skip()  # the text box handles the other keys
 
     def on_select_key(self, event):
         """Keys pressed while blocks are selected."""
         if not self.selected or is_altgr(event):
             event.Skip()
             return
-        if self.dragged:    # if blocks change while dragging, the wrong ones would be moved
+        if self.dragged:  # if blocks change while dragging, the wrong ones would be moved
             if event.GetKeyCode() == wx.WXK_ESCAPE:
                 self.end_drag()
             return
         first, last = self.selected
         key = event.GetKeyCode()
-        head = last if first == self.anchor else first    # the moving end of the selection
+        head = last if first == self.anchor else first  # the moving end of the selection
         control = event.GetModifiers() == wx.MOD_CONTROL
         if self.block_key(event, first, last, None):
             pass
@@ -536,7 +604,9 @@ class Editor(ScrolledPanel):
         elif key in (wx.WXK_BACK, wx.WXK_DELETE):
             self.apply(self.document.delete(first, last))
         elif self.style_of(event):
-            self.document.set_style(first, self.document.range_end(first, last) - 1, self.style_of(event))
+            self.document.set_style(
+                first, self.document.range_end(first, last) - 1, self.style_of(event)
+            )
             self.apply_to(first, last, None)
         elif control and key == ord("A"):
             self.select(0, len(self.rows) - 1)
@@ -554,11 +624,17 @@ class Editor(ScrolledPanel):
             event.Skip()
 
     def block_key(self, event, first, last, cursor):
-        """Block commands that work both while typing and with blocks selected. Returns True if the key is one."""
+        """Block commands that work both while typing and with blocks selected.
+
+        Returns True if the key is one.
+        """
         key = event.GetKeyCode()
         control, shift, alt = event.ControlDown(), event.ShiftDown(), event.AltDown()
         if control and key == ord("Z"):
-            self.redo() if shift else self.undo()
+            if shift:
+                self.redo()
+            else:
+                self.undo()
         elif control and key == ord("Y"):
             self.redo()
         elif control and shift and 0 < key < 128 and chr(key) in TYPE_KEYS:
@@ -596,7 +672,7 @@ class Editor(ScrolledPanel):
         block = self.document.blocks[i]
         if block.type == "code":
             return
-        if start == end:    # without a selection it applies to the next letter typed
+        if start == end:  # without a selection it applies to the next letter typed
             if self.next_style and self.next_style[:2] == (i, start):
                 value = self.next_style[2]
             else:
@@ -604,7 +680,7 @@ class Editor(ScrolledPanel):
             self.next_style = (i, start, value ^ style)
             return
         self.document.set_style(i, i, style, start, end)
-        self.sync()    # the cursor and the selection stay where they are
+        self.sync()  # the cursor and the selection stay where they are
         self.on_change()
 
     def apply_if(self, place):
@@ -612,11 +688,17 @@ class Editor(ScrolledPanel):
             self.apply(place)
 
     def on_edge_line(self, box, edge):
-        """Is the cursor on the same visible line as the position edge? (long text wraps onto several lines)"""
+        """Is the cursor on the same visible line as the position edge?
+
+        Long text wraps onto several lines.
+        """
         return box.PositionToCoords(box.GetInsertionPoint()).y == box.PositionToCoords(edge).y
 
     def leave_box(self, i, step, event):
-        """An arrow key on the first/last line of the box: goes to the next block; with Shift selects blocks."""
+        """An arrow key on the first/last line of the box: goes to the next block.
+
+        With Shift selects blocks.
+        """
         target = self.document.neighbor(i, step)
         if event.ShiftDown():
             self.select(i, i if target is None else target)
@@ -631,7 +713,8 @@ class Editor(ScrolledPanel):
             return
         box, target_box = self.rows[i].box, self.rows[target].box
         edge = target_box.GetLastPosition() if step == -1 else 0
-        x = box.PositionToCoords(box.GetInsertionPoint()).x    # the cursor keeps its horizontal position
+        # The cursor keeps its horizontal position
+        x = box.PositionToCoords(box.GetInsertionPoint()).x
         _, position = target_box.HitTestPos(wx.Point(x, target_box.PositionToCoords(edge).y))
         target_box.SetFocus()
         target_box.SetInsertionPoint(position)
@@ -639,7 +722,7 @@ class Editor(ScrolledPanel):
     # --- Clipboard ---
 
     def copy(self, first, last):
-        blocks = self.document.blocks[first:self.document.range_end(first, last)]
+        blocks = self.document.blocks[first : self.document.range_end(first, last)]
         level = min(block.indent for block in blocks)
         blocks = [replace(block, indent=block.indent - level) for block in blocks]
         text = blocks_to_markdown(blocks)
@@ -647,7 +730,11 @@ class Editor(ScrolledPanel):
         write_clipboard(text)
 
     def to_blocks(self, text):
-        """If the text on the clipboard is our own copy, uses the original blocks (keeps colors and toggle lists)."""
+        """The blocks to paste.
+
+        If the text on the clipboard is our own copy, uses the original blocks, which keeps colors
+        and toggle lists.
+        """
         copied_text, blocks = self.copied
         return blocks if blocks and text == copied_text else from_markdown(text)
 
@@ -671,7 +758,7 @@ class Editor(ScrolledPanel):
             return
         try:
             name = self.pages.images.add(data)
-        except ValueError as error:    # too large
+        except ValueError as error:  # too large
             show_error(self, f"Could not add the image: {error}")
             return
         self.apply(self.document.insert_atomic(i, Block("image", image=name)))
@@ -723,21 +810,38 @@ class Editor(ScrolledPanel):
         return find_items(query, ITEMS + PAGE_ITEMS if self.pages else ITEMS)
 
     def find_pages(self, query):
-        found = [(title or "Untitled", "page", str(page_id)) for page_id, title in self.pages.page_titles().items()
-                 if fold(query) in fold(title or "Untitled")]
+        found = [
+            (title or "Untitled", "page", str(page_id))
+            for page_id, title in self.pages.page_titles().items()
+            if fold(query) in fold(title or "Untitled")
+        ]
         return found + [("New page: " + (query or "Untitled"), "new_page", query)]
 
     def find_headings(self, query):
-        return [("    " * (int(block.type[1]) - 1) + block.text, "goto", str(i))
-                for i, block in self.document.headings() if fold(query) in fold(block.text)]
+        return [
+            ("    " * (int(block.type[1]) - 1) + block.text, "goto", str(i))
+            for i, block in self.document.headings()
+            if fold(query) in fold(block.text)
+        ]
 
     def open_link(self, i):
-        if self.pages:    # this row is deleted when the page changes; let the mouse event end first
+        # This row is deleted when the page changes; let the mouse event end first
+        if self.pages:
             wx.CallAfter(self.pages.open_page, self.document.blocks[i].page)
 
     def open_backlinks(self):
-        show_menu(self, [(title.strip() or "Untitled", lambda page_id=page_id: self.pages.open_page(page_id), "page")
-                         for page_id, title in self.pages.backlinks()], self.links.ClientToScreen((0, px(32))))
+        show_menu(
+            self,
+            [
+                (
+                    title.strip() or "Untitled",
+                    lambda page_id=page_id: self.pages.open_page(page_id),
+                    "page",
+                )
+                for page_id, title in self.pages.backlinks()
+            ],
+            self.links.ClientToScreen((0, px(32))),
+        )
 
     def menu_key(self, key):
         """Handles the key and returns True if it belongs to the menu."""
@@ -754,7 +858,8 @@ class Editor(ScrolledPanel):
     def pick_from_menu(self, kind, value):
         i, slash, end = self.menu_place
         text = self.document.blocks[i].text
-        self.document.set_text(i, text[:slash] + text[end:], slash)    # the "/heading" text is deleted
+        # The "/heading" text is deleted
+        self.document.set_text(i, text[:slash] + text[end:], slash)
         if kind == "new_page":
             kind, value = "page", str(self.pages.create_page(value))
         if value == "image":
@@ -763,8 +868,15 @@ class Editor(ScrolledPanel):
                 self.apply((i, slash))
                 return
         if kind in ("page", "insert") or value == "divider":
-            new = (Block("page", "Untitled", page=int(value)) if kind == "page" else Block("divider") if value == "divider"
-                   else Block("table", NEW) if value == "table" else Block("image", image=picked))
+            new = (
+                Block("page", "Untitled", page=int(value))
+                if kind == "page"
+                else Block("divider")
+                if value == "divider"
+                else Block("table", NEW)
+                if value == "table"
+                else Block("image", image=picked)
+            )
             place = self.document.insert_atomic(i, new)
             self.apply(place)
             if value == "table":
@@ -774,7 +886,7 @@ class Editor(ScrolledPanel):
             self.document.reveal(int(value))
             self.apply((int(value), 0))
             return
-        if kind in ("link", "outline"):    # these commands open a second menu
+        if kind in ("link", "outline"):  # these commands open a second menu
             self.apply((i, slash))
             if kind == "outline":
                 self.open_menu(i, "", slash, self.find_headings)
@@ -792,7 +904,7 @@ class Editor(ScrolledPanel):
 
     def update_bar(self, row):
         """Shows the bar above the selected text in the box, if there is any."""
-        if not self or row not in self.rows:    # the row may have been deleted in the meantime
+        if not self or row not in self.rows:  # the row may have been deleted in the meantime
             return
         block = self.document.blocks[self.rows.index(row)]
         start, end = row.box.get_selected_range()
@@ -827,15 +939,24 @@ class Editor(ScrolledPanel):
             self.sync()
             self.on_change()
 
-        show_menu(self, color_items(letter_color(self.document.blocks[i].styles, start), set_color), point)
+        show_menu(
+            self,
+            color_items(letter_color(self.document.blocks[i].styles, start), set_color),
+            point,
+        )
 
     # --- Mouse ---
 
     def on_plus(self, event):
-        """Opens an empty block below and shows the "/" menu; uses the block itself if it is empty."""
+        """Opens an empty block below and shows the "/" menu.
+
+        Uses the block itself if it is empty.
+        """
         i = self.rows.index(event.GetEventObject().GetParent())
         block = self.document.blocks[i]
-        place = (i, 0) if block.type == "text" and not block.text else self.document.insert_after(i)
+        place = (
+            (i, 0) if block.type == "text" and not block.text else self.document.insert_after(i)
+        )
         self.apply(place)
         self.rows[place[0]].box.WriteText("/")
 
@@ -848,7 +969,8 @@ class Editor(ScrolledPanel):
             block, marker = self.document.blocks[i], event.GetEventObject()
 
             def change(icon):
-                if self.document.blocks[i:i + 1] == [block]:    # it may have been deleted while the window was open
+                # It may have been deleted while the window was open
+                if self.document.blocks[i : i + 1] == [block]:
                     self.document.set_icon(i, icon)
                     self.apply((i, len(block.text)))
 
@@ -859,11 +981,15 @@ class Editor(ScrolledPanel):
             link = event.GetEventObject().GetRange(event.GetURLStart(), event.GetURLEnd())
             if link.startswith("www."):
                 link = "https://" + link
-            if link.startswith(("http://", "https://")):    # links such as file: could run a program
+            # Links such as file: could run a program
+            if link.startswith(("http://", "https://")):
                 wx.LaunchDefaultBrowser(link)
 
     def on_empty_click(self, event):
-        """Clicking the space below the blocks goes to the last block; the space at the sides does nothing."""
+        """Clicking the space below the blocks goes to the last block.
+
+        The space at the sides does nothing.
+        """
         if self.rows and event.GetPosition().y > self.page_bottom():
             i = len(self.rows) - 1
             self.focus(i, len(self.document.blocks[i].text))
@@ -875,24 +1001,32 @@ class Editor(ScrolledPanel):
         if not self.selected or not self.selected[0] <= i <= self.selected[1]:
             self.select(i, i)
         self.dragged = self.selected
-        self.drag_y = self.ScreenToClient(event.GetEventObject().ClientToScreen(event.GetPosition())).y
-        self.CaptureMouse()    # events keep coming even when the mouse leaves the editor
+        self.drag_y = self.ScreenToClient(
+            event.GetEventObject().ClientToScreen(event.GetPosition())
+        ).y
+        self.CaptureMouse()  # events keep coming even when the mouse leaves the editor
 
     def on_drag(self, event):
         if not self.dragged:
             return
         y = event.GetPosition().y
-        if not self.drop_line.IsShown() and abs(y - self.drag_y) < 4:    # a shaking hand while clicking does not count as dragging
+        # A shaking hand while clicking does not count as dragging
+        if not self.drop_line.IsShown() and abs(y - self.drag_y) < 4:
             return
-        if y < px(20) or y > self.GetClientSize().height - px(20):    # the page scrolls at the edges
+        # The page scrolls at the edges
+        if y < px(20) or y > self.GetClientSize().height - px(20):
             self.Scroll(-1, self.GetViewStart()[1] + (-1 if y < px(20) else 1))
         gap = self.gap_at(y)
         if gap < len(self.rows):
             line_y = self.rows[gap].GetPosition().y - 2
         else:
             line_y = self.page_bottom()
-        self.drop_line.SetSize(self.rows[0].GetPosition().x + HANDLES_WIDTH, line_y,
-                               self.rows[0].GetSize().width - HANDLES_WIDTH, 3)
+        self.drop_line.SetSize(
+            self.rows[0].GetPosition().x + HANDLES_WIDTH,
+            line_y,
+            self.rows[0].GetSize().width - HANDLES_WIDTH,
+            3,
+        )
         self.drop_line.Show()
         self.drop_line.Raise()
 
@@ -936,9 +1070,15 @@ class Editor(ScrolledPanel):
             self.apply_to(first, last, None)
 
         block = self.document.blocks[first]
-        return block_items(block.type, block.color, self.document.count(first, last), set_type, set_color,
-                           lambda: self.apply_to(*self.document.duplicate(first, last), None),
-                           lambda: self.apply(self.document.delete(first, last)))
+        return block_items(
+            block.type,
+            block.color,
+            self.document.count(first, last),
+            set_type,
+            set_color,
+            lambda: self.apply_to(*self.document.duplicate(first, last), None),
+            lambda: self.apply(self.document.delete(first, last)),
+        )
 
 
 def read_clipboard():
@@ -954,10 +1094,16 @@ def read_clipboard_picture():
     data = wx.BitmapDataObject()
     if not wx.TheClipboard.Open():
         return None
-    found = wx.TheClipboard.IsSupported(wx.DataFormat(wx.DF_BITMAP)) and wx.TheClipboard.GetData(data)
+    found = wx.TheClipboard.IsSupported(wx.DataFormat(wx.DF_BITMAP)) and wx.TheClipboard.GetData(
+        data
+    )
     wx.TheClipboard.Close()
     stream = io.BytesIO()
-    return stream.getvalue() if found and data.GetBitmap().ConvertToImage().SaveFile(stream, wx.BITMAP_TYPE_PNG) else None
+    return (
+        stream.getvalue()
+        if found and data.GetBitmap().ConvertToImage().SaveFile(stream, wx.BITMAP_TYPE_PNG)
+        else None
+    )
 
 
 def write_clipboard(text):
@@ -971,7 +1117,11 @@ def sample_blocks():
         Block("h1", "Python project"),
         Block("text", "This page is for trying the editor by itself. Type / on an empty line."),
         Block("callout", "Esc selects the block, Tab indents it."),
-        Block("text", "Bold, italic, code. https://python.org", styles="1111" + "00" + "222222" + "00" + "gggg" + "0" * 20),
+        Block(
+            "text",
+            "Bold, italic, code. https://python.org",
+            styles="1111" + "00" + "222222" + "00" + "gggg" + "0" * 20,
+        ),
         Block("h2", "Tasks"),
         Block("todo", "Decide the scope", True),
         Block("todo", "Finish the editor"),
@@ -991,7 +1141,11 @@ def sample_blocks():
 if __name__ == "__main__":
     # py -m ui.editor       sample page
     # py -m ui.editor 200   page with 200 blocks
-    blocks = [Block("text", f"Block {n + 1}") for n in range(int(sys.argv[1]))] if len(sys.argv) > 1 else sample_blocks()
+    blocks = (
+        [Block("text", f"Block {n + 1}") for n in range(int(sys.argv[1]))]
+        if len(sys.argv) > 1
+        else sample_blocks()
+    )
     app = wx.App()
     frame = wx.Frame(None, title="Editor", size=(800, 800))
     editor = Editor(frame, on_change=lambda: None)

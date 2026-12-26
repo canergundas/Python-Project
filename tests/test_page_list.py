@@ -1,4 +1,5 @@
 """Tests the page list in a real window outside the screen by sending mouse and key events."""
+
 import unittest
 
 import wx
@@ -9,8 +10,13 @@ from ui.theme import GAP, ROW_HEIGHT
 app = wx.GetApp() or wx.App()
 
 # Alpha (1) > Beta (2) > Gamma (3); Delta (4); Epsilon (5)
-PAGES = [(1, None, "Alpha", None), (2, 1, "Beta", None), (3, 2, "Gamma", None), (4, None, "Delta", None),
-         (5, None, "Epsilon", None)]
+PAGES = [
+    (1, None, "Alpha", None),
+    (2, 1, "Beta", None),
+    (3, 2, "Gamma", None),
+    (4, None, "Delta", None),
+    (5, None, "Epsilon", None),
+]
 
 
 class Actions:
@@ -65,7 +71,9 @@ class PageListTest(unittest.TestCase):
         self.open(1, 2)
         self.assertEqual(self.titles(), [PRIVATE, "Alpha", "Beta", "Gamma", "Delta", "Epsilon"])
         self.assertEqual([row.depth for row in self.list.rows], [0, 0, 1, 2, 0, 0])
-        self.assertEqual([row.icon for row in self.list.rows if row.id in (1, 4)], ["page", "database"])
+        self.assertEqual(
+            [row.icon for row in self.list.rows if row.id in (1, 4)], ["page", "database"]
+        )
 
     def test_favorites(self):
         self.list.show_pages(PAGES, [(3, "Gamma")], set(), {})
@@ -89,7 +97,10 @@ class PageListTest(unittest.TestCase):
         self.click(1, width - GAP - 5)
         self.click(1, width - GAP - BUTTON - 5)
         self.click(0, width - GAP - 5)
-        self.assertEqual(self.actions.calls, [("open_page", 1), ("add_page", 1), ("page_menu", 1), ("add_page", None)])
+        self.assertEqual(
+            self.actions.calls,
+            [("open_page", 1), ("add_page", 1), ("page_menu", 1), ("add_page", None)],
+        )
         self.list.open = {(PRIVATE, None)}
         self.list.build()
         self.click(1, arrow)
@@ -102,25 +113,28 @@ class PageListTest(unittest.TestCase):
         self.assertEqual(self.titles(), [PRIVATE])
 
     def test_database_rows_are_hidden(self):
-        self.list.show_pages(PAGES + [(6, 4, "Row", None), (7, 6, "Inside the row", None)], [], {4}, {})
+        self.list.show_pages(
+            PAGES + [(6, 4, "Row", None), (7, 6, "Inside the row", None)], [], {4}, {}
+        )
         self.open(4)
         self.assertNotIn("Row", self.titles())
-        self.assertEqual(self.list.part_at(2, self.list.arrow_x(self.list.rows[2])), "")    # no arrow
+        # No arrow
+        self.assertEqual(self.list.part_at(2, self.list.arrow_x(self.list.rows[2])), "")
         self.list.show_current(7)
         self.assertEqual(self.list.rows[self.list.GetSelection()].id, 4)
 
     def test_drag(self):
-        self.drag(3, 1)          # Epsilon into Alpha
-        self.drag(3, 1, y=3)     # before Alpha
+        self.drag(3, 1)  # Epsilon into Alpha
+        self.drag(3, 1, y=3)  # before Alpha
         self.assertEqual(self.actions.calls[0], ("move_page", 5, 1))
         self.assertEqual(self.actions.calls[1], ("move_page", 5, None, 1))
-        self.drag(1, 10)         # into the space below the list
+        self.drag(1, 10)  # into the space below the list
         self.assertEqual(self.actions.calls[2], ("move_page", 1, None))
 
     def test_drag_not_allowed(self):
         self.open(1, 2)
-        self.drag(1, 1, y=ROW_HEIGHT - 1)    # itself
-        self.drag(1, 3)                      # its own subpage
+        self.drag(1, 1, y=ROW_HEIGHT - 1)  # itself
+        self.drag(1, 3)  # its own subpage
         self.assertEqual([call for call in self.actions.calls if call[0] == "move_page"], [])
         self.assertFalse(self.list.HasCapture())
 
@@ -139,7 +153,7 @@ class PageListTest(unittest.TestCase):
         self.press(wx.WXK_RETURN)
         self.press(wx.WXK_DELETE)
         self.assertEqual(self.actions.calls, [("open_page", 2), ("delete_page", 2, True)])
-        self.press(wx.WXK_LEFT)    # on a closed page, goes to the parent
+        self.press(wx.WXK_LEFT)  # on a closed page, goes to the parent
         self.assertEqual(self.list.GetSelection(), 1)
         self.press(wx.WXK_LEFT)
         self.assertNotIn("Beta", self.titles())

@@ -1,11 +1,13 @@
 import ctypes
 import sqlite3
 import sys
+from contextlib import suppress
 from pathlib import Path
 
 import wx
 
-if sys.platform == "win32":    # keeps text sharp at scales such as 125%; must be set before ui/theme.py reads the scale
+# Keeps text sharp at scales such as 125%; must be set before ui/theme.py reads the scale
+if sys.platform == "win32":
     ctypes.windll.shcore.SetProcessDpiAwareness(1)
 
 from core.backup import daily_backup
@@ -23,13 +25,12 @@ def main():
     db_path.parent.mkdir(parents=True, exist_ok=True)
 
     store = Store(str(db_path))
-    try:
+    with suppress(OSError, sqlite3.Error):  # the disk may be full; the notes must still open
         daily_backup(store.db, db_path.with_name(db_path.stem + "-backup"))
-    except (OSError, sqlite3.Error):    # the disk may be full; the notes must still open
-        pass
     app = wx.App()
     app.SetAppName("Notion Clone")
-    # For the parts Windows draws (scrollbar, file dialog); must be set before the window is created
+    # For the parts Windows draws (scrollbar, file dialog); must be set before the window is
+    # created
     light = Settings(store.db).get("theme", "dark") == "light"
     app.SetAppearance(app.Appearance.Light if light else app.Appearance.Dark)
     frame = MainFrame(store)

@@ -1,26 +1,31 @@
 """Text styles: bold, italic, underline, strikethrough, code.
 
-The style of a block is a text as long as the block's own text: the style of each letter is one digit.
-The digit is the sum of the styles (bold 1 + italic 2 = "3"). It also holds the letter's color: 32 times
-the position of the color is added. When a text is split or joined, its style is split or joined at the
-same place. A text without any style has an empty style text.
+The style of a block is a text as long as the block's own text: the style of each letter is one
+digit. The digit is the sum of the styles (bold 1 + italic 2 = "3"). It also holds the letter's
+color: 32 times the position of the color is added. When a text is split or joined, its style is
+split or joined at the same place. A text without any style has an empty style text.
 """
+
 import re
+from functools import partial
 from itertools import groupby
 
 BOLD, ITALIC, UNDERLINE, STRIKE, CODE = 1, 2, 4, 8, 16
-ALL = 32    # the sum of the styles is smaller than this
+ALL = 32  # the sum of the styles is smaller than this
 COLORS = ["", "gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"]
 COLORS += [color + "_back" for color in COLORS[1:]]
-DIGITS = "0123456789abcdefghijklmnopqrstuv"    # 32 sums without a color, the rest for the colors
+DIGITS = "0123456789abcdefghijklmnopqrstuv"  # 32 sums without a color, the rest for the colors
 DIGITS += "".join(chr(0x100 + n) for n in range(ALL * (len(COLORS) - 1)))
-MARKS = [("**", BOLD), ("~~", STRIKE), ("~", STRIKE), ("*", ITALIC), ("`", CODE)]    # the longer one first
+# The longer one first
+MARKS = [("**", BOLD), ("~~", STRIKE), ("~", STRIKE), ("*", ITALIC), ("`", CODE)]
 INLINE = re.compile(
     r"\\(?P<plain>[\\*~`])"
     r"|`(?P<code>[^`]+)`"
     r"|\*\*(?=\S)(?P<bold>.+?)(?<=\S)\*\*(?!\*)"
     r"|~~(?=\S)(?P<strike>.+?)(?<=\S)~~"
-    r"|\*(?=[^\s*])(?P<italic>.+?)(?<=[^\s*])\*", re.DOTALL)
+    r"|\*(?=[^\s*])(?P<italic>.+?)(?<=[^\s*])\*",
+    re.DOTALL,
+)
 
 
 def fill(text, styles):
@@ -57,21 +62,24 @@ def letter_color(styles, i):
 
 
 def follow_text(old, styles, new, cursor):
-    """Adjusts the styles after the text changed from old to new. cursor is its position after the change.
+    """Adjusts the styles after the text changed from old to new.
 
-    Inserted letters take the style of the letter to their left; letters typed over a selection take its style.
+    cursor is its position after the change.
+
+    Inserted letters take the style of the letter to their left; letters typed over a selection
+    take its style.
     """
     if not styles:
         return ""
-    end = 0                                      # number of unchanged letters after the cursor
+    end = 0  # number of unchanged letters after the cursor
     while end < min(len(old), len(new) - cursor) and old[-1 - end] == new[-1 - end]:
         end += 1
-    start = 0                                    # number of unchanged letters at the start
+    start = 0  # number of unchanged letters at the start
     while start < min(len(old), len(new)) - end and old[start] == new[start]:
         start += 1
     replaced = len(old) - end > start
     model = styles[start] if replaced else styles[start - 1] if start else "0"
-    return clean(styles[:start] + model * (len(new) - start - end) + styles[len(old) - end:])
+    return clean(styles[:start] + model * (len(new) - start - end) + styles[len(old) - end :])
 
 
 def runs(styles):
@@ -84,26 +92,37 @@ def runs(styles):
 
 
 def find_mark(text, cursor):
-    """The mark that was just closed to the left of the cursor, such as **bold**: (start, mark, style)."""
+    """The mark such as **bold** that was just closed left of the cursor: (start, mark, style)."""
     for mark, style in MARKS:
         close = cursor - len(mark)
         if text[:cursor].endswith(mark):
             start = text.rfind(mark, 0, max(close, 0))
-            inside = text[start + len(mark):close]
-            if start >= 0 and inside and inside == inside.strip() and text[start - 1:start] != mark[0] and inside[0] != mark[0]:
+            inside = text[start + len(mark) : close]
+            if (
+                start >= 0
+                and inside
+                and inside == inside.strip()
+                and text[start - 1 : start] != mark[0]
+                and inside[0] != mark[0]
+            ):
                 return start, mark, style
     return None
 
 
 def to_inline(text, styles):
-    """Converts styled text to Markdown. Underline and color do not exist in Markdown and are skipped."""
+    """Converts styled text to Markdown.
+
+    Underline and color do not exist in Markdown and are skipped.
+    """
     styles = change_color(text, styles, 0, len(text), "")
     for style in (BOLD, ITALIC, STRIKE):
         styles = trim_spaces(text, styles, style)
-    # Markdown cannot write some styles next to each other; then italic is dropped first, then strikethrough.
+    # Markdown cannot write some styles next to each other; then italic is dropped first, then
+    # strikethrough.
     for dropped in (UNDERLINE, UNDERLINE | ITALIC, UNDERLINE | ITALIC | STRIKE):
         kept = change_style(text, styles, 0, len(text), dropped, False)
-        for escape in (False, True):    # letters such as * are protected with \ only when they would be read as a style
+        # Letters such as * are protected with \ only when they would be read as a style
+        for escape in (False, True):
             result = add_marks(text, kept, escape)
             if from_inline(result) == (text, kept):
                 return result
@@ -111,34 +130,45 @@ def to_inline(text, styles):
 
 
 def trim_spaces(text, styles, style):
-    """Removes the style from the spaces at both ends of a styled part: in Markdown "**a **" is not bold."""
+    """Removes the style from the spaces at both ends of a styled part.
+
+    In Markdown "**a **" is not bold.
+    """
     for order, neighbor in ((range(len(text)), -1), (reversed(range(len(text))), 1)):
         for i in order:
             beside = i + neighbor
-            outside = not 0 <= beside < len(text) or not has_style(text, styles, beside, beside + 1, style)
+            outside = not 0 <= beside < len(text) or not has_style(
+                text, styles, beside, beside + 1, style
+            )
             if text[i].isspace() and outside:
                 styles = change_style(text, styles, i, i + 1, style, False)
     return styles
+
+
+def style_length(parts, style):
+    """For how many of the parts the style continues.
+
+    The longest opens outermost, code is always innermost.
+    """
+    following = [bool(value & style) for _, _, value in parts] + [False]
+    return -1 if style == CODE else following.index(False)
 
 
 def add_marks(text, styles, escape):
     marks = {BOLD: "**", ITALIC: "*", STRIKE: "~~", CODE: "`"}
     parts = list(runs(fill(text, styles)))
     result = ""
-    active = []    # open styles, from the outside in
+    active = []  # open styles, from the outside in
     for n, (start, end, value) in enumerate(parts):
-        def length(style):
-            """For how many parts the style continues; the longest opens outermost, code is always innermost."""
-            following = [bool(part[2] & style) for part in parts[n:]] + [False]
-            return -1 if style == CODE else following.index(False)
-
         new = [style for style in marks if value & style and style not in active]
-        while active and (any(not value & style for style in active) or (new and active[-1] == CODE)):
+        while active and (
+            any(not value & style for style in active) or (new and active[-1] == CODE)
+        ):
             style = active.pop()
             result += marks[style]
             if value & style:
                 new.append(style)
-        for style in sorted(new, key=length, reverse=True):
+        for style in sorted(new, key=partial(style_length, parts[n:]), reverse=True):
             active.append(style)
             result += marks[style]
         part = text[start:end]
@@ -156,13 +186,15 @@ def read_inline(line, outer):
     text = styles = ""
     place = 0
     for match in INLINE.finditer(line):
-        before = line[place:match.start()]
+        before = line[place : match.start()]
         kind, inside = match.lastgroup, match[match.lastgroup]
         if kind in ("plain", "code"):
             value = outer | CODE if kind == "code" else outer
             inner, inner_styles = inside, DIGITS[value] * len(inside)
         else:
-            inner, inner_styles = read_inline(inside, outer | {"bold": BOLD, "strike": STRIKE, "italic": ITALIC}[kind])
+            inner, inner_styles = read_inline(
+                inside, outer | {"bold": BOLD, "strike": STRIKE, "italic": ITALIC}[kind]
+            )
         text += before + inner
         styles += DIGITS[outer] * len(before) + inner_styles
         place = match.end()

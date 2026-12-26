@@ -1,13 +1,14 @@
 """The image block: its width is changed by dragging the right edge."""
+
 import wx
-from ui.theme import px
 
 from ui.pictures import read_image
+from ui.theme import px
 from ui.widgets import draw_round, draw_text, ui_font
 
-EDGE = px(14)                   # the part of the right edge that can be grabbed
-SMALLEST = 10               # percent
-MISSING = (px(300), px(60))         # the box in place of an image whose file cannot be found
+EDGE = px(14)  # the part of the right edge that can be grabbed
+SMALLEST = 10  # percent
+MISSING = (px(300), px(60))  # the box in place of an image whose file cannot be found
 
 
 class Picture(wx.Panel):
@@ -15,7 +16,8 @@ class Picture(wx.Panel):
         super().__init__(row)
         self.row, self.editor = row, row.GetParent()
         self.block = self.image = self.bitmap = None
-        self.percent = 0        # visible width as a percentage of the page; 0: the image's own size
+        # Visible width as a percentage of the page; 0: the image's own size
+        self.percent = 0
         self.selected = self.hovered = False
         self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
         self.Bind(wx.EVT_PAINT, self.on_paint)
@@ -29,7 +31,10 @@ class Picture(wx.Panel):
     def show(self, block, theme, back, font):
         if self.block is None or block.image != self.block.image:
             images = self.editor.pages and self.editor.pages.images
-            self.image, self.bitmap = read_image(images.load(block.image)) if images else None, None
+            self.image, self.bitmap = (
+                read_image(images.load(block.image)) if images else None,
+                None,
+            )
         self.block, self.theme, self.percent = block, theme, block.size
         self.selected = back == theme["select"]
         self.SetBackgroundColour(back)
@@ -40,7 +45,9 @@ class Picture(wx.Panel):
         room = self.row.content_width()
         if not self.image:
             return MISSING
-        width = round(room * self.percent / 100) if self.percent else min(self.image.GetWidth(), room)
+        width = (
+            round(room * self.percent / 100) if self.percent else min(self.image.GetWidth(), room)
+        )
         width = max(min(width, room), 1)
         return width, max(round(self.image.GetHeight() * width / self.image.GetWidth()), 1)
 
@@ -57,7 +64,9 @@ class Picture(wx.Panel):
         dc.Clear()
         width, height = self.size()
         if not self.image:
-            draw_round(dc, wx.Rect(0, 0, width, height), px(6), self.theme["code"], self.theme["line"])
+            draw_round(
+                dc, wx.Rect(0, 0, width, height), px(6), self.theme["code"], self.theme["line"]
+            )
             dc.SetFont(ui_font())
             dc.SetTextForeground(self.theme["faint"])
             draw_text(dc, "Image not found", wx.Rect(px(16), 0, width - px(32), height))
@@ -69,8 +78,19 @@ class Picture(wx.Panel):
             dc.SetPen(wx.Pen(self.theme["accent"], 2))
             dc.SetBrush(wx.TRANSPARENT_BRUSH)
             dc.DrawRectangle(1, 1, width - 1, height - 1)
-        if self.hovered or self.HasCapture():    # the bar that shows where to drag
-            draw_round(dc, wx.Rect(width - px(10), max(height // 2 - px(24), 2), px(6), min(px(48), height - px(4))), 3, "white", self.theme["faint"])
+        if self.hovered or self.HasCapture():  # the bar that shows where to drag
+            draw_round(
+                dc,
+                wx.Rect(
+                    width - px(10),
+                    max(height // 2 - px(24), 2),
+                    px(6),
+                    min(px(48), height - px(4)),
+                ),
+                3,
+                "white",
+                self.theme["faint"],
+            )
 
     # --- Mouse ---
 
@@ -92,7 +112,11 @@ class Picture(wx.Panel):
     def on_motion(self, event):
         x = event.GetPosition().x
         self.set_hovered(x < self.size()[0])
-        self.SetCursor(wx.Cursor(wx.CURSOR_SIZEWE if self.on_edge(x) or self.HasCapture() else wx.CURSOR_ARROW))
+        self.SetCursor(
+            wx.Cursor(
+                wx.CURSOR_SIZEWE if self.on_edge(x) or self.HasCapture() else wx.CURSOR_ARROW
+            )
+        )
         if self.HasCapture():
             self.percent = min(max(round(100 * x / self.row.content_width()), SMALLEST), 100)
             if self.fit_height():

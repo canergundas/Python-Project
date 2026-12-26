@@ -1,4 +1,5 @@
-"""The version history window: choose a version on the right, preview it on the left, and restore it."""
+"""The version history window: choose a version, preview it and restore it."""
+
 import wx
 
 from core.document import Document
@@ -12,7 +13,7 @@ LIST_WIDTH = px(240)
 
 class HistoryDialog(wx.Dialog):
     def __init__(self, parent, history, page_id, pages=None):
-        """pages: the window given to the editor, so that the preview shows images and link titles."""
+        """pages is given to the editor, so that the preview shows images and link titles."""
         super().__init__(parent, title="Version history", size=(px(1080), px(680)))
         color_title_bar(self)
         self.history = history
@@ -75,7 +76,7 @@ class HistoryDialog(wx.Dialog):
         self.preview.show(Document(self.chosen_blocks()))
 
     def on_key(self, event):
-        if event.GetKeyCode() == wx.WXK_ESCAPE:    # for Esc, wx looks only for a wx.Button
+        if event.GetKeyCode() == wx.WXK_ESCAPE:  # for Esc, wx looks only for a wx.Button
             self.close.click()
         else:
             event.Skip()

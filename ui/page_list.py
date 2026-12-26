@@ -1,24 +1,25 @@
 """The page list in the sidebar: sections, nested pages and the buttons shown on hover."""
+
 from dataclasses import dataclass
 
 import wx
 
-from ui.theme import THEME as theme
 from ui.theme import GAP, ROW_HEIGHT, color_scrollbar, px
+from ui.theme import THEME as theme
 from ui.widgets import draw_icon, draw_round, draw_text, ui_font
 
 FAVORITES, PRIVATE = "Favorites", "Private"
-INDENT = px(12)          # each nested page starts this much further right
-BUTTON = px(24)          # width of the "⋯", the "+" and the arrow
-DRAG_START = 5       # moving the mouse this many pixels turns a click into dragging
+INDENT = px(12)  # each nested page starts this much further right
+BUTTON = px(24)  # width of the "⋯", the "+" and the arrow
+DRAG_START = 5  # moving the mouse this many pixels turns a click into dragging
 ENTER = (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
 
 
 @dataclass
 class Row:
-    kind: str        # "section", "page", or "empty" below a page that is open but has no subpages
+    kind: str  # "section", "page", or "empty" below a page that is open but has no subpages
     section: str
-    id: int = None   # None in a section heading
+    id: int = None  # None in a section heading
     title: str = ""
     depth: int = 0
     icon: str = "page"
@@ -30,17 +31,17 @@ class Row:
 
 class PageList(wx.VListBox):
     def __init__(self, parent, actions):
-        """actions: an object with open_page, add_page, rename_page, delete_page, move_page and page_menu."""
+        """actions has open_page, add_page, rename_page, delete_page, move_page and page_menu."""
         super().__init__(parent, style=wx.BORDER_NONE | wx.WANTS_CHARS)
         self.actions = actions
         self.rows = []
-        self.open = {(FAVORITES, None), (PRIVATE, None)}    # keys of the open sections and pages
-        self.current = None        # the page open on the right
+        self.open = {(FAVORITES, None), (PRIVATE, None)}  # keys of the open sections and pages
+        self.current = None  # the page open on the right
         self.hovered = wx.NOT_FOUND
-        self.pressed = None        # the (position, point) pressed with the mouse
+        self.pressed = None  # the (position, point) pressed with the mouse
         self.dragging = False
-        self.drop = None           # where it would be dropped: (position, before it?)
-        self.title_box = None      # text box of the row being renamed
+        self.drop = None  # where it would be dropped: (position, before it?)
+        self.title_box = None  # text box of the row being renamed
         self.show_pages([], [], set(), {})
         self.SetBackgroundColour(theme["side"])
         color_scrollbar(self, theme)
@@ -58,8 +59,11 @@ class PageList(wx.VListBox):
     # --- Rows ---
 
     def show_pages(self, pages, favorites, databases, icons):
-        """pages: Store.pages(); favorites: Store.favorites(); databases: ids of the pages that are databases;
-        icons: {id: emoji}, the pages that have an icon."""
+        """pages: Store.pages().
+
+        favorites: Store.favorites(); databases: ids of the pages that are databases; icons: {id:
+        emoji}, the pages that have an icon.
+        """
         self.titles = {page_id: title for page_id, _, title, _ in pages}
         self.parents = {page_id: parent for page_id, parent, _, _ in pages}
         self.children = {}
@@ -85,8 +89,11 @@ class PageList(wx.VListBox):
 
     def add_rows(self, section, ids, depth):
         for page_id in ids:
-            self.rows.append(Row("page", section, page_id, self.titles[page_id], depth, self.icon(page_id)))
-            if (section, page_id) in self.open and page_id not in self.databases:    # the rows of a database are not in the list
+            self.rows.append(
+                Row("page", section, page_id, self.titles[page_id], depth, self.icon(page_id))
+            )
+            # The rows of a database are not in the list
+            if (section, page_id) in self.open and page_id not in self.databases:
                 if page_id in self.children:
                     self.add_rows(section, self.children[page_id], depth + 1)
                 else:
@@ -107,8 +114,13 @@ class PageList(wx.VListBox):
         return found
 
     def show_current(self, page_id):
-        """Marks the open page and opens its parents if they are closed. For a database row, marks the database."""
-        page_id = next((parent for parent in self.path(page_id) if parent in self.databases), page_id)
+        """Marks the open page and opens its parents if they are closed.
+
+        For a database row, marks the database.
+        """
+        page_id = next(
+            (parent for parent in self.path(page_id) if parent in self.databases), page_id
+        )
         self.current = page_id
         self.open.update((PRIVATE, parent) for parent in self.path(page_id)[:-1])
         self.build()
@@ -122,7 +134,7 @@ class PageList(wx.VListBox):
         self.build()
 
     def toggle(self, row):
-        self.open ^= {row.key}    # removes it if present, adds it otherwise
+        self.open ^= {row.key}  # removes it if present, adds it otherwise
         self.build()
 
     # --- Drawing ---
@@ -131,7 +143,7 @@ class PageList(wx.VListBox):
         return ROW_HEIGHT
 
     def OnDrawBackground(self, dc, rect, n):
-        pass    # OnDrawItem draws the background
+        pass  # OnDrawItem draws the background
 
     def OnDrawItem(self, dc, rect, n):
         row = self.rows[n]
@@ -153,12 +165,22 @@ class PageList(wx.VListBox):
                 right -= BUTTON
                 draw_icon(dc, name, wx.Rect(right, box.y, BUTTON, box.height), theme["faint"])
         if row.kind == "page":
-            name = row.icon if not lit or row.id in self.databases else "down" if row.key in self.open else "right"
+            name = (
+                row.icon
+                if not lit or row.id in self.databases
+                else "down"
+                if row.key in self.open
+                else "right"
+            )
             draw_icon(dc, name, wx.Rect(x, box.y, BUTTON, box.height), theme["faint"])
         if row.kind != "section":
             x += BUTTON + px(4)
         dc.SetFont(ui_font(9, 500) if row.kind == "section" else ui_font(weight=500))
-        dc.SetTextForeground(theme["side_text_select" if current else "side_text" if row.kind == "page" else "faint"])
+        dc.SetTextForeground(
+            theme[
+                "side_text_select" if current else "side_text" if row.kind == "page" else "faint"
+            ]
+        )
         draw_text(dc, row.title or "Untitled", wx.Rect(x, box.y, right - x - px(4), box.height))
 
     def arrow_x(self, row):
@@ -176,7 +198,11 @@ class PageList(wx.VListBox):
         i = (self.GetClientSize().width - GAP - x) // BUTTON
         if 0 <= i < len(self.buttons(row)):
             return self.buttons(row)[i]
-        if row.kind == "page" and row.id not in self.databases and 0 <= x - self.arrow_x(row) < BUTTON:
+        if (
+            row.kind == "page"
+            and row.id not in self.databases
+            and 0 <= x - self.arrow_x(row) < BUTTON
+        ):
             return "arrow"
         return ""
 
@@ -192,7 +218,7 @@ class PageList(wx.VListBox):
         self.Refresh()
 
     def on_press(self, event):
-        event.Skip()    # VListBox selects the row
+        event.Skip()  # VListBox selects the row
         n = self.VirtualHitTest(event.GetPosition().y)
         self.pressed = (n, event.GetPosition()) if n != wx.NOT_FOUND else None
 
@@ -203,9 +229,14 @@ class PageList(wx.VListBox):
             return
         n, start = self.pressed
         moved = max(abs(point.x - start.x), abs(point.y - start.y))
-        if not self.dragging and moved >= DRAG_START and self.rows[n].kind == "page" and self.rows[n].section == PRIVATE:
+        if (
+            not self.dragging
+            and moved >= DRAG_START
+            and self.rows[n].kind == "page"
+            and self.rows[n].section == PRIVATE
+        ):
             self.dragging = True
-            self.CaptureMouse()    # so that the release also arrives outside the window
+            self.CaptureMouse()  # so that the release also arrives outside the window
         if self.dragging:
             if point.y < ROW_HEIGHT:
                 self.ScrollRows(-1)
@@ -215,15 +246,18 @@ class PageList(wx.VListBox):
             self.Refresh()
 
     def drop_at(self, point):
-        """A row means "into it", its top third "before it"; None where dropping is not possible."""
+        """A row means "into it", its top third "before it".
+
+        None where dropping is not possible.
+        """
         n = self.VirtualHitTest(point.y)
         if not self.GetClientRect().Contains(point):
             return None
         if n == wx.NOT_FOUND:
-            return n, False    # the space below the list: the end of the top level
+            return n, False  # the space below the list: the end of the top level
         row = self.rows[n]
         if row.section != PRIVATE or self.rows[self.pressed[0]].id in self.path(row.id):
-            return None        # a page cannot go below itself or its own subpage
+            return None  # a page cannot go below itself or its own subpage
         top = sum(self.OnGetRowHeight(i) for i in range(self.GetVisibleRowsBegin(), n))
         return n, row.kind == "page" and point.y - top < ROW_HEIGHT // 3
 
@@ -237,7 +271,7 @@ class PageList(wx.VListBox):
             if before:
                 self.actions.move_page(self.rows[pressed[0]].id, self.parents[row.id], row.id)
             else:
-                self.open.add((PRIVATE, row.id))    # so that the moved page is visible
+                self.open.add((PRIVATE, row.id))  # so that the moved page is visible
                 self.actions.move_page(self.rows[pressed[0]].id, row.id)
         elif pressed and not dragging and self.VirtualHitTest(event.GetPosition().y) == pressed[0]:
             self.click(pressed[0], self.part_at(pressed[0], event.GetPosition().x))
@@ -263,7 +297,7 @@ class PageList(wx.VListBox):
 
     def on_context(self, event):
         point = event.GetPosition()
-        if point != wx.DefaultPosition:    # the selected row is used when opened with the keyboard
+        if point != wx.DefaultPosition:  # the selected row is used when opened with the keyboard
             self.SetSelection(self.VirtualHitTest(self.ScreenToClient(point).y))
         n = self.GetSelection()
         if n != wx.NOT_FOUND and self.rows[n].kind == "page":
@@ -282,9 +316,9 @@ class PageList(wx.VListBox):
         row = self.rows[n]
         if key in ENTER:
             self.click(n)
-        elif key == wx.WXK_RIGHT and row.key not in self.open:
-            self.toggle(row)
-        elif key == wx.WXK_LEFT and row.key in self.open:
+        elif (key == wx.WXK_RIGHT and row.key not in self.open) or (
+            key == wx.WXK_LEFT and row.key in self.open
+        ):
             self.toggle(row)
         elif key == wx.WXK_LEFT and row.depth:
             self.SetSelection(self.find((row.section, self.parents[row.id])))
@@ -305,17 +339,21 @@ class PageList(wx.VListBox):
             if n is None:
                 self.show_current(page_id)
                 n = self.GetSelection()
-            self.SetSelection(n)    # scrolls there if it is not visible
+            self.SetSelection(n)  # scrolls there if it is not visible
         x = self.arrow_x(self.rows[n]) + BUTTON
         y = sum(self.OnGetRowHeight(i) for i in range(self.GetVisibleRowsBegin(), n))
         size = (self.GetClientSize().width - x - GAP, ROW_HEIGHT - 2)
-        self.title_box = wx.TextCtrl(self, value=self.titles[page_id], pos=(x, y), size=size, style=wx.TE_PROCESS_ENTER)
+        self.title_box = wx.TextCtrl(
+            self, value=self.titles[page_id], pos=(x, y), size=size, style=wx.TE_PROCESS_ENTER
+        )
         self.title_box.SetFont(ui_font())
         self.title_box.SetBackgroundColour(theme["search"])
         self.title_box.SetForegroundColour(theme["search_text"])
         self.title_box.Bind(wx.EVT_TEXT_ENTER, lambda event: self.end_edit(page_id, True))
         self.title_box.Bind(wx.EVT_KEY_DOWN, lambda event: self.on_title_key(event, page_id))
-        self.title_box.Bind(wx.EVT_KILL_FOCUS, lambda event: (event.Skip(), self.end_edit(page_id, True)))
+        self.title_box.Bind(
+            wx.EVT_KILL_FOCUS, lambda event: (event.Skip(), self.end_edit(page_id, True))
+        )
         self.title_box.SelectAll()
         self.title_box.SetFocus()
 
@@ -326,13 +364,14 @@ class PageList(wx.VListBox):
             event.Skip()
 
     def end_edit(self, page_id, save):
-        if not self.title_box:    # the box loses focus while closing, and this is called a second time
+        # The box loses focus while closing, and this is called a second time
+        if not self.title_box:
             return
         box, self.title_box = self.title_box, None
         title = box.GetValue().strip()
         had_focus = box.HasFocus()
         box.Hide()
-        wx.CallAfter(box.Destroy)    # let the box's own event end
+        wx.CallAfter(box.Destroy)  # let the box's own event end
         if had_focus:
             self.SetFocus()
         if save and title != self.titles[page_id]:

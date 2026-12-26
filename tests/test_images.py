@@ -43,12 +43,17 @@ class ImagesTest(unittest.TestCase):
         self.history.add(page, [Block("image", image=old)])
         self.store.save_blocks(page, [Block("image", image=shown)])
         self.images.clean()
-        self.assertEqual([self.images.load(name) is not None for name in (shown, old, unused)], [True, True, False])
+        self.assertEqual(
+            [self.images.load(name) is not None for name in (shown, old, unused)],
+            [True, True, False],
+        )
 
     def test_covers(self):
         parent = self.store.add_page(None, "Gallery")
         a, b = self.store.add_page(parent, "a"), self.store.add_page(parent, "b")
-        self.store.save_blocks(a, [Block(text="x"), Block("image", image="one"), Block("image", image="two")])
+        self.store.save_blocks(
+            a, [Block(text="x"), Block("image", image="one"), Block("image", image="two")]
+        )
         self.store.save_blocks(b, [Block(text="x")])
         self.assertEqual(self.images.covers(parent), {a: "one"})
 

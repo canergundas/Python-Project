@@ -1,4 +1,5 @@
 """Tests the database view in a real window outside the screen by sending events."""
+
 import random
 import unittest
 from datetime import date
@@ -66,7 +67,10 @@ class ViewCase(unittest.TestCase):
         self.click(self.view.tabs[[v for name, v in VIEW_NAMES].index(view)])
 
     def edit(self, r, c, value):
-        """Opens the cell's own editor and types the value; for a select cell, chooses from the menu."""
+        """Opens the cell's own editor and types the value.
+
+        For a select cell, chooses from the menu.
+        """
         grid = self.view.grid
         if grid.is_choice(c):
             if grid.columns[c].type == "date":
@@ -108,7 +112,9 @@ class ViewCase(unittest.TestCase):
     def point(self, box, i):
         """The middle of row i (in the coordinates of the box)."""
         height = next(y for y in range(200) if box.row_at((5, y)) == 0)
-        step = next((y for y in range(height, 200) if box.row_at((5, y)) == 1), height + 16) - height
+        step = (
+            next((y for y in range(height, 200) if box.row_at((5, y)) == 1), height + 16) - height
+        )
         return wx.Point(5, height + step * i + step // 2)
 
     def mouse(self, box, kind, point):
@@ -139,7 +145,10 @@ class ViewCase(unittest.TestCase):
 
     def cells(self):
         grid = self.view.grid
-        return [[grid.GetCellValue(r, c) for c in range(grid.GetNumberCols())] for r in range(grid.GetNumberRows())]
+        return [
+            [grid.GetCellValue(r, c) for c in range(grid.GetNumberCols())]
+            for r in range(grid.GetNumberRows())
+        ]
 
     def chips(self):
         return [chip.GetLabel() for chip in self.view.filter_bar.chips]
@@ -151,31 +160,59 @@ class ViewCase(unittest.TestCase):
         """The screen must match the stored data exactly."""
         database, rows = self.expected()
         self.assertEqual(self.view.database, database)
-        self.assertEqual([v for tab, (name, v) in zip(self.view.tabs, VIEW_NAMES) if tab.active], [database.view])
-        self.assertEqual(len(self.view.filter_bar.chips), len(database.sorts) + len(database.filters))
+        self.assertEqual(
+            [v for tab, (name, v) in zip(self.view.tabs, VIEW_NAMES) if tab.active],
+            [database.view],
+        )
+        self.assertEqual(
+            len(self.view.filter_bar.chips), len(database.sorts) + len(database.filters)
+        )
         self.assertEqual(self.view.grid.IsShown(), database.view == "table")
         self.assertEqual(self.view.board.IsShown(), database.view in ("list", "board"))
         self.assertEqual(self.view.gallery.IsShown(), database.view == "gallery")
-        self.assertEqual(self.view.calendar.IsShown(), database.view == "calendar" and database.date_property() is not None)
+        self.assertEqual(
+            self.view.calendar.IsShown(),
+            database.view == "calendar" and database.date_property() is not None,
+        )
         if database.view == "table":
             columns = [database.property(TITLE)] + database.properties
-            self.assertEqual(self.cells(), [
-                [row.value(p.id) if p.type in ("checkbox", "text", "multi_select") or p.id == TITLE else show_value(p, row.value(p.id))
-                 for p in columns] for row in rows])
-            self.assertEqual([self.view.grid.GetColLabelValue(c) for c in range(len(columns))],
-                             [p.name for p in columns])
+            self.assertEqual(
+                self.cells(),
+                [
+                    [
+                        row.value(p.id)
+                        if p.type in ("checkbox", "text", "multi_select") or p.id == TITLE
+                        else show_value(p, row.value(p.id))
+                        for p in columns
+                    ]
+                    for row in rows
+                ],
+            )
+            self.assertEqual(
+                [self.view.grid.GetColLabelValue(c) for c in range(len(columns))],
+                [p.name for p in columns],
+            )
         elif database.view == "list":
             self.assertEqual(self.cards(), [[row.title or UNTITLED for row in rows]])
         elif database.view == "gallery":
-            self.assertEqual([card[0] for card in self.view.gallery.cards], [row.title or UNTITLED for row in rows])
+            self.assertEqual(
+                [card[0] for card in self.view.gallery.cards],
+                [row.title or UNTITLED for row in rows],
+            )
         elif database.view == "calendar":
             month = self.view.calendar.month
             if database.date_property():
-                self.assertEqual(self.view.calendar.weeks, database.month(rows, month.year, month.month))
+                self.assertEqual(
+                    self.view.calendar.weeks, database.month(rows, month.year, month.month)
+                )
         elif database.group_property():
             groups = database.groups(rows)
-            self.assertEqual([option for b, r, option in self.view.lists], [option for option, r in groups])
-            self.assertEqual(self.cards(), [[row.title or UNTITLED for row in r] for o, r in groups])
+            self.assertEqual(
+                [option for b, r, option in self.view.lists], [option for option, r in groups]
+            )
+            self.assertEqual(
+                self.cards(), [[row.title or UNTITLED for row in r] for o, r in groups]
+            )
         else:
             self.assertEqual(self.view.lists, [])
             self.assertIn("Select", self.view.message.GetLabel())
@@ -197,17 +234,28 @@ class TableTest(ViewCase):
         self.check_screen()
 
     def test_edit_every_type(self):
-        row, = self.open("a")
+        (row,) = self.open("a")
         for name, property_type in (("Number", "number"), ("Note", "text"), ("OK", "checkbox")):
             self.click(self.view.property_button)
             self.answers = [name]
-            self.choose(dict((t, n) for n, t in TYPE_NAMES)[property_type])
-        for c, value in ((0, "New name"), (1, "Done"), (2, "31.12.2026"), (3, "3,5"), (4, "İğne"), (5, "1")):
+            self.choose({t: n for n, t in TYPE_NAMES}[property_type])
+        for c, value in (
+            (0, "New name"),
+            (1, "Done"),
+            (2, "31.12.2026"),
+            (3, "3,5"),
+            (4, "İğne"),
+            (5, "1"),
+        ):
             self.edit(0, c, value)
             self.check_screen()
-        self.assertEqual(self.view.data.rows(self.page)[0].values,
-                         {1: "Done", 2: "2026-12-31", 3: "3.5", 4: "İğne", 5: "1"})
-        self.assertEqual(self.cells(), [["New name", "Done", "31 December 2026", "3.5", "İğne", "1"]])
+        self.assertEqual(
+            self.view.data.rows(self.page)[0].values,
+            {1: "Done", 2: "2026-12-31", 3: "3.5", 4: "İğne", 5: "1"},
+        )
+        self.assertEqual(
+            self.cells(), [["New name", "Done", "31 December 2026", "3.5", "İğne", "1"]]
+        )
         self.assertEqual(self.changes, 1)
         self.edit(0, 5, "")
         self.edit(0, 1, "")
@@ -238,7 +286,11 @@ class TableTest(ViewCase):
 
     def test_sort_by_header(self):
         self.open("ş", "s", "z")
-        for expected, mark in ((["s", "ş", "z"], "↑ Name"), (["z", "ş", "s"], "↓ Name"), (["ş", "s", "z"], "")):
+        for expected, mark in (
+            (["s", "ş", "z"], "↑ Name"),
+            (["z", "ş", "s"], "↓ Name"),
+            (["ş", "s", "z"], ""),
+        ):
             self.sort_click(0)
             self.assertEqual([row[0] for row in self.cells()], expected)
             self.assertEqual(self.chips(), [mark] if mark else [])
@@ -264,8 +316,12 @@ class TableTest(ViewCase):
         self.choose("Name", "contains")
         self.assertEqual([row[0] for row in self.cells()], ["Irmak"])
         self.assertEqual(self.chips(), ["Name contains ırm"])
-        for path, titles in ((("Status", "is", "Done"), ["Irmak"]), (("Status", "is empty"), ["apple"]),
-                             (("Status", "is not empty"), ["Irmak"]), (("Status", "is not", "Done"), ["apple"])):
+        for path, titles in (
+            (("Status", "is", "Done"), ["Irmak"]),
+            (("Status", "is empty"), ["apple"]),
+            (("Status", "is not empty"), ["Irmak"]),
+            (("Status", "is not", "Done"), ["apple"]),
+        ):
             self.click(self.view.filter_button)
             self.choose("Remove filters")
             self.assertEqual([row[0] for row in self.cells()], ["Irmak", "apple"])
@@ -277,7 +333,10 @@ class TableTest(ViewCase):
         self.choose("Remove filters")
         self.edit(0, 2, "1.6.2026")
         self.click(self.view.filter_button)
-        for operator, text, count in (("less than", "2.6.2026", 1), ("greater than", "2026-06-01", 0)):
+        for operator, text, count in (
+            ("less than", "2.6.2026", 1),
+            ("greater than", "2026-06-01", 0),
+        ):
             self.answers = [text]
             self.choose("Date", operator)
             self.assertEqual(len(self.cells()), count)
@@ -323,12 +382,15 @@ class TableTest(ViewCase):
         for option in ("blue", "red"):
             self.edit(0, 3, option)
         self.assertEqual(self.cells()[0][3], "red\nblue")
-        self.edit(0, 3, "blue")    # the second click removes it
+        self.edit(0, 3, "blue")  # the second click removes it
         self.assertEqual(self.cells()[0][3], "red")
         self.view.choose_value(1, 3)
         self.answers = ["green"]
         self.choose("New option…")
-        self.assertEqual((self.cells()[1][3], self.database().properties[2].options), ("green", ["red", "blue", "green"]))
+        self.assertEqual(
+            (self.cells()[1][3], self.database().properties[2].options),
+            ("green", ["red", "blue", "green"]),
+        )
         self.click(self.view.filter_button)
         self.choose("Tags", "contains", "green")
         self.assertEqual([row[0] for row in self.cells()], ["b"])
@@ -358,7 +420,7 @@ class TableTest(ViewCase):
         self.assertEqual(self.cells(), [])
         self.click(self.view.new_button)
         self.assertEqual(len(self.errors), 1)
-        self.click(self.view.filter_bar.chips[0])    # clicking a chip changes the existing filter
+        self.click(self.view.filter_bar.chips[0])  # clicking a chip changes the existing filter
         self.choose("unchecked")
         self.assertEqual(len(self.cells()), 2)
         self.check_screen()
@@ -399,7 +461,7 @@ class TableTest(ViewCase):
         self.answers = [" x, y ,x,"]
         self.choose("Edit options")
         self.assertEqual(self.database().properties[0].options, ["x", "y"])
-        self.assertEqual(self.cells()[0][1], "Completed")    # a deleted option is not lost
+        self.assertEqual(self.cells()[0][1], "Completed")  # a deleted option is not lost
         self.edit(0, 1, "y")
         self.check_screen()
         self.header(1)
@@ -414,7 +476,7 @@ class TableTest(ViewCase):
         self.assertEqual(self.menu, [])
 
     def test_open_button_and_row_menu(self):
-        row, = self.open("a")
+        (row,) = self.open("a")
         grid = self.view.grid
         button = open_button(grid.CellToRect(0, 0))
         self.mouse(grid.GetGridWindow(), wx.wxEVT_MOTION, wx.Point(5, 5))
@@ -492,12 +554,21 @@ class ListBoardTest(ViewCase):
         self.edit(0, 1, "Done")
         self.edit(0, 2, "31.12.2026")
         self.choose_view("list")
-        self.assertEqual(self.view.lists[0][0].cards, [("a", [("Done", "green_back"), ("31 December 2026", "")], "page"), (UNTITLED, [], "page")])
+        self.assertEqual(
+            self.view.lists[0][0].cards,
+            [
+                ("a", [("Done", "green_back"), ("31 December 2026", "")], "page"),
+                (UNTITLED, [], "page"),
+            ],
+        )
         self.choose_view("board")
-        self.assertEqual(self.view.lists[2][0].cards, [("a", [("31 December 2026", "")], "page")])    # the value of the column is not repeated
+        # The value of the column is not repeated
+        self.assertEqual(self.view.lists[2][0].cards, [("a", [("31 December 2026", "")], "page")])
         status = self.database().properties[0]
-        self.assertEqual([tag_color(status, value) for value in ("To do", "Done", "deleted")],
-                         ["red_back", "green_back", "gray_back"])
+        self.assertEqual(
+            [tag_color(status, value) for value in ("To do", "Done", "deleted")],
+            ["red_back", "green_back", "gray_back"],
+        )
 
     def test_narrow_window_hides_tab_names(self):
         self.open("a")
@@ -516,13 +587,14 @@ class ListBoardTest(ViewCase):
             self.frame.SetSize((width, 500))
             self.frame.Layout()
             total = sum(grid.GetColSize(c) for c in range(grid.GetNumberCols()))
-            self.assertLess(total, grid.GetClientSize().width)    # space is left for the "+" button on the right
+            # Space is left for the "+" button on the right
+            self.assertLess(total, grid.GetClientSize().width)
             self.assertEqual(self.view.property_button.GetPosition().x, total + 6)
             self.assertEqual(grid.add_row.GetPosition().y, 34 + 4)
 
     def test_new_row_under_column(self):
         self.open("a", view="board")
-        box = self.view.lists[1][0]    # In progress
+        box = self.view.lists[1][0]  # In progress
         self.mouse(box, wx.wxEVT_LEFT_DOWN, wx.Point(5, 10))
         self.assertEqual(self.cards(), [[], [UNTITLED], [], ["a"]])
         self.assertFalse(self.view.lists[1][0].HasCapture())
@@ -534,7 +606,7 @@ class ListBoardTest(ViewCase):
         key.SetKeyCode(wx.WXK_RETURN)
         self.send(box, key)
         self.assertEqual(self.cards(), [["a", UNTITLED, UNTITLED]])
-        self.context(self.view.lists[0][0], 3)    # the "+ New page" row has no menu
+        self.context(self.view.lists[0][0], 3)  # the "+ New page" row has no menu
         self.assertEqual(self.menu, [])
         self.choose_view("table")
         self.click(self.view.grid.add_row)
@@ -543,7 +615,8 @@ class ListBoardTest(ViewCase):
     def test_flat_button_click(self):
         self.open("a")
         tab = self.view.tabs[1]
-        self.mouse(tab, wx.wxEVT_LEFT_UP, wx.Point(5, 5))    # a click pressed elsewhere and released here does not count
+        # A click pressed elsewhere and released here does not count
+        self.mouse(tab, wx.wxEVT_LEFT_UP, wx.Point(5, 5))
         self.assertEqual(self.database().view, "table")
         self.mouse(tab, wx.wxEVT_LEFT_DOWN, wx.Point(5, 5))
         self.mouse(tab, wx.wxEVT_LEFT_UP, wx.Point(5, 5))
@@ -616,8 +689,12 @@ class CalendarGalleryTest(ViewCase):
         self.open_month()
         calendar = self.view.calendar
         day, other = date(2027, 1, 5), date(2027, 1, 20)
-        self.mouse(calendar, wx.wxEVT_LEFT_DOWN, calendar.add_box(*self.place(day)).GetPosition() + wx.Point(5, 5))
-        row, = self.view.rows
+        self.mouse(
+            calendar,
+            wx.wxEVT_LEFT_DOWN,
+            calendar.add_box(*self.place(day)).GetPosition() + wx.Point(5, 5),
+        )
+        (row,) = self.view.rows
         self.assertEqual(row.values, {2: "2027-01-05"})
         point = calendar.cards(*self.place(day))[0][0].GetPosition() + wx.Point(5, 5)
         self.mouse(calendar, wx.wxEVT_LEFT_DOWN, point)
@@ -629,7 +706,11 @@ class CalendarGalleryTest(ViewCase):
         self.assertEqual(self.view.rows[0].values, {2: "2027-01-20"})
         self.assertEqual(self.opened, [row.id])
         self.check_screen()
-        self.mouse(calendar, wx.wxEVT_RIGHT_UP, calendar.cards(*self.place(other))[0][0].GetPosition() + wx.Point(5, 5))
+        self.mouse(
+            calendar,
+            wx.wxEVT_RIGHT_UP,
+            calendar.cards(*self.place(other))[0][0].GetPosition() + wx.Point(5, 5),
+        )
         self.choose("Delete")
         self.assertEqual(self.view.rows, [])
 
@@ -655,7 +736,8 @@ class CalendarGalleryTest(ViewCase):
         self.check_screen()
         self.mouse(gallery, wx.wxEVT_LEFT_UP, gallery.card_rect(1).GetPosition() + wx.Point(5, 5))
         self.assertEqual(self.opened, [second])
-        self.mouse(gallery, wx.wxEVT_LEFT_UP, gallery.card_rect(2).GetPosition() + wx.Point(5, 5))    # "New page"
+        # "New page"
+        self.mouse(gallery, wx.wxEVT_LEFT_UP, gallery.card_rect(2).GetPosition() + wx.Point(5, 5))
         self.assertEqual(len(self.view.rows), 3)
         for key in (wx.WXK_RIGHT, wx.WXK_RETURN):
             event = wx.KeyEvent(wx.wxEVT_KEY_DOWN)
@@ -666,7 +748,7 @@ class CalendarGalleryTest(ViewCase):
         gallery.set_hovered(3)
         self.store.trash_page(first)
         self.view.refresh()
-        self.send(gallery, event)    # the selected card is gone
+        self.send(gallery, event)  # the selected card is gone
         self.assertEqual(len(self.opened), 2)
 
     def test_covers_are_read_once(self):
@@ -691,7 +773,9 @@ class RandomTest(ViewCase):
             if database.view == "table":
                 operations += ["header"] * 2 + (["edit"] * 5 if rows else [])
             elif rows and database.view in ("list", "board"):
-                operations += ["delete"] + (["move"] * 4 if database.view == "board" and database.group_property() else [])
+                operations += ["delete"] + (
+                    ["move"] * 4 if database.view == "board" and database.group_property() else []
+                )
             operation = random.choice(operations)
             with self.subTest(step=step, operation=operation):
                 self.act(operation, database, rows)
@@ -705,13 +789,19 @@ class RandomTest(ViewCase):
             self.choose_view(random.choice(VIEW_NAMES)[1])
         elif operation == "sort":
             self.click(self.view.sort_button)
-            path = random.choice([(random.choice(columns).name, "Ascending"), ("Name", "Descending")]
-                                 + [("Remove sorts",)] * bool(database.sorts))
+            path = random.choice(
+                [(random.choice(columns).name, "Ascending"), ("Name", "Descending")]
+                + [("Remove sorts",)] * bool(database.sorts)
+            )
             self.choose(*path)
         elif operation == "filter":
             self.click(self.view.filter_button)
             self.answers = [random.choice(["a", "I", "1"])]
-            self.choose(*random.choice([("Name", "contains")] + [("Remove filters",)] * 2 * bool(database.filters)))
+            self.choose(
+                *random.choice(
+                    [("Name", "contains")] + [("Remove filters",)] * 2 * bool(database.filters)
+                )
+            )
         elif operation == "property":
             self.click(self.view.property_button)
             self.answers = [f"p{random.randrange(999)}", "Open, Closed"]
@@ -719,9 +809,14 @@ class RandomTest(ViewCase):
         elif operation == "edit":
             r, c = random.randrange(len(rows)), random.randrange(len(columns))
             prop, stored = columns[c], rows[r].value(columns[c].id)
-            values = {"text": ["", "ışık", "İz", "abc"], "number": ["", "3,5", "10", "x"],
-                      "date": ["", "31.12.2026", "2025-01-02"], "checkbox": ["", "1"],
-                      "select": [""] + prop.options, "multi_select": [""] + prop.options}[prop.type]
+            values = {
+                "text": ["", "ışık", "İz", "abc"],
+                "number": ["", "3,5", "10", "x"],
+                "date": ["", "31.12.2026", "2025-01-02"],
+                "checkbox": ["", "1"],
+                "select": [""] + prop.options,
+                "multi_select": [""] + prop.options,
+            }[prop.type]
             self.edit(r, c, random.choice(values or [stored]))
         elif operation == "header" and len(columns) > 1:
             c = random.randrange(1, len(columns))

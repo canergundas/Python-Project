@@ -1,4 +1,5 @@
 """A list that draws its own rows: the board's cards, the list view and the version history."""
+
 import wx
 
 from ui.theme import GAP, THEME, color_scrollbar, px
@@ -11,7 +12,9 @@ FLAT_HEIGHT = px(34)
 class CardList(wx.VListBox):
     """cards: list of (title, [(value text, tag color or "")], icon); the icon is optional.
 
-    flat: plain rows instead of cards, with the values on the right. add: a "+ New page" row at the end."""
+    flat: plain rows instead of cards, with the values on the right. add: a "+ New page" row at the
+    end.
+    """
 
     def __init__(self, parent, cards, flat=False, add=False, back="back"):
         super().__init__(parent, style=wx.BORDER_NONE)
@@ -19,7 +22,9 @@ class CardList(wx.VListBox):
         self.theme = THEME
         self.hovered = wx.NOT_FOUND
         self.SetItemCount(len(cards) + add)
-        self.Bind(wx.EVT_MOTION, lambda event: self.set_hovered(event, self.row_at(event.GetPosition())))
+        self.Bind(
+            wx.EVT_MOTION, lambda event: self.set_hovered(event, self.row_at(event.GetPosition()))
+        )
         self.Bind(wx.EVT_LEAVE_WINDOW, lambda event: self.set_hovered(event, wx.NOT_FOUND))
 
     def set_theme(self, theme):
@@ -39,7 +44,10 @@ class CardList(wx.VListBox):
             self.Refresh()
 
     def row_at(self, point):
-        """The position of the row at the point, or wx.NOT_FOUND. (VListBox's own HitTest gives a window region, not a row.)"""
+        """The position of the row at the point, or wx.NOT_FOUND.
+
+        VListBox's own HitTest gives a window region, not a row.
+        """
         return self.VirtualHitTest(point[1])
 
     def OnMeasureItem(self, n):
@@ -48,24 +56,42 @@ class CardList(wx.VListBox):
         return GAP + px(16) + LINE_HEIGHT * (1 + len(self.cards[n][1]))
 
     def OnDrawBackground(self, dc, rect, n):
-        pass    # OnDrawItem draws the background
+        pass  # OnDrawItem draws the background
 
     def OnDrawItem(self, dc, rect, n):
         theme, lit = self.theme, n == self.hovered or self.IsSelected(n)
         if n == len(self.cards):
             if lit:
                 draw_round(dc, rect, px(6), theme["hover"])
-            draw_icon(dc, "add", wx.Rect(rect.x + px(8), rect.y, px(18), rect.height), theme["faint"])
+            draw_icon(
+                dc, "add", wx.Rect(rect.x + px(8), rect.y, px(18), rect.height), theme["faint"]
+            )
             dc.SetFont(ui_font())
-            draw_text(dc, "New page", wx.Rect(rect.x + px(32), rect.y, rect.width - px(32), rect.height))
+            draw_text(
+                dc, "New page", wx.Rect(rect.x + px(32), rect.y, rect.width - px(32), rect.height)
+            )
         elif self.flat:
             if lit:
                 draw_round(dc, rect, px(6), theme["hover"])
-            self.draw_flat(dc, wx.Rect(rect.x + px(8), rect.y, rect.width - px(16), rect.height), *self.cards[n])
+            self.draw_flat(
+                dc,
+                wx.Rect(rect.x + px(8), rect.y, rect.width - px(16), rect.height),
+                *self.cards[n],
+            )
         else:
             card = wx.Rect(rect.x, rect.y, rect.width, rect.height - GAP)
-            draw_round(dc, card, px(8), theme["hover" if lit else "card"], theme["accent" if self.IsSelected(n) else "line"])
-            self.draw_card(dc, wx.Rect(card.x + px(10), card.y + px(8), card.width - px(20), LINE_HEIGHT), *self.cards[n])
+            draw_round(
+                dc,
+                card,
+                px(8),
+                theme["hover" if lit else "card"],
+                theme["accent" if self.IsSelected(n) else "line"],
+            )
+            self.draw_card(
+                dc,
+                wx.Rect(card.x + px(10), card.y + px(8), card.width - px(20), LINE_HEIGHT),
+                *self.cards[n],
+            )
 
     def draw_title(self, dc, title, line, icon):
         x = 0
@@ -87,9 +113,11 @@ class CardList(wx.VListBox):
         dc.SetFont(ui_font(9))
         for text, color in reversed(values):
             width = tag_width(dc, text)
-            if line.width - width < px(160):    # leaves space for the title in a narrow window
+            if line.width - width < px(160):  # leaves space for the title in a narrow window
                 break
-            self.draw_value(dc, text, color, wx.Rect(line.x + line.width - width, line.y, width, line.height))
+            self.draw_value(
+                dc, text, color, wx.Rect(line.x + line.width - width, line.y, width, line.height)
+            )
             line.width -= width + px(6)
         self.draw_title(dc, title, line, icon)
 
@@ -119,6 +147,12 @@ class ColumnHeading(wx.Panel):
         dc = wx.PaintDC(self)
         dc.SetFont(ui_font())
         width, height = self.GetClientSize()
-        used = draw_tag(dc, self.name, wx.Rect(0, 0, width - px(40), height), self.theme[self.color], self.theme["text"])
+        used = draw_tag(
+            dc,
+            self.name,
+            wx.Rect(0, 0, width - px(40), height),
+            self.theme[self.color],
+            self.theme["text"],
+        )
         dc.SetTextForeground(self.theme["faint"])
         draw_text(dc, str(self.count), wx.Rect(used + px(8), 0, px(32), height))

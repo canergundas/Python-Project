@@ -6,28 +6,48 @@ from core.database import Database, Property, Row
 
 class CsvTest(unittest.TestCase):
     def test_roundtrip(self):
-        database = Database([Property(1, "Note"), Property(2, "Points", "number"), Property(3, "Day", "date"),
-                             Property(4, "OK", "checkbox")])
-        rows = [Row(1, "Homework, \"hard\"", {1: "two\nlines", 2: "3.5", 3: "2027-01-05", 4: "1"}), Row(2, "Empty", {})]
+        database = Database(
+            [
+                Property(1, "Note"),
+                Property(2, "Points", "number"),
+                Property(3, "Day", "date"),
+                Property(4, "OK", "checkbox"),
+            ]
+        )
+        rows = [
+            Row(1, 'Homework, "hard"', {1: "two\nlines", 2: "3.5", 3: "2027-01-05", 4: "1"}),
+            Row(2, "Empty", {}),
+        ]
         text = to_csv(database, rows)
         self.assertEqual(text.split("\n")[0], "Name,Note,Points,Day,OK")
         self.assertIn("3.5", text)
         read, found = from_csv(text)
         self.assertEqual(read, database)
-        self.assertEqual(found, [(rows[0].title, rows[0].values), ("Empty", {1: "", 2: "", 3: "", 4: ""})])
+        self.assertEqual(
+            found, [(rows[0].title, rows[0].values), ("Empty", {1: "", 2: "", 3: "", 4: ""})]
+        )
 
     def test_select_is_written_as_text(self):
         tags = Property(1, "Tags", "multi_select", ["Home", "School"])
-        self.assertEqual(to_csv(Database([tags]), [Row(1, "a", {1: "Home\nSchool"})]), 'Name,Tags\na,"Home, School"\n')
+        self.assertEqual(
+            to_csv(Database([tags]), [Row(1, "a", {1: "Home\nSchool"})]),
+            'Name,Tags\na,"Home, School"\n',
+        )
 
     def test_excel_file(self):
         """Turkish Excel: a mark at the start, semicolons between cells, \\r\\n at line ends."""
         database, rows = from_csv("\ufeffName;Price;\r\nApple;3,5;x\r\n\r\nPear\r\n")
-        self.assertEqual([(p.id, p.name, p.type) for p in database.properties], [(1, "Price", "number"), (2, "Column 2", "text")])
+        self.assertEqual(
+            [(p.id, p.name, p.type) for p in database.properties],
+            [(1, "Price", "number"), (2, "Column 2", "text")],
+        )
         self.assertEqual(rows, [("Apple", {1: "3.5", 2: "x"}), ("Pear", {1: "", 2: ""})])
 
     def test_turkish_thousands(self):
-        self.assertEqual([row[1][1] for row in from_csv("Name;Total\na;1.500\nb;12.000,50\nc;7")[1]], ["1500", "12000.50", "7"])
+        self.assertEqual(
+            [row[1][1] for row in from_csv("Name;Total\na;1.500\nb;12.000,50\nc;7")[1]],
+            ["1500", "12000.50", "7"],
+        )
         self.assertEqual(from_csv("Name,Ratio\na,1.500")[1][0][1], {1: "1.500"})
 
     def test_broken_file(self):

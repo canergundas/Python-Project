@@ -1,4 +1,7 @@
 """The database page: table, board, calendar, list and gallery views."""
+
+from functools import partial
+
 import wx
 import wx.grid
 
@@ -15,39 +18,68 @@ from ui.table import Table, tag_color
 from ui.theme import GAP, THEME, color_scrollbar, px
 from ui.widgets import FlatButton, ui_font
 
-VIEW_NAMES = [("Table", "table"), ("Board", "board"), ("Calendar", "calendar"), ("List", "list"), ("Gallery", "gallery")]
-TYPE_NAMES = [("Text", "text"), ("Number", "number"), ("Select", "select"), ("Multi-select", "multi_select"),
-              ("Date", "date"), ("Checkbox", "checkbox")]
-CHOICES = ("select", "multi_select")    # the types that have options
-SIDE = px(24)            # space at the sides of the page
+VIEW_NAMES = [
+    ("Table", "table"),
+    ("Board", "board"),
+    ("Calendar", "calendar"),
+    ("List", "list"),
+    ("Gallery", "gallery"),
+]
+TYPE_NAMES = [
+    ("Text", "text"),
+    ("Number", "number"),
+    ("Select", "select"),
+    ("Multi-select", "multi_select"),
+    ("Date", "date"),
+    ("Checkbox", "checkbox"),
+]
+CHOICES = ("select", "multi_select")  # the types that have options
+SIDE = px(24)  # space at the sides of the page
 COLUMN_WIDTH = px(260)
 UNTITLED = "Untitled"
 
 
 class DatabaseView(wx.Panel):
     def __init__(self, parent, store, on_open, on_change, page_icons=dict, images=None):
-        """page_icons(): the pages that have an icon, {id: emoji}. images: Images from core/images.py, for the gallery covers."""
+        """page_icons() returns the pages that have an icon, {id: emoji}.
+
+        images: Images from core/images.py, for the gallery covers.
+        """
         super().__init__(parent)
-        self.store, self.on_open, self.on_change, self.page_icons = store, on_open, on_change, page_icons
+        self.store, self.on_open, self.on_change, self.page_icons = (
+            store,
+            on_open,
+            on_change,
+            page_icons,
+        )
         self.images = images
         self.data = DatabaseStore(store.db)
         self.theme = THEME
         self.page_id = None
         self.database = None
-        self.rows = []       # the rows on the screen, in the order shown
-        self.lists = []      # (box, rows, option): one in the list view, one for each column in the board
+        self.rows = []  # the rows on the screen, in the order shown
+        # (box, rows, option): one in the list view, one for each column in the board
+        self.lists = []
         self.pressed = None  # the (box, position) pressed with the mouse in the board
 
         self.toolbar = wx.BoxSizer(wx.HORIZONTAL)
-        self.tabs = [self.button(name, view, lambda view=view: self.set_view(view), name) for name, view in VIEW_NAMES]
+        self.tabs = [
+            self.button(name, view, lambda view=view: self.set_view(view), name)
+            for name, view in VIEW_NAMES
+        ]
         self.toolbar.AddStretchSpacer()
         self.filter_button = self.button("", "filter", self.open_filters, "Filter")
         self.sort_button = self.button("", "sort", self.open_sorts, "Sort")
         self.more_button = self.button("", "more", self.settings_menu, "View settings")
         self.new_button = self.button("New", "", self.new_row, kind="primary")
-        self.buttons = self.tabs + [self.filter_button, self.sort_button, self.more_button, self.new_button]
+        self.buttons = self.tabs + [
+            self.filter_button,
+            self.sort_button,
+            self.more_button,
+            self.new_button,
+        ]
         self.line = wx.Panel(self, size=(-1, 1))
-        self.filter_bar = FilterBar(self)    # the active sorts and filters
+        self.filter_bar = FilterBar(self)  # the active sorts and filters
 
         self.grid = Table(self, lambda r: self.open_row(self.rows[r].id), self.choose_value)
         self.property_button = self.grid.add_property
@@ -56,10 +88,15 @@ class DatabaseView(wx.Panel):
         self.grid.Bind(wx.grid.EVT_GRID_CELL_CHANGED, self.on_cell)
         self.grid.Bind(wx.grid.EVT_GRID_LABEL_LEFT_CLICK, self.on_label_click)
         self.grid.Bind(wx.grid.EVT_GRID_LABEL_RIGHT_CLICK, self.on_label_menu)
-        self.grid.Bind(wx.grid.EVT_GRID_CELL_RIGHT_CLICK, lambda e: self.row_menu(self.rows[e.GetRow()]))
-        self.board = wx.ScrolledWindow(self)    # the list view is also built like a board, with one column
+        self.grid.Bind(
+            wx.grid.EVT_GRID_CELL_RIGHT_CLICK, lambda e: self.row_menu(self.rows[e.GetRow()])
+        )
+        # The list view is also built like a board, with one column
+        self.board = wx.ScrolledWindow(self)
         self.board.SetScrollRate(20, 0)
-        self.calendar = CalendarView(self, lambda row: self.open_row(row.id), self.new_row_on, self.set_day, self.row_menu)
+        self.calendar = CalendarView(
+            self, lambda row: self.open_row(row.id), self.new_row_on, self.set_day, self.row_menu
+        )
         self.gallery = Gallery(self, self.open_row, self.new_row, self.row_menu)
         self.message = wx.StaticText(self)
         self.message.SetFont(ui_font())
@@ -105,7 +142,7 @@ class DatabaseView(wx.Panel):
     # --- Showing ---
 
     def show(self, page_id):
-        self.commit()    # a half-edited cell must be written to the old page
+        self.commit()  # a half-edited cell must be written to the old page
         self.page_id = page_id
         self.database = self.data.load(page_id)
         self.refresh()
@@ -124,7 +161,7 @@ class DatabaseView(wx.Panel):
         self.changed()
 
     def refresh(self):
-        if not self:    # the window may have closed before the waiting refresh
+        if not self:  # the window may have closed before the waiting refresh
             return
         self.commit()
         database = self.database
@@ -149,18 +186,27 @@ class DatabaseView(wx.Panel):
         self.fit_tabs()
         self.filter_bar.fill(database)
         if view == "table":
-            self.grid.fill([database.property(TITLE)] + database.properties, self.rows, self.page_icons())
+            self.grid.fill(
+                [database.property(TITLE)] + database.properties, self.rows, self.page_icons()
+            )
         elif view == "list":
             self.board.SetSizer(wx.BoxSizer(wx.HORIZONTAL))
             self.add_list(self.rows, None, [self.card(row) for row in self.rows])
         elif view == "board":
             self.fill_board()
         elif view == "calendar":
-            self.calendar.fill(lambda year, month: self.database.month(self.rows, year, month), self.page_icons())
+            self.calendar.fill(
+                lambda year, month: self.database.month(self.rows, year, month), self.page_icons()
+            )
         elif view == "gallery":
             covers = self.images.covers(self.page_id) if self.images else {}
-            self.gallery.fill(self.rows, [self.card(row) for row in self.rows], self.data.previews(self.page_id),
-                              covers, self.images and self.images.load)
+            self.gallery.fill(
+                self.rows,
+                [self.card(row) for row in self.rows],
+                self.data.previews(self.page_id),
+                covers,
+                self.images and self.images.load,
+            )
         self.apply_theme()
         self.Layout()
         self.board.FitInside()
@@ -178,7 +224,7 @@ class DatabaseView(wx.Panel):
                 tab.set_label(tab.GetLabel() if tab.active else "")
 
     def card(self, row, skip=None):
-        """A row of the list or a card of the board: the title and the values that are not empty."""
+        """A list row or a board card: the title and the values that are not empty."""
         values = []
         for p in self.database.properties:
             value = row.value(p.id)
@@ -195,7 +241,12 @@ class DatabaseView(wx.Panel):
         if not group:
             return
         for option, rows in self.database.groups(self.rows):
-            heading = ColumnHeading(self.board, option or f"No {group.name}", tag_color(group, option) if option else "back", len(rows))
+            heading = ColumnHeading(
+                self.board,
+                option or f"No {group.name}",
+                tag_color(group, option) if option else "back",
+                len(rows),
+            )
             self.add_list(rows, option, [self.card(row, group.id) for row in rows], heading)
 
     def add_list(self, rows, option, cards, heading=None):
@@ -211,7 +262,9 @@ class DatabaseView(wx.Panel):
         else:
             box.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self.open_selected(box))
         column.Add(box, 1, wx.EXPAND)
-        self.board.GetSizer().Add(column, 0 if heading else 1, wx.EXPAND | wx.RIGHT, px(12) if heading else 0)
+        self.board.GetSizer().Add(
+            column, 0 if heading else 1, wx.EXPAND | wx.RIGHT, px(12) if heading else 0
+        )
         box.Bind(wx.EVT_LEFT_DOWN, self.on_press)
         box.Bind(wx.EVT_KEY_DOWN, self.on_key)
         box.Bind(wx.EVT_CONTEXT_MENU, self.on_context)
@@ -228,7 +281,12 @@ class DatabaseView(wx.Panel):
             window.SetBackgroundColour(theme["back"])
         self.message.SetForegroundColour(theme["faint"])
         self.line.SetBackgroundColour(theme["line"])
-        for window in self.buttons + self.filter_bar.chips + [self.grid, self.calendar, self.gallery] + list(self.board.GetChildren()):
+        for window in (
+            self.buttons
+            + self.filter_bar.chips
+            + [self.grid, self.calendar, self.gallery]
+            + list(self.board.GetChildren())
+        ):
             window.set_theme(theme)
         color_scrollbar(self.board, theme)
 
@@ -250,17 +308,23 @@ class DatabaseView(wx.Panel):
     def new_row_on(self, day):
         """The "+" button of a day in the calendar."""
         row_id = self.store.add_page(self.page_id, "")
-        self.data.set_value(self.page_id, row_id, self.database.date_property().id, day.isoformat())
+        self.data.set_value(
+            self.page_id, row_id, self.database.date_property().id, day.isoformat()
+        )
         self.row_added(row_id)
 
     def set_day(self, row, day):
-        self.data.set_value(self.page_id, row.id, self.database.date_property().id, day.isoformat())
+        self.data.set_value(
+            self.page_id, row.id, self.database.date_property().id, day.isoformat()
+        )
         self.changed()
 
     def row_added(self, row_id):
         self.on_change()
         self.changed()
-        if not any(row.id == row_id for row in self.database.visible_rows(self.data.rows(self.page_id))):
+        if not any(
+            row.id == row_id for row in self.database.visible_rows(self.data.rows(self.page_id))
+        ):
             self.show_error("The new row is hidden because it does not match the filter.")
 
     def settings_menu(self):
@@ -268,10 +332,22 @@ class DatabaseView(wx.Panel):
         items = [("Add property", self.type_items(), "add")]
         selects = [p for p in self.database.properties if p.type == "select"]
         if selects:
-            items.append(("Group board by", [(p.name, lambda p=p: self.set_group(p)) for p in selects], "board"))
+            items.append(
+                (
+                    "Group board by",
+                    [(p.name, lambda p=p: self.set_group(p)) for p in selects],
+                    "board",
+                )
+            )
         dates = [p for p in self.database.properties if p.type == "date"]
         if dates:
-            items.append(("Calendar date", [(p.name, lambda p=p: self.set_date(p)) for p in dates], "calendar"))
+            items.append(
+                (
+                    "Calendar date",
+                    [(p.name, lambda p=p: self.set_date(p)) for p in dates],
+                    "calendar",
+                )
+            )
         self.popup(items)
 
     def open_filters(self):
@@ -287,7 +363,10 @@ class DatabaseView(wx.Panel):
         self.popup(self.type_items())
 
     def type_items(self):
-        return [(name, lambda chosen=property_type: self.add_property(chosen), property_type) for name, property_type in TYPE_NAMES]
+        return [
+            (name, lambda chosen=property_type: self.add_property(chosen), property_type)
+            for name, property_type in TYPE_NAMES
+        ]
 
     def add_property(self, property_type):
         name = (self.ask_text("Property name") or "").strip()
@@ -308,8 +387,16 @@ class DatabaseView(wx.Panel):
         items = [("Rename", lambda: self.rename_property(prop), "edit")]
         if prop.type in CHOICES:
             items.append(("Edit options", lambda: self.edit_options(prop), "list"))
-            items.append(("Rename option",
-                          [(option, lambda o=option: self.rename_option(prop, o)) for option in prop.options], "edit"))
+            items.append(
+                (
+                    "Rename option",
+                    [
+                        (option, lambda o=option: self.rename_option(prop, o))
+                        for option in prop.options
+                    ],
+                    "edit",
+                )
+            )
         if prop.type == "select":
             items.append(("Group board by this", lambda: self.set_group(prop), "board"))
         items += [None, ("Delete property", lambda: self.delete_property(prop), "trash")]
@@ -353,8 +440,16 @@ class DatabaseView(wx.Panel):
         items = [("Open", lambda: self.open_row(row.id), "page")]
         group = self.database.group_property()
         if self.database.view == "board" and group:
-            items.append(("Move to", [(option or f"No {group.name}", lambda o=option: self.move(row.id, o))
-                                   for option in group.options + [""]], "right"))
+            items.append(
+                (
+                    "Move to",
+                    [
+                        (option or f"No {group.name}", lambda o=option: self.move(row.id, o))
+                        for option in group.options + [""]
+                    ],
+                    "right",
+                )
+            )
         items += [None, ("Delete", lambda: self.delete_row(row), "trash")]
         self.popup(items)
 
@@ -406,7 +501,7 @@ class DatabaseView(wx.Panel):
         if prop.type == "date":
             self.pick_date(stored, on_set, point)
         else:
-            save = lambda: self.data.save(self.page_id, self.database)
+            save = partial(self.data.save, self.page_id, self.database)
             self.popup(option_items(self, prop, stored, on_set, save), point)
 
     def on_label_click(self, event):
@@ -416,11 +511,14 @@ class DatabaseView(wx.Panel):
             return
         self.commit()
         property_id = self.grid.columns[c].id
-        following = {((property_id, False),): [(property_id, True)], ((property_id, True),): []}    # ascending, descending, unsorted
-        self.filter_bar.set_sorts(following.get(tuple(self.database.sorts), [(property_id, False)]))
+        # ascending, descending, unsorted
+        following = {((property_id, False),): [(property_id, True)], ((property_id, True),): []}
+        self.filter_bar.set_sorts(
+            following.get(tuple(self.database.sorts), [(property_id, False)])
+        )
 
     def on_label_menu(self, event):
-        if event.GetCol() > 0:    # the first column is the title and cannot be deleted
+        if event.GetCol() > 0:  # the first column is the title and cannot be deleted
             self.commit()
             self.header_menu(self.grid.columns[event.GetCol()])
 
@@ -433,7 +531,7 @@ class DatabaseView(wx.Panel):
     def open_selected(self, box):
         rows, option = self.list_of(box)
         i = box.GetSelection()
-        if i == len(rows):    # "+ New page"
+        if i == len(rows):  # "+ New page"
             self.new_row(option)
         elif i != wx.NOT_FOUND:
             self.open_row(rows[i].id)
@@ -447,7 +545,8 @@ class DatabaseView(wx.Panel):
     def on_context(self, event):
         box = event.GetEventObject()
         position = event.GetPosition()
-        if position != wx.DefaultPosition:    # the selected row is used when opened with the keyboard
+        # The selected row is used when opened with the keyboard
+        if position != wx.DefaultPosition:
             box.SetSelection(box.row_at(box.ScreenToClient(position)))
         rows, option = self.list_of(box)
         if 0 <= box.GetSelection() < len(rows):
@@ -464,7 +563,7 @@ class DatabaseView(wx.Panel):
         if i != wx.NOT_FOUND and self.database.view == "board":
             self.pressed = (box, i)
             if not box.HasCapture():
-                box.CaptureMouse()    # so that the release also arrives outside the box
+                box.CaptureMouse()  # so that the release also arrives outside the box
 
     def on_drag(self, event):
         event.Skip()
@@ -476,7 +575,9 @@ class DatabaseView(wx.Panel):
     def list_at(self, event):
         """The box of the column under the mouse, or None."""
         point = event.GetEventObject().ClientToScreen(event.GetPosition())
-        return next((box for box, rows, option in self.lists if box.GetScreenRect().Contains(point)), None)
+        return next(
+            (box for box, rows, option in self.lists if box.GetScreenRect().Contains(point)), None
+        )
 
     def end_drag(self):
         self.pressed = None

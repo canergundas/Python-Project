@@ -124,47 +124,61 @@ The two parts connect only through what is listed here. Do not change it unless 
 # core/document.py  (written by A)
 @dataclass
 class Block:
-    type: str = "text"      # text h1 h2 h3 bullet number todo toggle quote callout code divider page image table outline
+    type: str = "text"  # text h1 h2 h3 bullet number todo toggle quote callout code divider page image table outline
     text: str = ""
     checked: bool = False
-    ...                     # A's fields such as indent and color; B does not need to know them
-    def extra(self): ...                       # everything except type, text and checked, as one text (JSON)
+    ...  # A's fields such as indent and color; B does not need to know them
+
+    def extra(self): ...  # everything except type, text and checked, as one text (JSON)
     def load(type, text, checked, extra): ...  # builds a block from a row: Block.load(...)
 
+
 class Document:
-    def __init__(self, blocks=None): ...   # if empty, one empty text block
+    def __init__(self, blocks=None): ...  # if empty, one empty text block
+
     blocks: list[Block]
-    def end_typing(self): ...              # when typing pauses; closes the undo step
-    ...                                    # the other operations are called only by Editor
+
+    def end_typing(self): ...  # when typing pauses; closes the undo step
+
+    ...  # the other operations are called only by Editor
+
 
 # core/store.py  (written by B)
 class Store:
     def __init__(self, path): ...
-    def pages(self): ...                   # list of (id, parent_id, title, status)
+    def pages(self): ...  # list of (id, parent_id, title, status)
     def add_page(self, parent_id, title): ...
     def rename_page(self, page_id, title): ...
-    def move_page(self, page_id, parent_id): ...   # ValueError if moved below itself
+    def move_page(self, page_id, parent_id): ...  # ValueError if moved below itself
     def delete_page(self, page_id): ...
-    def load_blocks(self, page_id): ...    # list of Block.load(type, text, checked, extra)
+    def load_blocks(self, page_id): ...  # list of Block.load(type, text, checked, extra)
     def save_blocks(self, page_id, blocks): ...
-    def search(self, text): ...            # list of (id, title)
-    def set_status(self, page_id, status): ...     # Stage 4
-    def trash_page(self, page_id): ...             # Stage 4, together with its subpages
-    def restore_page(self, page_id): ...           # Stage 4; goes to the top level if its parent is in the trash
+    def search(self, text): ...  # list of (id, title)
+    def set_status(self, page_id, status): ...  # Stage 4
+    def trash_page(self, page_id): ...  # Stage 4, together with its subpages
+    def restore_page(
+        self, page_id
+    ): ...  # Stage 4; goes to the top level if its parent is in the trash
     def close(self): ...
 
+
 # core/markdown.py  (written by A, Stage 4)
-def to_markdown(title, blocks): ...        # returns text
-def from_markdown(text): ...               # returns a list of Block
+def to_markdown(title, blocks): ...  # returns text
+def from_markdown(text): ...  # returns a list of Block
+
 
 # ui  (B builds the window, A provides the editor)
-class Editor(wx.Panel):                    # A
+class Editor(wx.Panel):  # A
     def __init__(self, parent, on_change): ...
-    def show(self, document, title=None): ...    # title: the large name above the page; pages.set_title(title) when it changes
-    def undo(self): ...                    # Document.undo + refreshing the screen; called by the menu
+    def show(
+        self, document, title=None
+    ): ...  # title: the large name above the page; pages.set_title(title) when it changes
+    def undo(self): ...  # Document.undo + refreshing the screen; called by the menu
     def redo(self): ...
-    def set_theme(self, theme): ...        # ui/theme.py: LIGHT or DARK
-class Sidebar(wx.Panel):                   # B
+    def set_theme(self, theme): ...  # ui/theme.py: LIGHT or DARK
+
+
+class Sidebar(wx.Panel):  # B
     def __init__(self, parent, store, on_open): ...
 ```
 

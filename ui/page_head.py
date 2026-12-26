@@ -1,4 +1,5 @@
-"""Above the page title: the cover, the large icon, and the "Add icon" and "Add cover" buttons shown on hover."""
+"""Above the page title: the cover, the large icon and the buttons shown on hover."""
+
 import random
 from dataclasses import replace
 
@@ -12,24 +13,35 @@ from ui.pictures import fill_area, pick_image, read_image
 from ui.theme import COLOR_NAMES, PAGE_TOP, THEME, px
 from ui.widgets import FlatButton, draw_icon
 
-COVER = px(200)          # height of the cover
-ICON = px(78)            # box of the large icon
-BUTTONS = px(32)         # row of the buttons
-MIXES = [("Sunset", "orange-pink"), ("Night", "blue-purple"), ("Forest", "green-blue"), ("Dawn", "yellow-red")]
+COVER = px(200)  # height of the cover
+ICON = px(78)  # box of the large icon
+BUTTONS = px(32)  # row of the buttons
+MIXES = [
+    ("Sunset", "orange-pink"),
+    ("Night", "blue-purple"),
+    ("Forest", "green-blue"),
+    ("Dawn", "yellow-red"),
+]
 
 
 class PageHead(wx.Panel):
     def __init__(self, parent, frame, title, left=0, top=PAGE_TOP):
-        """frame: the main window, with look, set_look(look) and images. title: the title box below; the buttons
-        also show while the mouse is over it. left: where the text starts. top: the space above without cover and icon."""
+        """frame: the main window, with look, set_look(look) and images.
+
+        title: the title box below; the buttons also show while the mouse is over it. left: where
+        the text starts. top: the space above without cover and icon.
+        """
         super().__init__(parent)
         self.frame, self.title, self.left, self.top = frame, title, left, top
         self.theme = THEME
         self.look = Look()
-        self.image = self.bitmap = None    # the original cover image, and the one cut to fit the screen
+        # The original cover image, and the one cut to fit the screen
+        self.image = self.bitmap = None
         self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
         self.add_icon = self.button("Add icon", "smile", self.random_icon)
-        self.add_cover = self.button("Add cover", "picture", lambda: self.change(cover=random.choice(MIXES)[1]))
+        self.add_cover = self.button(
+            "Add cover", "picture", lambda: self.change(cover=random.choice(MIXES)[1])
+        )
         self.change_cover = self.button("Change cover", "", self.cover_menu)
         self.Bind(wx.EVT_PAINT, self.on_paint)
         self.Bind(wx.EVT_SIZE, self.on_size)
@@ -43,7 +55,7 @@ class PageHead(wx.Panel):
     def button(self, label, icon, action):
         button = FlatButton(self, label, icon)
         button.Bind(wx.EVT_BUTTON, lambda event: action())
-        button.Hide()    # visible only while the mouse is here
+        button.Hide()  # visible only while the mouse is here
         return button
 
     def set_theme(self, theme):
@@ -56,7 +68,12 @@ class PageHead(wx.Panel):
     # --- Layout ---
 
     def icon_box(self):
-        return wx.Rect(self.left - px(4), COVER - ICON // 2 if self.look.cover else self.top - px(20), ICON, ICON)
+        return wx.Rect(
+            self.left - px(4),
+            COVER - ICON // 2 if self.look.cover else self.top - px(20),
+            ICON,
+            ICON,
+        )
 
     def show(self, look):
         if look.cover != self.look.cover or not look.cover:
@@ -64,7 +81,13 @@ class PageHead(wx.Panel):
             kind, _, name = look.cover.partition(":")
             self.image = read_image(self.frame.images.load(name)) if kind == "image" else None
         self.look = look
-        height = self.icon_box().GetBottom() if look.icon else COVER if look.cover else self.top - BUTTONS
+        height = (
+            self.icon_box().GetBottom()
+            if look.icon
+            else COVER
+            if look.cover
+            else self.top - BUTTONS
+        )
         self.SetMinSize((-1, height + BUTTONS))
         self.set_left(self.left)
         self.on_hover()
@@ -78,7 +101,12 @@ class PageHead(wx.Panel):
             self.add_icon.SetPosition((x, y))
             x += self.add_icon.GetSize().width
         self.add_cover.SetPosition((x, y))
-        self.change_cover.SetPosition((self.GetClientSize().width - self.change_cover.GetSize().width - px(24), COVER - px(40)))
+        self.change_cover.SetPosition(
+            (
+                self.GetClientSize().width - self.change_cover.GetSize().width - px(24),
+                COVER - px(40),
+            )
+        )
         self.Refresh()
 
     def on_size(self, event):
@@ -93,7 +121,10 @@ class PageHead(wx.Panel):
         if event:
             event.Skip()
         mouse = wx.GetMousePosition()
-        inside = any(window.IsShown() and window.GetScreenRect().Contains(mouse) for window in (self, self.title))
+        inside = any(
+            window.IsShown() and window.GetScreenRect().Contains(mouse)
+            for window in (self, self.title)
+        )
         self.add_icon.Show(inside and not self.look.icon)
         self.add_cover.Show(inside and not self.look.cover)
         self.change_cover.Show(inside and bool(self.look.cover))
@@ -116,17 +147,33 @@ class PageHead(wx.Panel):
 
     def random_icon(self):
         """Like Notion: first adds a random icon; clicking it changes it."""
-        self.change(icon=random.choice([emoji for _, emojis in find_emojis("") for emoji in emojis]))
+        self.change(
+            icon=random.choice([emoji for _, emojis in find_emojis("") for emoji in emojis])
+        )
 
     def cover_menu(self):
-        colors = [(name, lambda value=value: self.change(cover=value), ("block", value + "_back")) for name, value in COLOR_NAMES]
-        show_menu(self, [
-            ("Choose image…", self.pick_cover, "picture"),
-            ("Color", colors, "color"),
-            ("Gradient", [(name, lambda value=value: self.change(cover=value)) for name, value in MIXES], "color"),
-            None,
-            ("Remove cover", lambda: self.change(cover=""), "trash"),
-        ], self.change_cover.ClientToScreen((0, px(32))))
+        colors = [
+            (name, lambda value=value: self.change(cover=value), ("block", value + "_back"))
+            for name, value in COLOR_NAMES
+        ]
+        show_menu(
+            self,
+            [
+                ("Choose image…", self.pick_cover, "picture"),
+                ("Color", colors, "color"),
+                (
+                    "Gradient",
+                    [
+                        (name, lambda value=value: self.change(cover=value))
+                        for name, value in MIXES
+                    ],
+                    "color",
+                ),
+                None,
+                ("Remove cover", lambda: self.change(cover=""), "trash"),
+            ],
+            self.change_cover.ClientToScreen((0, px(32))),
+        )
 
     def pick_cover(self):
         name = pick_image(self, self.frame.images)
@@ -146,7 +193,9 @@ class PageHead(wx.Panel):
         elif self.look.cover and not self.look.cover.startswith("image:"):
             first, _, second = self.look.cover.partition("-")
             if second:
-                dc.GradientFillLinear(area, wx.Colour(self.theme[first]), wx.Colour(self.theme[second]), wx.EAST)
+                dc.GradientFillLinear(
+                    area, wx.Colour(self.theme[first]), wx.Colour(self.theme[second]), wx.EAST
+                )
             else:
                 dc.SetPen(wx.TRANSPARENT_PEN)
                 dc.SetBrush(wx.Brush(self.theme[first + "_back"]))

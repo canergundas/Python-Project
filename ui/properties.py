@@ -1,4 +1,10 @@
-"""The properties below the title when a database row is open as a page. Clicking a value changes it."""
+"""The properties below the title when a database row is open as a page.
+
+Clicking a value changes it.
+"""
+
+from functools import partial
+
 import wx
 
 from core.database import parse_value, show_value
@@ -11,19 +17,19 @@ from ui.theme import THEME, px
 from ui.widgets import draw_check, draw_icon, draw_round, draw_text, ui_font
 
 LINE = px(34)
-NAMES = px(170)    # width of the property names
+NAMES = px(170)  # width of the property names
 ENTER = (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
 
 
 class PropertyPanel(wx.Panel):
     def __init__(self, parent, frame):
-        """frame: property_row() -> (id of the database, its settings, row) or None, and database_view.data."""
+        """frame: the main window, with property_row() and database_view.data."""
         super().__init__(parent, style=wx.FULL_REPAINT_ON_RESIZE)
         self.frame = frame
         self.theme = THEME
         self.database_id = self.database = self.row = None
         self.hovered = -1
-        self.editing = None    # the property being typed in the box
+        self.editing = None  # the property being typed in the box
         self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
         self.box = wx.TextCtrl(self, style=wx.BORDER_NONE | wx.TE_PROCESS_ENTER)
         self.box.SetFont(ui_font())
@@ -85,7 +91,8 @@ class PropertyPanel(wx.Panel):
         row = self.row
 
         def on_set(value):
-            if self.row and self.row.id == row.id:    # another page may have been opened while the menu was open
+            # Another page may have been opened while the menu was open
+            if self.row and self.row.id == row.id:
                 self.set_value(prop, value)
 
         point = self.ClientToScreen(self.value_rect(n).GetBottomLeft())
@@ -94,13 +101,15 @@ class PropertyPanel(wx.Panel):
         elif prop.type == "date":
             self.pick_date(stored, on_set, point)
         elif prop.type in ("select", "multi_select"):
-            save = lambda: self.frame.database_view.data.save(self.database_id, self.database)
+            save = partial(self.frame.database_view.data.save, self.database_id, self.database)
             self.popup(option_items(self, prop, stored, on_set, save), point)
         else:
             self.editing = prop
             rect = self.value_rect(n)
             height = self.box.GetCharHeight() + px(4)
-            self.box.SetSize(rect.x + px(8), rect.y + (LINE - height) // 2, rect.width - px(16), height)
+            self.box.SetSize(
+                rect.x + px(8), rect.y + (LINE - height) // 2, rect.width - px(16), height
+            )
             self.box.ChangeValue(show_value(prop, stored))
             self.box.Show()
             self.box.SetFocus()
@@ -115,7 +124,8 @@ class PropertyPanel(wx.Panel):
         try:
             stored = parse_value(prop, self.box.GetValue())
         except ValueError as error:
-            wx.CallAfter(self.show_error, str(error))    # a dialog cannot open inside a focus event
+            # A dialog cannot open inside a focus event
+            wx.CallAfter(self.show_error, str(error))
             return
         self.frame.database_view.data.set_value(self.database_id, self.row.id, prop.id, stored)
         self.row.values[prop.id] = stored
@@ -158,7 +168,9 @@ class PropertyPanel(wx.Panel):
             draw_text(dc, prop.name, wx.Rect(px(26), y, NAMES - px(34), LINE))
             rect = self.value_rect(n)
             if n == self.hovered or prop is self.editing:
-                draw_round(dc, wx.Rect(rect.x, y + 1, rect.width - 1, LINE - 3), px(5), theme["hover"])
+                draw_round(
+                    dc, wx.Rect(rect.x, y + 1, rect.width - 1, LINE - 3), px(5), theme["hover"]
+                )
             self.draw_value(dc, prop, wx.Rect(rect.x + px(8), y, rect.width - px(16), LINE))
         dc.SetPen(wx.Pen(theme["line"]))
         y = self.GetClientSize().height - 1

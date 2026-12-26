@@ -1,4 +1,8 @@
-"""Exports the whole workspace as nested folders and Markdown files. Knows nothing about the interface."""
+"""Exports the whole workspace as nested folders and Markdown files.
+
+Knows nothing about the interface.
+"""
+
 from pathlib import Path
 
 from core.images import Images
@@ -9,7 +13,9 @@ FORBIDDEN = '\\/:*?"<>|'
 
 def safe_name(title):
     """Makes a file name that is safe on Windows and Mac from a page title."""
-    cleaned = "".join("_" if ch in FORBIDDEN or ord(ch) < 32 else ch for ch in (title or "").strip())
+    cleaned = "".join(
+        "_" if ch in FORBIDDEN or ord(ch) < 32 else ch for ch in (title or "").strip()
+    )
     return cleaned.rstrip(". ") or "Untitled"
 
 
@@ -25,7 +31,10 @@ def unique_name(base, used):
 
 
 def export_all(store, folder):
-    """Writes all pages that are not deleted as a folder tree of .md files; returns the number of pages."""
+    """Writes all pages that are not deleted as a folder tree of .md files.
+
+    Returns the number of pages.
+    """
     root = Path(folder)
     root.mkdir(parents=True, exist_ok=True)
     images = Images(store.db)

@@ -1,8 +1,11 @@
-"""Runs the real program and uses it like a person: key presses, mouse clicks and looking at the screen.
+"""Runs the real program and uses it like a person.
 
-The tests know nothing about the code inside the program. They start `main.py` in its own process, send
-operating system key and mouse events, and read the result from the SQLite file.
+Presses keys, clicks the mouse and looks at the screen.
+
+The tests know nothing about the code inside the program. They start `main.py` in its own process,
+send operating system key and mouse events, and read the result from the SQLite file.
 """
+
 import atexit
 import json
 import os
@@ -19,14 +22,14 @@ from pathlib import Path
 import wx
 
 ROOT = Path(__file__).resolve().parent.parent
-SCREENSHOTS = Path(__file__).resolve().parent / "screenshots"    # the screen of every failed test
-TIMEOUT = 15          # seconds to wait for a result before the test fails
-STILL = 0.3           # the screen counts as still when it has not changed for this long
+SCREENSHOTS = Path(__file__).resolve().parent / "screenshots"  # the screen of every failed test
+TIMEOUT = 15  # seconds to wait for a result before the test fails
+STILL = 0.3  # the screen counts as still when it has not changed for this long
 SCREEN = (1600, 1000)
-SMALL = (200, 125)    # screenshots are compared at this size
-CARET = 12            # pixels of the small screenshot that a blinking caret may change
+SMALL = (200, 125)  # screenshots are compared at this size
+CARET = 12  # pixels of the small screenshot that a blinking caret may change
 LINUX = sys.platform.startswith("linux")
-TITLE_BAR = 20 if LINUX else 31    # height of the window's title bar
+TITLE_BAR = 20 if LINUX else 31  # height of the window's title bar
 
 
 def start_hidden_screen():
@@ -41,14 +44,28 @@ def start_hidden_screen():
     atexit.register(folder.cleanup)
     read_end, write_end = os.pipe()
     subprocess.Popen(
-        ["Xvfb", "-displayfd", str(write_end), "-screen", "0", "{}x{}x24".format(*SCREEN), "-nolisten", "tcp",
-         "-fbdir", folder.name, "-terminate"],    # ends by itself after wx, its last user, is gone
-        pass_fds=[write_end], stderr=subprocess.DEVNULL)
+        [
+            "Xvfb",
+            "-displayfd",
+            str(write_end),
+            "-screen",
+            "0",
+            "{}x{}x24".format(*SCREEN),
+            "-nolisten",
+            "tcp",
+            "-fbdir",
+            folder.name,
+            "-terminate",
+        ],  # ends by itself after wx, its last user, is gone
+        pass_fds=[write_end],
+        stderr=subprocess.DEVNULL,
+    )
     os.close(write_end)
     with os.fdopen(read_end) as pipe:
         os.environ["DISPLAY"] = ":" + pipe.readline().strip()
     os.environ["GDK_BACKEND"] = "x11"
-    windows = subprocess.Popen(["openbox"], stderr=subprocess.DEVNULL)    # gives windows focus, like a real desktop
+    # Gives windows focus, like a real desktop
+    windows = subprocess.Popen(["openbox"], stderr=subprocess.DEVNULL)
     atexit.register(windows.terminate)
     return Path(folder.name) / "Xvfb_screen0"
 
@@ -59,9 +76,9 @@ keyboard = mouse = wx.UIActionSimulator()
 
 
 def screenshot():
-    if LINUX:    # wx.ScreenDC keeps returning its first picture here when another program draws
+    if LINUX:  # wx.ScreenDC keeps returning its first picture here when another program draws
         width, height = SCREEN
-        pixels = SCREEN_FILE.read_bytes()[-4 * width * height:]    # blue, green, red, unused
+        pixels = SCREEN_FILE.read_bytes()[-4 * width * height :]  # blue, green, red, unused
         colors = bytearray(3 * width * height)
         colors[0::3], colors[1::3], colors[2::3] = pixels[2::4], pixels[1::4], pixels[0::4]
         return wx.Image(width, height, bytes(colors))
@@ -109,7 +126,10 @@ def wait_until_still():
 
 
 class DesktopCase(unittest.TestCase):
-    """Every test gets an empty folder; `self.start()` opens the program with a notes file in it."""
+    """Every test gets an empty folder.
+
+    `self.start()` opens the program with a notes file in it.
+    """
 
     def setUp(self):
         folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
@@ -118,19 +138,35 @@ class DesktopCase(unittest.TestCase):
         self.file = self.folder / "notes.db"
         self.process = None
         self.addCleanup(self.stop)
-        self.addCleanup(self.save_screenshot)    # runs before stop, while the window is still open
+        self.addCleanup(self.save_screenshot)  # runs before stop, while the window is still open
 
     # --- The program ---
 
     def python(self, script, *arguments):
-        """The command and settings that run one of the project's scripts away from the user's own files."""
-        environment = {**os.environ, "HOME": str(self.folder), "USERPROFILE": str(self.folder), "PYTHONIOENCODING": "utf-8"}
-        return {"args": [sys.executable, "-X", "faulthandler", str(ROOT / script), *map(str, arguments)],
-                "env": environment, "cwd": self.folder}
+        """How to run one of the project's scripts away from the user's own files."""
+        environment = {
+            **os.environ,
+            "HOME": str(self.folder),
+            "USERPROFILE": str(self.folder),
+            "PYTHONIOENCODING": "utf-8",
+        }
+        return {
+            "args": [
+                sys.executable,
+                "-X",
+                "faulthandler",
+                str(ROOT / script),
+                *map(str, arguments),
+            ],
+            "env": environment,
+            "cwd": self.folder,
+        }
 
     def run_script(self, script, *arguments):
         """Runs a script to its end, for scripts that open no window."""
-        return subprocess.run(**self.python(script, *arguments), capture_output=True, encoding="utf-8", timeout=60)
+        return subprocess.run(
+            **self.python(script, *arguments), capture_output=True, encoding="utf-8", timeout=60
+        )
 
     def start(self):
         self.start_with(self.file)
@@ -138,13 +174,18 @@ class DesktopCase(unittest.TestCase):
     def start_with(self, *arguments):
         """Opens the program with these command line arguments and waits for its window."""
         before = small_screenshot()
-        self.log = open(self.folder / "log.txt", "w+", encoding="utf-8")
+        self.log = (self.folder / "log.txt").open("w+", encoding="utf-8")  # noqa: SIM115 - closed below
         self.addCleanup(self.log.close)
-        self.process = subprocess.Popen(**self.python("main.py", *arguments), stdout=self.log, stderr=self.log)
+        self.process = subprocess.Popen(
+            **self.python("main.py", *arguments), stdout=self.log, stderr=self.log
+        )
 
         def is_open():
             if self.process.poll() is not None:
-                self.fail(f"The program closed by itself with code {self.process.returncode}:\n{self.read_log()}")
+                self.fail(
+                    f"The program closed by itself with code "
+                    f"{self.process.returncode}:\n{self.read_log()}"
+                )
             return len(difference(before, small_screenshot())) > 0.2 * len(before)
 
         wait_until(is_open, "the window to open")
@@ -152,14 +193,15 @@ class DesktopCase(unittest.TestCase):
         self.maximize(before)
 
     def maximize(self, before):
-        """Double-clicks the title bar, so that the whole window is visible and its place is known."""
-        changed = difference(before, small_screenshot())    # the window is where the screen has changed
+        """Maximizes the window, so that all of it is visible and its place is known."""
+        # The window is where the screen has changed
+        changed = difference(before, small_screenshot())
         left = min(i % SMALL[0] for i in changed) * wx.GetDisplaySize().width // SMALL[0]
         top = min(changed) // SMALL[0] * wx.GetDisplaySize().height // SMALL[1]
         mouse.MouseMove(left + 300, top + TITLE_BAR // 2)
         mouse.MouseDblClick()
         wait_until_still()
-        self.window = wx.Display().GetClientArea()    # the screen without the taskbar
+        self.window = wx.Display().GetClientArea()  # the screen without the taskbar
 
     def close(self):
         """Closes the window like a user and checks that the program ended without an error."""
@@ -185,7 +227,10 @@ class DesktopCase(unittest.TestCase):
         return self.log.read()
 
     def check_no_error(self):
-        """wx only prints an error in an event handler, the program goes on. The tests must not miss it."""
+        """wx only prints an error in an event handler, the program goes on.
+
+        The tests must not miss it.
+        """
         self.assertNotIn("Traceback", self.read_log())
 
     def run(self, result=None):
@@ -202,7 +247,10 @@ class DesktopCase(unittest.TestCase):
     def press(self, keys, times=1):
         """keys: a key with its modifiers, such as "Ctrl+Shift+N", "Enter" or "Alt+Left"."""
         *names, key = keys.split("+")
-        modifiers = sum({"Ctrl": wx.MOD_CONTROL, "Shift": wx.MOD_SHIFT, "Alt": wx.MOD_ALT}[name] for name in names)
+        modifiers = sum(
+            {"Ctrl": wx.MOD_CONTROL, "Shift": wx.MOD_SHIFT, "Alt": wx.MOD_ALT}[name]
+            for name in names
+        )
         code = KEYS.get(key) or ord(key)
         for _ in range(times):
             keyboard.Char(code, modifiers)
@@ -236,10 +284,17 @@ class DesktopCase(unittest.TestCase):
 
     def titles(self):
         """Titles of the pages that are not in the trash."""
-        return [title for title, in self.query("SELECT title FROM page WHERE deleted = 0 ORDER BY id")]
+        return [
+            title
+            for (title,) in self.query("SELECT title FROM page WHERE deleted = 0 ORDER BY id")
+        ]
 
     def blocks(self, title):
-        return self.query("SELECT type, text FROM block WHERE page_id = (SELECT id FROM page WHERE title = ?) ORDER BY pos", title)
+        return self.query(
+            "SELECT type, text FROM block "
+            "WHERE page_id = (SELECT id FROM page WHERE title = ?) ORDER BY pos",
+            title,
+        )
 
     def open_page(self):
         """Title of the page that was opened last."""
@@ -268,7 +323,17 @@ class DesktopCase(unittest.TestCase):
 
 
 KEYS = {
-    "Enter": wx.WXK_RETURN, "Tab": wx.WXK_TAB, "Escape": wx.WXK_ESCAPE, "Backspace": wx.WXK_BACK, "Delete": wx.WXK_DELETE,
-    "Left": wx.WXK_LEFT, "Right": wx.WXK_RIGHT, "Up": wx.WXK_UP, "Down": wx.WXK_DOWN, "Home": wx.WXK_HOME, "End": wx.WXK_END,
-    "F2": wx.WXK_F2, "F4": wx.WXK_F4,
+    "Enter": wx.WXK_RETURN,
+    "Tab": wx.WXK_TAB,
+    "Escape": wx.WXK_ESCAPE,
+    "Backspace": wx.WXK_BACK,
+    "Delete": wx.WXK_DELETE,
+    "Left": wx.WXK_LEFT,
+    "Right": wx.WXK_RIGHT,
+    "Up": wx.WXK_UP,
+    "Down": wx.WXK_DOWN,
+    "Home": wx.WXK_HOME,
+    "End": wx.WXK_END,
+    "F2": wx.WXK_F2,
+    "F4": wx.WXK_F4,
 }

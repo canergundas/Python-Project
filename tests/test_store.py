@@ -1,9 +1,9 @@
-import os
 import sqlite3
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from core.document import Block
@@ -13,7 +13,7 @@ from core.store import SNIPPET, Store, snippet
 class TestStore(unittest.TestCase):
     def setUp(self):
         self.tmpdir = tempfile.TemporaryDirectory()
-        self.db_path = os.path.join(self.tmpdir.name, "test.db")
+        self.db_path = str(Path(self.tmpdir.name) / "test.db")
         self.store = Store(self.db_path)
 
     def tearDown(self):
@@ -37,7 +37,7 @@ class TestStore(unittest.TestCase):
         self.assertEqual(self.store.load_blocks(page_id), blocks)
 
     def test_old_file(self):
-        old_path = os.path.join(self.tmpdir.name, "old.db")
+        old_path = str(Path(self.tmpdir.name) / "old.db")
         conn = sqlite3.connect(old_path)
         with conn:
             conn.execute(
@@ -58,8 +58,13 @@ class TestStore(unittest.TestCase):
                 "checked INTEGER NOT NULL DEFAULT 0, "
                 "pos INTEGER NOT NULL)"
             )
-            conn.execute("INSERT INTO page (id, parent_id, title, pos) VALUES (1, NULL, 'Old Page', 0)")
-            conn.execute("INSERT INTO block (page_id, type, text, checked, pos) VALUES (1, 'todo', 'Old note', 1, 0)")
+            conn.execute(
+                "INSERT INTO page (id, parent_id, title, pos) VALUES (1, NULL, 'Old Page', 0)"
+            )
+            conn.execute(
+                "INSERT INTO block (page_id, type, text, checked, pos) "
+                "VALUES (1, 'todo', 'Old note', 1, 0)"
+            )
         conn.close()
 
         migrated = Store(old_path)
@@ -177,7 +182,8 @@ class TestStore(unittest.TestCase):
         self.assertEqual(self.store.search("Task"), [])
         self.assertEqual(self.store.search("Detail"), [])
 
-        # Restore the child while its parent (root) is still in the trash -> it goes to the top level
+        # Restore the child while its parent (root) is still in the trash -> it goes to the top
+        # level
         self.store.restore_page(child)
         pages_by_id = {pid: parent for pid, parent, _, _ in self.store.pages()}
         self.assertNotIn(root, pages_by_id)
@@ -208,7 +214,8 @@ class TestStore(unittest.TestCase):
         self.assertNotIn(old_child, active_ids)
         self.assertNotIn(old_grand, active_ids)
 
-        # A child deleted separately and restored later goes back below its parent if that is active
+        # A child deleted separately and restored later goes back below its parent if that is
+        # active
         self.store.restore_page(old_child)
         pages_by_id = {pid: parent for pid, parent, _, _ in self.store.pages()}
         self.assertEqual(pages_by_id[old_child], root)
@@ -294,11 +301,15 @@ class TestStore(unittest.TestCase):
         child = self.store.add_page(root, "Week 1")
         other = self.store.add_page(None, "Other")
         self.store.set_icon(root, "📚")
-        self.store.save_blocks(root, [Block("page", "Week 1", page=child), Block("page", "Other", page=other)])
+        self.store.save_blocks(
+            root, [Block("page", "Week 1", page=child), Block("page", "Other", page=other)]
+        )
         self.store.save_blocks(child, [Block("page", "Lesson", page=root)])
 
         copy = self.store.duplicate_page(root)
-        copied_child = next(page_id for page_id, parent, _, _ in self.store.pages() if parent == copy)
+        copied_child = next(
+            page_id for page_id, parent, _, _ in self.store.pages() if parent == copy
+        )
         self.assertEqual([b.page for b in self.store.load_blocks(copy)], [copied_child, other])
         self.assertEqual([b.page for b in self.store.load_blocks(copied_child)], [copy])
         self.assertEqual([b.page for b in self.store.load_blocks(root)], [child, other])
@@ -329,11 +340,15 @@ class TestStore(unittest.TestCase):
             named = self.store.add_page(None, "Isı")
             gone = self.store.add_page(None, "Isı in trash")
             self.store.save_blocks(named, [Block(text="other")])
-            self.store.save_blocks(old, [Block(text="nothing"), Block(text="ISI spread"), Block(text="ısı 2")])
+            self.store.save_blocks(
+                old, [Block(text="nothing"), Block(text="ISI spread"), Block(text="ısı 2")]
+            )
             self.store.save_blocks(new, [Block(text="ısı")])
             self.store.trash_page(gone)
-        self.assertEqual([row[:3] for row in self.store.find(" ısı ")],
-                         [(named, "Isı", ""), (new, "New", "ısı"), (old, "Old", "ISI spread")])
+        self.assertEqual(
+            [row[:3] for row in self.store.find(" ısı ")],
+            [(named, "Isı", ""), (new, "New", "ısı"), (old, "Old", "ISI spread")],
+        )
         self.assertEqual(self.store.find("  "), [])
         self.assertEqual(self.store.find("%"), [])
 
@@ -345,9 +360,10 @@ class TestStore(unittest.TestCase):
     def test_edited_changes_only_when_needed(self):
         def edited():
             return self.store.find("Page")[0][3]
+
         with patch("core.store.now", side_effect=["1", "2", "3", "4"]):
             page = self.store.add_page(None, "Page")
-            self.store.rename_page(page, "Page")    # same title: does not count as an edit
+            self.store.rename_page(page, "Page")  # same title: does not count as an edit
             self.assertEqual(edited(), "1")
             self.store.rename_page(page, "Page 2")
             self.assertEqual(edited(), "3")
@@ -355,7 +371,10 @@ class TestStore(unittest.TestCase):
             self.assertEqual(edited(), "4")
 
     def test_locked_file(self):
-        """If another program locks the file, saving fails, the old text stays, and saving works after the lock is gone."""
+        """While another program locks the file, saving fails and the old text stays.
+
+        Saving works after the lock is gone.
+        """
         page = self.store.add_page(None, "Page")
         self.store.save_blocks(page, [Block(text="old")])
         other = sqlite3.connect(self.db_path, isolation_level=None)
@@ -363,13 +382,13 @@ class TestStore(unittest.TestCase):
         with self.assertRaises(sqlite3.OperationalError):
             self.store.save_blocks(page, [Block(text="new")])
         other.execute("ROLLBACK")
-        other.close()    # Windows does not delete an open file; tearDown deletes the folder
+        other.close()  # Windows does not delete an open file; tearDown deletes the folder
         self.assertEqual(self.store.load_blocks(page), [Block(text="old")])
         self.store.save_blocks(page, [Block(text="new")])
         self.assertEqual(self.store.load_blocks(page), [Block(text="new")])
 
     def test_killed_while_saving(self):
-        """If the program closes in the middle of a save, the last saved state of the page stays."""
+        """Closing in the middle of a save keeps the last saved state of the page."""
         page = self.store.add_page(None, "Page")
         self.store.save_blocks(page, [Block(text="old")])
         self.store.close()

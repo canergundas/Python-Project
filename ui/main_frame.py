@@ -1,3 +1,5 @@
+from contextlib import suppress
+
 import wx
 
 from core.document import Document
@@ -16,8 +18,8 @@ from ui.page_menu import PageMenu
 from ui.quick_find import QuickFind
 from ui.sidebar import Sidebar
 from ui.simple_table import SimpleTable
+from ui.theme import GAP, TITLE_SIZE, color_title_bar, px, use_theme
 from ui.theme import THEME as theme
-from ui.theme import GAP, TITLE_SIZE, color_title_bar, use_theme, px
 from ui.top_bar import TopBar
 from ui.widgets import FlatButton, ui_font
 
@@ -37,14 +39,15 @@ class MainFrame(wx.Frame):
         self.store = store
         self.history = History(store.db)
         self.looks, self.images = LookStore(store), Images(store.db)
-        self.look = Look()         # icon, cover and font of the open page
+        self.look = Look()  # icon, cover and font of the open page
         self.current_page_id = None
         self.document = None
-        self.title = ""            # title of the open page; newer than in Store while it is being typed
+        # Title of the open page; newer than in Store while it is being typed
+        self.title = ""
         self.dirty = False
         self._save_error_shown = False
-        self.visited = []          # opened pages, for Alt+Left and Alt+Right
-        self.place = -1            # where we are in visited
+        self.visited = []  # opened pages, for Alt+Left and Alt+Right
+        self.place = -1  # where we are in visited
 
         self.timer = wx.Timer(self)
         self.Bind(wx.EVT_TIMER, self._on_autosave, self.timer)
@@ -57,14 +60,21 @@ class MainFrame(wx.Frame):
         self.top_bar = TopBar(self.right_panel, self)
         self.editor = Editor(self.right_panel, self.on_editor_change, self)
         self.editor.set_theme(theme)
-        self.database_view = DatabaseView(self.right_panel, store, self.open_page, self.pages_changed, self.page_icons, self.images)
+        self.database_view = DatabaseView(
+            self.right_panel,
+            store,
+            self.open_page,
+            self.pages_changed,
+            self.page_icons,
+            self.images,
+        )
         self.database_view.set_theme(theme)
         self.database_title = wx.TextCtrl(self.right_panel, style=wx.BORDER_NONE)
         self.database_title.SetFont(ui_font(TITLE_SIZE, 700))
         self.database_title.SetBackgroundColour(theme["back"])
         self.database_title.SetForegroundColour(theme["text"])
         self.database_title.SetHint("Untitled")
-        self.database_title.SetMargins(0)    # lines up with the left edge of the table
+        self.database_title.SetMargins(0)  # lines up with the left edge of the table
         self.database_title.Bind(wx.EVT_TEXT, self._on_database_title)
         self.database_head = PageHead(self.right_panel, self, self.database_title, SIDE, SIDE + 10)
         self.empty = self._build_empty()
@@ -137,11 +147,17 @@ class MainFrame(wx.Frame):
         """Changes the icon, cover or font of the open page and saves it."""
         self.look = look
         self.sidebar.change(self.looks.save, self.current_page_id, look)
-        self.editor.set_look(look) if self.document else self.database_head.show(look)
+        if self.document:
+            self.editor.set_look(look)
+        else:
+            self.database_head.show(look)
         self.right_panel.Layout()
 
     def create_page(self, title):
-        """Adds a page below the open one. Reports an error and raises it again, so that the editor adds no link."""
+        """Adds a page below the open one.
+
+        Reports an error and raises it again, so that the editor adds no link.
+        """
         self.save_now()
         try:
             page_id = self.store.add_page(self.current_page_id, title)
@@ -152,13 +168,24 @@ class MainFrame(wx.Frame):
         return page_id
 
     def property_row(self):
-        """(id of the database, its settings, row) if the open page is a row of a database, otherwise None."""
+        """The database that the open page is a row of: (its id, its settings, row), or None."""
         data = self.database_view.data
-        parent = next((parent for page_id, parent, *_ in self.store.pages() if page_id == self.current_page_id), None)
+        parent = next(
+            (
+                parent
+                for page_id, parent, *_ in self.store.pages()
+                if page_id == self.current_page_id
+            ),
+            None,
+        )
         database = data.load(parent)
         if not database:
             return None
-        return parent, database, next(row for row in data.rows(parent) if row.id == self.current_page_id)
+        return (
+            parent,
+            database,
+            next(row for row in data.rows(parent) if row.id == self.current_page_id),
+        )
 
     def commit(self):
         """A half-typed cell or property must not be lost."""
@@ -196,7 +223,7 @@ class MainFrame(wx.Frame):
         if not self.dirty:
             return True
         try:
-            if self.document:    # on a database page only the title changes
+            if self.document:  # on a database page only the title changes
                 self.document.end_typing()
                 self.store.save_blocks(self.current_page_id, self.document.blocks)
             self.store.rename_page(self.current_page_id, self.title.strip())
@@ -205,8 +232,11 @@ class MainFrame(wx.Frame):
             self.timer.StartOnce(self.RETRY_MS)
             if not self._save_error_shown:
                 self._save_error_shown = True
-                show_error(self, f"Could not save the note ({err}).\n"
-                                 "Your text is still on the screen; saving will be tried again automatically.")
+                show_error(
+                    self,
+                    f"Could not save the note ({err}).\n"
+                    "Your text is still on the screen; saving will be tried again automatically.",
+                )
             return False
         self.dirty = False
         self._save_error_shown = False
@@ -217,10 +247,9 @@ class MainFrame(wx.Frame):
     def _add_version(self):
         if not self.document:
             return
-        try:
+        # The page itself is saved; the version is tried again on the next save
+        with suppress(StoreError):
             self.history.add(self.current_page_id, self.document.blocks)
-        except StoreError:
-            pass    # the page itself is saved; the version is tried again on the next save
 
     # --- Opening pages ---
 
@@ -228,7 +257,10 @@ class MainFrame(wx.Frame):
         return self.database_view.data.load(page_id) is not None
 
     def open_page(self, page_id):
-        """Opens the page; if it cannot be opened, the old page stays on the screen and it returns False."""
+        """Opens the page.
+
+        If it cannot be opened, the old page stays on the screen and it returns False.
+        """
         self.commit()
         if not self.save_now():
             return False
@@ -243,7 +275,8 @@ class MainFrame(wx.Frame):
         except StoreError as err:
             show_error(self, f"Could not read the page: {err}")
             return False
-        # Only reached if reading succeeded: otherwise the old text would be saved over the new page
+        # Only reached if reading succeeded: otherwise the old text would be saved over the new
+        # page
         self.current_page_id = page_id
         self.title = titles.get(page_id, "")
         self.look = look
@@ -261,10 +294,10 @@ class MainFrame(wx.Frame):
             self._add_version()
         else:
             self._show_view(self.empty)
-        if page_id is not None and self.visited[self.place:self.place + 1] != [page_id]:
+        if page_id is not None and self.visited[self.place : self.place + 1] != [page_id]:
             self.place += 1
-            self.visited[self.place:] = [page_id]
-        if page_id is not None:    # also when going back or forward
+            self.visited[self.place :] = [page_id]
+        if page_id is not None:  # also when going back or forward
             self.settings.set("page", page_id)
             self.store.mark_opened(page_id)
         self.sidebar.list.show_current(page_id)
@@ -280,15 +313,21 @@ class MainFrame(wx.Frame):
 
     def _show_path(self):
         pages = self.sidebar.list
-        path = [(page_id, pages.titles[page_id], pages.icon(page_id)) for page_id in pages.path(self.current_page_id)]
+        path = [
+            (page_id, pages.titles[page_id], pages.icon(page_id))
+            for page_id in pages.path(self.current_page_id)
+        ]
         self.top_bar.show_page(path, self.current_page_id in pages.favorites)
         for button, step in ((self.top_bar.back, -1), (self.top_bar.forward, 1)):
             button.Enable(self.next_place(step) is not None)
             button.Refresh()
 
     def pages_changed(self):
-        """The page list changed. The open page is not reloaded, or its undo history would be lost."""
-        self.save_now()    # the title being typed must not be overwritten by the old one in Store
+        """The page list changed.
+
+        The open page is not reloaded, or its undo history would be lost.
+        """
+        self.save_now()  # the title being typed must not be overwritten by the old one in Store
         self.sidebar.refresh()
         titles = self.sidebar.list.titles
         if self.current_page_id not in titles:
@@ -301,13 +340,17 @@ class MainFrame(wx.Frame):
         if self.document and renamed:
             self.editor.show(self.document, self.title)
         elif self.document:
-            self.editor.sync()    # refreshes links to pages whose title changed
+            self.editor.sync()  # refreshes links to pages whose title changed
         else:
-            self.database_view.changed()    # rows may have been changed from the sidebar or the trash
+            # Rows may have been changed from the sidebar or the trash
+            self.database_view.changed()
         self._show_path()
 
     def next_place(self, step):
-        """The place in visited reached by going back (-1) or forward (1); skips deleted pages. None if there is none."""
+        """The place in visited reached by going back (-1) or forward (1).
+
+        Skips deleted pages. None if there is none.
+        """
         titles, i = self.sidebar.list.titles, self.place + step
         while 0 <= i < len(self.visited) and self.visited[i] not in titles:
             i += step
@@ -326,11 +369,16 @@ class MainFrame(wx.Frame):
         self.editor.title.SetFocus()
 
     def undo(self, name):
-        """name: "Undo" or "Redo". If a text box has the focus (page title, table cell), it applies to that box."""
+        """name: "Undo" or "Redo".
+
+        If a text box has the focus (page title, table cell), it applies to that box.
+        """
         focus = wx.Window.FindFocus()
-        if isinstance(focus, wx.TextCtrl) and not isinstance(focus.GetParent(), (BlockRow, SimpleTable)):
+        if isinstance(focus, wx.TextCtrl) and not isinstance(
+            focus.GetParent(), (BlockRow, SimpleTable)
+        ):
             getattr(focus, name)()
-        elif self.editor.IsShown():    # a page that is not visible must not change
+        elif self.editor.IsShown():  # a page that is not visible must not change
             getattr(self.editor, name.lower())()
 
     def toggle_favorite(self):
@@ -343,11 +391,16 @@ class MainFrame(wx.Frame):
         self.Layout()
 
     def toggle_theme(self):
-        """Rebuilds the window in the other colors: each part takes its color when it is created."""
+        """Rebuilds the window in the other colors.
+
+        Each part takes its color when it is created.
+        """
         self.commit()
         if not self.save_now():
             return
-        self.settings.set("theme", "light" if self.settings.get("theme", "dark") == "dark" else "dark")
+        self.settings.set(
+            "theme", "light" if self.settings.get("theme", "dark") == "dark" else "dark"
+        )
         self._remember()
         frame = MainFrame(self.store)
         frame.SetRect(self.GetRect())
@@ -361,7 +414,7 @@ class MainFrame(wx.Frame):
         self.settings.set("sidebar", self.sidebar.GetSize().width)
 
     def open_search(self):
-        if not self.save_now():    # so that the latest text is searched too
+        if not self.save_now():  # so that the latest text is searched too
             return
         with QuickFind(self, self.store, self.sidebar.list) as dialog:
             dialog.ShowModal()

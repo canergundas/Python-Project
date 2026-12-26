@@ -1,4 +1,3 @@
-import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,7 +11,7 @@ from core.store import Store
 class TestExport(unittest.TestCase):
     def setUp(self):
         self.tmpdir = tempfile.TemporaryDirectory()
-        self.db_path = os.path.join(self.tmpdir.name, "notes.db")
+        self.db_path = str(Path(self.tmpdir.name) / "notes.db")
         self.out_dir = Path(self.tmpdir.name) / "exported"
         self.store = Store(self.db_path)
 
@@ -41,7 +40,9 @@ class TestExport(unittest.TestCase):
 
         root_md = (self.out_dir / "Lessons.md").read_text(encoding="utf-8")
         child_md = (self.out_dir / "Lessons" / "Python 101.md").read_text(encoding="utf-8")
-        grand_md = (self.out_dir / "Lessons" / "Python 101" / "Week 1.md").read_text(encoding="utf-8")
+        grand_md = (self.out_dir / "Lessons" / "Python 101" / "Week 1.md").read_text(
+            encoding="utf-8"
+        )
 
         self.assertIn("Main note ığüşöçİ", root_md)
         self.assertIn("- [x] Homework", child_md)

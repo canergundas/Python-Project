@@ -1,4 +1,8 @@
-"""The table view of a database. wx.grid.Grid does the editing, we draw everything that is visible."""
+"""The table view of a database.
+
+wx.grid.Grid does the editing, we draw everything that is visible.
+"""
+
 import wx
 import wx.grid
 
@@ -7,9 +11,18 @@ from ui.theme import THEME, color_scrollbar, px
 from ui.widgets import FlatButton, draw_check, draw_icon, draw_round, draw_tag, draw_text, ui_font
 
 ROW_HEIGHT = px(34)
-MARGIN = px(44)    # place of the "+" on the right and the "+ New page" button at the bottom
-CHOSEN = ("select", "multi_select", "date")    # the types whose value is chosen in a popup
-TAG_COLORS = ("red_back", "yellow_back", "green_back", "blue_back", "purple_back", "orange_back", "pink_back", "brown_back")
+MARGIN = px(44)  # place of the "+" on the right and the "+ New page" button at the bottom
+CHOSEN = ("select", "multi_select", "date")  # the types whose value is chosen in a popup
+TAG_COLORS = (
+    "red_back",
+    "yellow_back",
+    "green_back",
+    "blue_back",
+    "purple_back",
+    "orange_back",
+    "pink_back",
+    "brown_back",
+)
 
 
 def tag_color(prop, value):
@@ -55,14 +68,25 @@ class CellRenderer(wx.grid.GridCellRenderer):
         elif property_type in ("select", "multi_select") and value:
             draw_tags(dc, self.property, value, inner, theme)
         else:
-            draw_text(dc, value, inner, wx.ALIGN_RIGHT if property_type == "number" else wx.ALIGN_LEFT)
+            draw_text(
+                dc, value, inner, wx.ALIGN_RIGHT if property_type == "number" else wx.ALIGN_LEFT
+            )
 
     def draw_title(self, grid, dc, rect, inner, value, icon, hovered):
         theme = grid.theme
         draw_icon(dc, icon, wx.Rect(inner.x, inner.y, px(18), inner.height), theme["faint"])
         dc.SetFont(ui_font(weight=600))
         dc.SetTextForeground(theme["text"])
-        draw_text(dc, value, wx.Rect(inner.x + px(24), inner.y, inner.width - px(24) - (px(40) if hovered else 0), inner.height))
+        draw_text(
+            dc,
+            value,
+            wx.Rect(
+                inner.x + px(24),
+                inner.y,
+                inner.width - px(24) - (px(40) if hovered else 0),
+                inner.height,
+            ),
+        )
         if hovered:
             button = open_button(rect)
             draw_round(dc, button, px(4), theme["popup"], theme["line"])
@@ -80,12 +104,12 @@ class CellRenderer(wx.grid.GridCellRenderer):
 class Table(wx.grid.Grid):
     def __init__(self, parent, on_open, on_choose):
         super().__init__(parent, style=wx.WANTS_CHARS | wx.BORDER_NONE)
-        self.on_open = on_open        # called with the position of the row
-        self.on_choose = on_choose    # called with (row, column) in a select or date cell
+        self.on_open = on_open  # called with the position of the row
+        self.on_choose = on_choose  # called with (row, column) in a select or date cell
         self.theme = THEME
-        self.icons = []           # the page icon of each row
-        self.columns = []         # the properties in the columns
-        self.hovered = -1         # the row under the mouse
+        self.icons = []  # the page icon of each row
+        self.columns = []  # the properties in the columns
+        self.hovered = -1  # the row under the mouse
         self.CreateGrid(0, 0)
         self.SetRowLabelSize(0)
         self.SetColLabelSize(ROW_HEIGHT)
@@ -122,7 +146,7 @@ class Table(wx.grid.Grid):
             if prop.type == "checkbox":
                 attr.SetEditor(wx.grid.GridCellBoolEditor())
             self.SetColAttr(c, attr)
-            if prop.type in CHOSEN:    # changed in a popup, not by typing
+            if prop.type in CHOSEN:  # changed in a popup, not by typing
                 attr.SetReadOnly()
             for r, row in enumerate(rows):
                 stored = row.value(prop.id)
@@ -181,13 +205,15 @@ class Table(wx.grid.Grid):
 
     def on_click(self, event):
         row = self.row_under(event)
-        if row >= 0 and open_button(self.CellToRect(row, 0)).Contains(self.CalcUnscrolledPosition(event.GetPosition())):
+        if row >= 0 and open_button(self.CellToRect(row, 0)).Contains(
+            self.CalcUnscrolledPosition(event.GetPosition())
+        ):
             self.on_open(row)
             return
         event.Skip()
         column = self.XToCol(self.CalcUnscrolledPosition(event.GetPosition()).x)
         if row >= 0 and column >= 0 and self.is_choice(column):
-            wx.CallAfter(self.on_choose, row, column)    # let the cell be selected first
+            wx.CallAfter(self.on_choose, row, column)  # let the cell be selected first
 
     def is_choice(self, column):
         return self.columns[column].type in CHOSEN
@@ -209,11 +235,16 @@ class Table(wx.grid.Grid):
         dc.SetBackground(wx.Brush(theme["back"]))
         dc.Clear()
         dc.SetPen(wx.Pen(theme["line"]))
-        left = self.CalcScrolledPosition(0, 0)[0]    # negative if the page was scrolled sideways
+        left = self.CalcScrolledPosition(0, 0)[0]  # negative if the page was scrolled sideways
         for c, prop in enumerate(self.columns):
             x, width = left + self.GetColLeft(c), self.GetColSize(c)
             dc.DrawLine(x + width - 1, 0, x + width - 1, ROW_HEIGHT)
-            draw_icon(dc, "title" if prop.id == TITLE else prop.type, wx.Rect(x + px(8), 0, px(18), ROW_HEIGHT), theme["faint"])
+            draw_icon(
+                dc,
+                "title" if prop.id == TITLE else prop.type,
+                wx.Rect(x + px(8), 0, px(18), ROW_HEIGHT),
+                theme["faint"],
+            )
             dc.SetFont(ui_font())
             draw_text(dc, prop.name, wx.Rect(x + px(32), 0, width - px(40), ROW_HEIGHT))
         dc.DrawLine(0, ROW_HEIGHT - 1, window.GetSize().width, ROW_HEIGHT - 1)

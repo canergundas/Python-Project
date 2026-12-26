@@ -1,7 +1,16 @@
 import unittest
 
 from core.document import Block, Document
-from core.table import NEW, cells, insert_column, insert_row, remove_column, remove_row, set_cell, to_text
+from core.table import (
+    NEW,
+    cells,
+    insert_column,
+    insert_row,
+    remove_column,
+    remove_row,
+    set_cell,
+    to_text,
+)
 
 
 class TableTest(unittest.TestCase):
@@ -14,7 +23,8 @@ class TableTest(unittest.TestCase):
     def test_cell_cannot_break_table(self):
         text = set_cell("a\tb", 0, 1, "x\ty\nz")
         self.assertEqual(cells(text), [["a", "x y z"]])
-        self.assertEqual(set_cell("a", 0, 0, "two  spaces "), "two  spaces ")    # spaces are not removed while typing
+        # Spaces are not removed while typing
+        self.assertEqual(set_cell("a", 0, 0, "two  spaces "), "two  spaces ")
 
     def test_rows_and_columns(self):
         text = "a\tb\nc\td"

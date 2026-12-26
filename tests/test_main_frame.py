@@ -1,4 +1,5 @@
 """Tests the main window outside the screen with an in-memory database."""
+
 import tempfile
 import unittest
 from pathlib import Path
@@ -23,7 +24,9 @@ class FrameCase(unittest.TestCase):
     def setUp(self):
         self.errors, self.questions, self.yes = [], [], True
         for module in ("sidebar", "main_frame", "page_menu", "trash_dialog"):
-            self.patch(f"ui.{module}.show_error", lambda parent, message: self.errors.append(message))
+            self.patch(
+                f"ui.{module}.show_error", lambda parent, message: self.errors.append(message)
+            )
             self.patch(f"ui.{module}.ask", self.ask)
         self.store = Store(":memory:")
         self.addCleanup(self.store.close)
@@ -97,7 +100,8 @@ class PageTest(FrameCase):
             self.assertFalse(self.frame.save_now())
             self.assertFalse(self.frame.save_now())
             self.assertFalse(self.frame.open_page(self.beta))
-        self.assertEqual(len(self.errors), 1)    # the dialog once, the text in the bar until saving works again
+        # The dialog once, the text in the bar until saving works again
+        self.assertEqual(len(self.errors), 1)
         self.assertIn("Could not save", self.frame.top_bar.error.GetLabel())
         self.assertEqual(self.frame.current_page_id, self.alpha)
         self.assertTrue(self.frame.save_now())
@@ -107,7 +111,7 @@ class PageTest(FrameCase):
     def test_title(self):
         self.frame.editor.title.SetValue("New name")
         self.assertIn("New name", [row.title for row in self.frame.sidebar.list.rows])
-        self.frame.pages_changed()    # an unsaved title is not overwritten by the old one
+        self.frame.pages_changed()  # an unsaved title is not overwritten by the old one
         self.assertEqual(self.title(self.alpha), "New name")
         self.assertEqual(self.frame.editor.title.GetValue(), "New name")
 
@@ -116,7 +120,7 @@ class PageTest(FrameCase):
         self.frame.sidebar.rename_page(self.alpha, "Other name")
         self.frame.sidebar.move_page(self.beta, self.alpha)
         self.assertEqual(self.frame.editor.title.GetValue(), "Other name")
-        self.assertEqual(self.frame.current_page_id, self.alpha)    # a moved page is not opened
+        self.assertEqual(self.frame.current_page_id, self.alpha)  # a moved page is not opened
         self.frame.editor.undo()
         self.frame.save_now()
         self.assertEqual(self.text(self.alpha), "alpha text")
@@ -126,13 +130,15 @@ class PageTest(FrameCase):
         new = self.frame.current_page_id
         self.assertEqual(self.title(new), "")
         self.assertEqual(self.frame.sidebar.list.path(new), [self.beta, new])
-        linked = self.frame.create_page("Linked")    # called by the editor, the open page does not change
+        # Called by the editor, the open page does not change
+        linked = self.frame.create_page("Linked")
         self.assertEqual(self.frame.current_page_id, new)
         self.assertEqual(self.frame.sidebar.list.parents[linked], new)
 
     def test_delete(self):
         self.frame.open_page(self.inner)
-        self.frame.sidebar.delete_page(self.alpha)    # the open page goes away together with its parent
+        # The open page goes away together with its parent
+        self.frame.sidebar.delete_page(self.alpha)
         self.assertEqual(self.frame.current_page_id, self.beta)
         self.yes = False
         self.frame.sidebar.delete_page(self.beta, confirm=True)
@@ -147,7 +153,9 @@ class PageTest(FrameCase):
         copy = self.frame.current_page_id
         self.assertEqual(self.title(copy), "Alpha (copy)")
         self.assertEqual(self.frame.sidebar.list.children[None], [self.alpha, copy, self.beta])
-        self.assertEqual([(row.title, row.values) for row in data.rows(copy)], [("Inner", {1: "Done"})])
+        self.assertEqual(
+            [(row.title, row.values) for row in data.rows(copy)], [("Inner", {1: "Done"})]
+        )
 
     def test_empty(self):
         for page_id in (self.alpha, self.beta):
@@ -163,7 +171,7 @@ class PageTest(FrameCase):
         for page_id in (self.beta, self.inner):
             self.frame.open_page(page_id)
         self.frame.sidebar.delete_page(self.beta)
-        self.frame.go(-1)    # the deleted Beta is skipped
+        self.frame.go(-1)  # the deleted Beta is skipped
         self.assertEqual(self.frame.current_page_id, self.alpha)
         self.frame.go(-1)
         self.assertEqual(self.frame.current_page_id, self.alpha)
@@ -217,7 +225,9 @@ class PageTest(FrameCase):
     def test_narrow_bar(self):
         """In a narrow window, a long path does not push out the error text and the buttons."""
         for _ in range(4):
-            self.frame.sidebar.change(self.store.rename_page, self.frame.current_page_id, "long name " * 5)
+            self.frame.sidebar.change(
+                self.store.rename_page, self.frame.current_page_id, "long name " * 5
+            )
             self.frame.sidebar.add_page(self.frame.current_page_id)
         self.frame.SetSize(self.frame.GetMinSize())
         bar = self.frame.top_bar
@@ -260,7 +270,8 @@ class DatabaseTest(FrameCase):
     def test_title(self):
         self.frame.page_menu.to_database()
         self.frame.database_title.SetValue("Homework")
-        self.frame.database_view.new_row()    # refreshes the list; the typed title must not be lost
+        # Refreshes the list; the typed title must not be lost
+        self.frame.database_view.new_row()
         self.assertEqual(self.title(self.alpha), "Homework")
         self.assertEqual(self.frame.database_title.GetValue(), "Homework")
         self.assertEqual(self.text(self.alpha), "alpha text")
@@ -277,7 +288,9 @@ class MenuTest(FrameCase):
         self.assertFalse(self.frame.editor.links.IsShown())
         self.frame.open_page(self.alpha)
         self.assertEqual(self.frame.editor.links.GetLabel(), "1 backlink")
-        with patch("ui.editor.show_menu", lambda window, items, point: test_menu.choose(items, "Beta")):
+        with patch(
+            "ui.editor.show_menu", lambda window, items, point: test_menu.choose(items, "Beta")
+        ):
             self.frame.editor.open_backlinks()
         self.assertEqual(self.frame.current_page_id, self.beta)
 
@@ -309,8 +322,14 @@ class PropertyTest(FrameCase):
         data = self.frame.database_view.data
         self.base = self.add("Homework")
         database = Database.new()
-        for name, property_type in (("Points", "number"), ("OK", "checkbox"), ("Tags", "multi_select")):
-            database.add_property(name, property_type, ["a", "b"] if property_type == "multi_select" else None)
+        for name, property_type in (
+            ("Points", "number"),
+            ("OK", "checkbox"),
+            ("Tags", "multi_select"),
+        ):
+            database.add_property(
+                name, property_type, ["a", "b"] if property_type == "multi_select" else None
+            )
         data.save(self.base, database)
         self.row = self.add("Report", Block(text="inside"), parent=self.base)
         self.frame.pages_changed()
@@ -384,7 +403,9 @@ class CsvTest(FrameCase):
     def test_round_trip(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "Lessons.csv"
-            path.write_text("Name;Points;Date\nPython;10;5 January 2027\nEnglish;7,5;\n", encoding="utf-8-sig")
+            path.write_text(
+                "Name;Points;Date\nPython;10;5 January 2027\nEnglish;7,5;\n", encoding="utf-8-sig"
+            )
             self.frame.page_menu.read_csv(path)
             self.assertEqual(self.frame.title, "Lessons")
             view = self.frame.database_view
@@ -392,7 +413,7 @@ class CsvTest(FrameCase):
             self.assertEqual([p.type for p in view.database.properties], ["number", "date"])
             self.frame.page_menu.write_csv(path, to_csv(view.database, view.rows))
             self.assertEqual(path.read_bytes()[:3], b"\xef\xbb\xbf")
-            self.assertEqual(path.read_text(encoding="utf-8-sig").split("\n")[2], 'English,7.5,')
+            self.assertEqual(path.read_text(encoding="utf-8-sig").split("\n")[2], "English,7.5,")
             path.write_text("", encoding="utf-8")
             self.frame.page_menu.read_csv(path)
             self.assertEqual(len(self.errors), 1)
@@ -408,11 +429,13 @@ class PopupTest(FrameCase):
     def test_quick_find(self):
         dialog = QuickFind(self.frame, self.store, self.frame.sidebar.list)
         self.addCleanup(dialog.Destroy)
-        dialog.EndModal = lambda code: None    # the window is not opened as a modal in the test
+        dialog.EndModal = lambda code: None  # the window is not opened as a modal in the test
         self.assertEqual([page[0] for page in dialog.list.pages], [self.alpha])
         dialog.box.SetValue("TEXT")
-        self.assertEqual({page[1:3] for page in dialog.list.pages},
-                         {("Alpha", "alpha text"), ("Inner", "inner text"), ("Beta", "beta text")})
+        self.assertEqual(
+            {page[1:3] for page in dialog.list.pages},
+            {("Alpha", "alpha text"), ("Inner", "inner text"), ("Beta", "beta text")},
+        )
         self.press(dialog, wx.WXK_DOWN)
         self.press(dialog, wx.WXK_RETURN)
         self.assertEqual(dialog.page_id, dialog.list.pages[1][0])
@@ -420,7 +443,10 @@ class PopupTest(FrameCase):
         self.assertEqual(dialog.message.GetLabel(), "No results")
 
     def test_delete_after_search(self):
-        """A page opened from the search is also selected in the list; Delete does not delete another page."""
+        """A page opened from the search is also selected in the list.
+
+        Delete does not delete another page.
+        """
         self.frame.open_page(self.beta)
         pages = self.frame.sidebar.list
         self.assertEqual(pages.rows[pages.GetSelection()].id, self.beta)
@@ -435,7 +461,7 @@ class PopupTest(FrameCase):
         closed = []
         dialog.close = lambda: closed.append(True)
         dialog.IsActive = lambda: False
-        dialog.Disable()    # wx does this while a question box is open
+        dialog.Disable()  # wx does this while a question box is open
         dialog.close_if_left()
         self.assertEqual(closed, [])
         dialog.Enable()
@@ -452,7 +478,8 @@ class PopupTest(FrameCase):
         self.press(dialog, wx.WXK_RETURN)
         self.assertIn(self.beta, self.frame.page_titles())
         dialog.box.SetValue("alpha")
-        dialog.box.SetInsertionPointEnd()    # Delete removes a letter while the cursor is in the text
+        # Delete removes a letter while the cursor is in the text
+        dialog.box.SetInsertionPointEnd()
         self.yes = False
         self.press(dialog, wx.WXK_DELETE)
         self.assertEqual(len(self.store.trashed_pages()), 2)
