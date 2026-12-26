@@ -149,15 +149,17 @@ class DesktopCase(unittest.TestCase):
 
         wait_until(is_open, "the window to open")
         wait_until_still()
-        self.find_window(before)
+        self.maximize(before)
 
-    def find_window(self, before):
-        """The window is where the screen has changed. Sets its left, top and bottom, accurate to a few pixels."""
-        width, height = wx.GetDisplaySize()
-        changed = difference(before, small_screenshot())
-        rows = [i // SMALL[0] for i in changed]
-        self.left = min(i % SMALL[0] for i in changed) * width // SMALL[0]
-        self.top, self.bottom = min(rows) * height // SMALL[1], (max(rows) + 1) * height // SMALL[1]
+    def maximize(self, before):
+        """Double-clicks the title bar, so that the whole window is visible and its place is known."""
+        changed = difference(before, small_screenshot())    # the window is where the screen has changed
+        left = min(i % SMALL[0] for i in changed) * wx.GetDisplaySize().width // SMALL[0]
+        top = min(changed) // SMALL[0] * wx.GetDisplaySize().height // SMALL[1]
+        mouse.MouseMove(left + 300, top + TITLE_BAR // 2)
+        mouse.MouseDblClick()
+        wait_until_still()
+        self.window = wx.Display().GetClientArea()    # the screen without the taskbar
 
     def close(self):
         """Closes the window like a user and checks that the program ended without an error."""
@@ -221,10 +223,10 @@ class DesktopCase(unittest.TestCase):
 
     def click_page(self, number):
         """Clicks a page in the sidebar. The first one is 0; the program must have no favorites."""
-        self.click(self.left + 120, self.top + TITLE_BAR + 126 + 30 * number)
+        self.click(self.window.left + 120, self.window.top + TITLE_BAR + 126 + 30 * number)
 
     def click_trash(self):
-        self.click(self.left + 70, self.bottom - 26)
+        self.click(self.window.left + 70, self.window.bottom - 26)
 
     # --- The notes file ---
 
