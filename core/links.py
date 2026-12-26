@@ -4,14 +4,15 @@ A link is a block of type "page"; its target is in the block's extra column.
 """
 
 import json
+import sqlite3
 
 
-def fold(text):
+def fold(text: str) -> str:
     """For searching: ignores case and treats the Turkish letters İ, I and ı as i."""
     return text.replace("İ", "i").replace("I", "i").replace("ı", "i").lower()
 
 
-def backlinks(db, page_id):
+def backlinks(db: sqlite3.Connection, page_id: int) -> list[tuple[int, str]]:
     """The pages that link to this page: list of (id, title)."""
     links = db.execute(
         "SELECT page.id, page.title, block.extra FROM block JOIN page ON page.id = block.page_id "

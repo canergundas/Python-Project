@@ -6,6 +6,8 @@ They are inside the notes file, so moving or backing up the file does not lose t
 import hashlib
 import json
 import re
+import sqlite3
+from collections.abc import Iterable
 
 LIMIT = 10 * 1024 * 1024  # the largest size of an image, in bytes
 # The first bytes of a file show its type; the extension cannot be trusted
@@ -19,14 +21,14 @@ NAME = r"[0-9a-f]{64}\.\w+"
 
 
 class Images:
-    def __init__(self, db):
+    def __init__(self, db: sqlite3.Connection) -> None:
         self.db = db
         with db:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS image (name TEXT PRIMARY KEY, data BLOB NOT NULL)"
             )
 
-    def add(self, data):
+    def add(self, data: bytes) -> str:
         """Stores the content of a file and returns its name.
 
         ValueError if it is not an image or is too large.
@@ -42,12 +44,12 @@ class Images:
             self.db.execute("INSERT OR IGNORE INTO image (name, data) VALUES (?, ?)", (name, data))
         return name
 
-    def load(self, name):
+    def load(self, name: str) -> bytes | None:
         """The content of the image; None if there is none."""
         row = self.db.execute("SELECT data FROM image WHERE name = ?", (name,)).fetchone()
         return row[0] if row else None
 
-    def covers(self, page_id):
+    def covers(self, page_id: int) -> dict[int, str]:
         """The first image of each subpage, for the gallery cards: {page id: image name}."""
         rows = self.db.execute(
             "SELECT page.id, block.extra FROM page JOIN block ON block.page_id = page.id "
@@ -58,7 +60,7 @@ class Images:
         # Read from last to first, so the one written last is the first image
         return {page_id: json.loads(extra)["image"] for page_id, extra in rows}
 
-    def clean(self, kept=()):
+    def clean(self, kept: Iterable[str] = ()) -> None:
         """Deletes the images that are not on any page or in any old version.
 
         kept: names that must not be deleted (page covers). Call it only at startup: while the

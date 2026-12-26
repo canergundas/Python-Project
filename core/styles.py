@@ -7,6 +7,7 @@ split or joined at the same place. A text without any style has an empty style t
 """
 
 import re
+from collections.abc import Iterator
 from functools import partial
 from itertools import groupby
 
@@ -28,21 +29,21 @@ INLINE = re.compile(
 )
 
 
-def fill(text, styles):
+def fill(text: str, styles: str) -> str:
     """Extends an empty style text to the length of the text."""
     return styles or "0" * len(text)
 
 
-def clean(styles):
+def clean(styles: str) -> str:
     return styles if styles.strip("0") else ""
 
 
-def has_style(text, styles, start, end, style):
+def has_style(text: str, styles: str, start: int, end: int | None, style: int) -> bool:
     """Does every letter between start and end have this style?"""
     return all(DIGITS.index(digit) & style for digit in fill(text, styles)[start:end])
 
 
-def change_style(text, styles, start, end, style, on):
+def change_style(text: str, styles: str, start: int, end: int, style: int, on: bool) -> str:
     """Gives the text between start and end the style (on) or removes it."""
     styles = fill(text, styles)
     values = [DIGITS.index(digit) for digit in styles[start:end]]
@@ -50,18 +51,18 @@ def change_style(text, styles, start, end, style, on):
     return clean(styles[:start] + "".join(DIGITS[value] for value in values) + styles[end:])
 
 
-def change_color(text, styles, start, end, color):
+def change_color(text: str, styles: str, start: int, end: int, color: str) -> str:
     """Changes the color of the letters between start and end; their styles stay."""
     styles = fill(text, styles)
     values = [DIGITS.index(digit) % ALL + COLORS.index(color) * ALL for digit in styles[start:end]]
     return clean(styles[:start] + "".join(DIGITS[value] for value in values) + styles[end:])
 
 
-def letter_color(styles, i):
+def letter_color(styles: str, i: int) -> str:
     return COLORS[DIGITS.index(styles[i]) // ALL] if styles else ""
 
 
-def follow_text(old, styles, new, cursor):
+def follow_text(old: str, styles: str, new: str, cursor: int) -> str:
     """Adjusts the styles after the text changed from old to new.
 
     cursor is its position after the change.
@@ -82,7 +83,7 @@ def follow_text(old, styles, new, cursor):
     return clean(styles[:start] + model * (len(new) - start - end) + styles[len(old) - end :])
 
 
-def runs(styles):
+def runs(styles: str) -> Iterator[tuple[int, int, int]]:
     """The parts that have the same style: (start, end, style)."""
     start = 0
     for digit, group in groupby(styles):
@@ -91,7 +92,7 @@ def runs(styles):
         start = end
 
 
-def find_mark(text, cursor):
+def find_mark(text: str, cursor: int) -> tuple[int, str, int] | None:
     """The mark such as **bold** that was just closed left of the cursor: (start, mark, style)."""
     for mark, style in MARKS:
         close = cursor - len(mark)
@@ -109,7 +110,7 @@ def find_mark(text, cursor):
     return None
 
 
-def to_inline(text, styles):
+def to_inline(text: str, styles: str) -> str:
     """Converts styled text to Markdown.
 
     Underline and color do not exist in Markdown and are skipped.
@@ -129,7 +130,7 @@ def to_inline(text, styles):
     return re.sub(r"([\\*~`])", r"\\\1", text)
 
 
-def trim_spaces(text, styles, style):
+def trim_spaces(text: str, styles: str, style: int) -> str:
     """Removes the style from the spaces at both ends of a styled part.
 
     In Markdown "**a **" is not bold.
@@ -145,7 +146,7 @@ def trim_spaces(text, styles, style):
     return styles
 
 
-def style_length(parts, style):
+def style_length(parts: list[tuple[int, int, int]], style: int) -> int:
     """For how many of the parts the style continues.
 
     The longest opens outermost, code is always innermost.
@@ -154,11 +155,11 @@ def style_length(parts, style):
     return -1 if style == CODE else following.index(False)
 
 
-def add_marks(text, styles, escape):
+def add_marks(text: str, styles: str, escape: bool) -> str:
     marks = {BOLD: "**", ITALIC: "*", STRIKE: "~~", CODE: "`"}
     parts = list(runs(fill(text, styles)))
     result = ""
-    active = []  # open styles, from the outside in
+    active: list[int] = []  # open styles, from the outside in
     for n, (start, end, value) in enumerate(parts):
         new = [style for style in marks if value & style and style not in active]
         while active and (
@@ -176,18 +177,19 @@ def add_marks(text, styles, escape):
     return result + "".join(marks[style] for style in reversed(active))
 
 
-def from_inline(line):
+def from_inline(line: str) -> tuple[str, str]:
     """Converts a line of Markdown to a (text, styles) pair."""
     text, styles = read_inline(line, 0)
     return text, clean(styles)
 
 
-def read_inline(line, outer):
+def read_inline(line: str, outer: int) -> tuple[str, str]:
     text = styles = ""
     place = 0
     for match in INLINE.finditer(line):
         before = line[place : match.start()]
-        kind, inside = match.lastgroup, match[match.lastgroup]
+        kind = match.lastgroup or ""
+        inside = match[kind]
         if kind in ("plain", "code"):
             value = outer | CODE if kind == "code" else outer
             inner, inner_styles = inside, DIGITS[value] * len(inside)

@@ -39,12 +39,12 @@ SECTIONS = {
 }
 
 
-def is_emoji(text):
+def is_emoji(text: str) -> bool:
     """Is this one of the emojis in the icon picker?"""
     return any(text in emojis for _, emojis in find_emojis(""))
 
 
-def find_emojis(query):
+def find_emojis(query: str) -> list[tuple[str, list[str]]]:
     """The emojis whose name contains query, with their sections: [(section, [emoji])].
 
     Has no empty sections.

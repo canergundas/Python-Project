@@ -4,6 +4,7 @@ Knows nothing about the interface.
 """
 
 import json
+import sqlite3
 from datetime import datetime, timedelta
 
 from core.document import Block
@@ -21,17 +22,17 @@ CREATE TABLE IF NOT EXISTS version (
 """
 
 
-def dump(blocks):
+def dump(blocks: list[Block]) -> str:
     return json.dumps([[b.type, b.text, b.checked, b.extra()] for b in blocks], ensure_ascii=False)
 
 
 class History:
-    def __init__(self, db):
+    def __init__(self, db: sqlite3.Connection) -> None:
         self.db = db
         with db:
             db.execute(SCHEMA)
 
-    def add(self, page_id, blocks, now=None):
+    def add(self, page_id: int, blocks: list[Block], now: datetime | None = None) -> None:
         """Does nothing if the last version is recent.
 
         It never overwrites that version: a page emptied by accident would replace the good one.
@@ -57,14 +58,14 @@ class History:
                 (page_id, page_id, LIMIT),
             )
 
-    def versions(self, page_id):
+    def versions(self, page_id: int) -> list[tuple[int, datetime]]:
         """(id, time saved) pairs, newest first."""
         rows = self.db.execute(
             "SELECT id, saved_at FROM version WHERE page_id = ? ORDER BY id DESC", (page_id,)
         ).fetchall()
         return [(row[0], datetime.fromisoformat(row[1])) for row in rows]
 
-    def load(self, version_id):
+    def load(self, version_id: int) -> list[Block]:
         data = self.db.execute(
             "SELECT blocks FROM version WHERE id = ?", (version_id,)
         ).fetchone()[0]

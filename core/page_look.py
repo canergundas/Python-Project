@@ -5,6 +5,8 @@ Its cover, font and width are in their own table, its icon is in Store's page ta
 
 from dataclasses import dataclass
 
+from core.store import Store
+
 
 @dataclass
 class Look:
@@ -16,7 +18,7 @@ class Look:
 
 
 class LookStore:
-    def __init__(self, store):
+    def __init__(self, store: Store) -> None:
         self.store, self.db = store, store.db
         with self.db:
             self.db.execute(
@@ -25,14 +27,14 @@ class LookStore:
                 "cover TEXT, font TEXT, small INTEGER, wide INTEGER)"
             )
 
-    def load(self, page_id):
+    def load(self, page_id: int) -> Look:
         icon = self.store.icons().get(page_id, "")
         row = self.db.execute(
             "SELECT cover, font, small, wide FROM page_look WHERE page_id = ?", (page_id,)
         ).fetchone()
         return Look(icon, row[0], row[1], bool(row[2]), bool(row[3])) if row else Look(icon)
 
-    def save(self, page_id, look):
+    def save(self, page_id: int, look: Look) -> None:
         self.store.set_icon(page_id, look.icon)
         with self.db:
             self.db.execute(
@@ -40,7 +42,7 @@ class LookStore:
                 (page_id, look.cover, look.font, look.small, look.wide),
             )
 
-    def cover_images(self):
+    def cover_images(self) -> list[str]:
         """The names of the images used as covers."""
         return [
             cover.removeprefix("image:")
@@ -48,7 +50,7 @@ class LookStore:
             if cover.startswith("image:")
         ]
 
-    def copy(self, source, target):
+    def copy(self, source: int, target: int) -> None:
         """The look of a duplicated page and its subpages.
 
         The subpages of both are in the same order.

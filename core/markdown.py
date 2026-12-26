@@ -24,11 +24,11 @@ LINE_TYPES = [
 TABLE_LINE = r"\|(\s*:?-+:?\s*\|)+"  # the |---|---| below the header of a table
 
 
-def to_markdown(title, blocks):
+def to_markdown(title: str, blocks: list[Block]) -> str:
     return "# " + title + "\n" + ("\n" + blocks_to_markdown(blocks) if blocks else "")
 
 
-def blocks_to_markdown(blocks):
+def blocks_to_markdown(blocks: list[Block]) -> str:
     document = Document(blocks)
     result = ""
     previous = None
@@ -52,7 +52,7 @@ def blocks_to_markdown(blocks):
     return result
 
 
-def to_line(block, number):
+def to_line(block: Block, number: int) -> str:
     if block.type == "code":
         fence = "```"
         while fence in block.text:  # code that contains ``` needs a longer fence
@@ -85,9 +85,9 @@ def to_line(block, number):
     return prefix + text
 
 
-def from_markdown(text):
-    blocks = []
-    parents = []  # leading spaces of the lists we are inside
+def from_markdown(text: str) -> list[Block]:
+    blocks: list[Block] = []
+    parents: list[int] = []  # leading spaces of the lists we are inside
     fence = None  # the fence of the open code block
     code_margin = ""  # the spaces before that fence
     after_blank = True
@@ -157,22 +157,22 @@ def from_markdown(text):
     return document.blocks
 
 
-def is_table_row(line):
+def is_table_row(line: str) -> bool:
     return len(line) > 1 and line[0] == line[-1] == "|"
 
 
-def read_cells(line):
+def read_cells(line: str) -> list[str]:
     """ "| a | b |" -> ["a", "b"]; a \\| inside a cell is not a separator."""
     return [cell.strip().replace("\\|", "|") for cell in re.split(r"(?<!\\)\|", line[1:-1])]
 
 
-def looks_special(line):
+def looks_special(line: str) -> bool:
     """Does plain text start like a Markdown mark? (even with a \\ in front of it)"""
     line = line.lstrip("\\")
     return any(re.fullmatch(pattern, line, re.DOTALL) for pattern, block_type in LINE_TYPES)
 
 
-def read_line(line):
+def read_line(line: str) -> Block:
     for pattern, block_type in LINE_TYPES:
         match = re.fullmatch(pattern, line, re.DOTALL)
         if match:

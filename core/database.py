@@ -7,9 +7,11 @@ The rows are the page's subpages. Every value is stored as text; an empty text m
 
 import json
 import re
+import sqlite3
 from calendar import Calendar
 from dataclasses import asdict, dataclass, field
-from datetime import datetime
+from datetime import date, datetime
+from typing import Any, Self
 
 from core.links import fold
 
@@ -59,11 +61,11 @@ class Row:
     title: str
     values: dict  # property id -> stored text
 
-    def value(self, property_id):
+    def value(self, property_id: int) -> str:
         return self.title if property_id == TITLE else self.values.get(property_id, "")
 
 
-def alphabetical(text):
+def alphabetical(text: str) -> list[tuple[int, int]]:
     """Turkish alphabetical order, which also sorts English.
 
     Digits, spaces and signs come before letters.
@@ -72,7 +74,7 @@ def alphabetical(text):
     return [(1, ALPHABET.index(c)) if c in ALPHABET else (0, ord(c)) for c in text]
 
 
-def parse_value(prop, text):
+def parse_value(prop: Property, text: str) -> str:
     """Converts what the user typed to the text to store; ValueError if it is not valid."""
     text = text.strip()
     if prop.type == "checkbox":
@@ -107,7 +109,7 @@ def parse_value(prop, text):
     return text
 
 
-def show_value(prop, stored):
+def show_value(prop: Property, stored: str) -> str:
     """How a stored text looks on the screen."""
     if prop.type == "checkbox":
         return "✓" if stored else ""
@@ -119,7 +121,7 @@ def show_value(prop, stored):
     return stored
 
 
-def sort_key(prop, stored):
+def sort_key(prop: Property, stored: str) -> Any:
     if prop.type == "number":
         return float(stored)
     if prop.type == "date":
@@ -129,6 +131,9 @@ def sort_key(prop, stored):
         options = prop.options
         return [options.index(o) if o in options else len(options) for o in stored.split("\n")]
     return alphabetical(stored)
+
+
+Week = list[tuple[date, list[Row]]]  # the seven days of a week with their rows
 
 
 @dataclass
@@ -143,15 +148,15 @@ class Database:
     date: int | None = None  # the date property that the calendar uses
 
     @classmethod
-    def new(cls):
+    def new(cls) -> Self:
         status = Property(1, "Status", "select", ["To do", "In progress", "Done"])
         return cls([status, Property(2, "Date", "date")], group=1)
 
-    def to_json(self):
+    def to_json(self) -> str:
         return json.dumps(asdict(self), ensure_ascii=False)
 
     @classmethod
-    def from_json(cls, text):
+    def from_json(cls, text: str) -> Self:
         data = json.loads(text)
         data["properties"] = [Property(**p) for p in data["properties"]]
         for old, new in (("filter", "filters"), ("sort", "sorts")):
@@ -161,37 +166,39 @@ class Database:
             data[new] = [tuple(item) for item in data[new]]
         return cls(**data)
 
-    def property(self, property_id):
+    def property(self, property_id: int) -> Property | None:
         """The property with this id (0: the title); None if it was deleted."""
         if property_id == TITLE:
             return Property(TITLE, "Name")
         return next((p for p in self.properties if p.id == property_id), None)
 
-    def add_property(self, name, property_type, options=None):
+    def add_property(
+        self, name: str, property_type: str, options: list[str] | None = None
+    ) -> Property:
         new_id = max((p.id for p in self.properties), default=0) + 1
         prop = Property(new_id, name, property_type, options or [])
         self.properties.append(prop)
         return prop
 
-    def group_property(self):
+    def group_property(self) -> Property | None:
         """The chosen grouping property.
 
         Otherwise the first select property, or None if there is none.
         """
         return self.chosen("select", self.group)
 
-    def date_property(self):
+    def date_property(self) -> Property | None:
         """The property the calendar uses.
 
         Otherwise the first date property, or None if there is none.
         """
         return self.chosen("date", self.date)
 
-    def chosen(self, property_type, property_id):
+    def chosen(self, property_type: str, property_id: int | None) -> Property | None:
         found = [p for p in self.properties if p.type == property_type]
         return next((p for p in found if p.id == property_id), found[0] if found else None)
 
-    def matches(self, row, property_id, operator, wanted):
+    def matches(self, row: Row, property_id: int, operator: str, wanted: str) -> bool:
         """Does the row pass this filter?"""
         prop = self.property(property_id)
         if not prop:  # a filter whose property was deleted
@@ -217,7 +224,7 @@ class Database:
             return left > right
         return left == right
 
-    def visible_rows(self, rows):
+    def visible_rows(self, rows: list[Row]) -> list[Row]:
         """The rows that pass the filters, sorted."""
         rows = [
             row for row in rows if all(self.matches(row, *condition) for condition in self.filters)
@@ -230,7 +237,7 @@ class Database:
                 rows = self.sorted_by(prop, descending, rows)
         return rows
 
-    def sorted_by(self, prop, descending, rows):
+    def sorted_by(self, prop: Property, descending: bool, rows: list[Row]) -> list[Row]:
         """Empty values stay at the end in both directions."""
         # An unchecked box does not count as empty, or both directions would look the same.
         check = prop.type == "checkbox"
@@ -239,26 +246,26 @@ class Database:
         filled.sort(key=lambda row: sort_key(prop, row.value(prop.id)), reverse=descending)
         return filled + empty
 
-    def groups(self, rows):
+    def groups(self, rows: list[Row]) -> list[tuple[str, list[Row]]]:
         """The board's columns: (option, rows).
 
         The last group, "", has the rows with no value or a deleted option.
         """
         prop = self.group_property()
         options = prop.options if prop else []
-        result = {option: [] for option in options + [""]}
+        result: dict[str, list[Row]] = {option: [] for option in options + [""]}
         for row in rows:
             value = row.value(prop.id) if prop else ""
             result[value if value in result else ""].append(row)
         return list(result.items())
 
-    def month(self, rows, year, month):
+    def month(self, rows: list[Row], year: int, month: int) -> list[Week]:
         """A calendar page: weeks that start on Monday, with (date, rows) for each day.
 
         Includes days of the neighboring months.
         """
         prop = self.date_property()
-        days = {}
+        days: dict[str, list[Row]] = {}
         for row in rows:
             if prop and row.value(prop.id):
                 days.setdefault(row.value(prop.id), []).append(row)
@@ -269,32 +276,32 @@ class Database:
 
 
 class DatabaseStore:
-    def __init__(self, db):
+    def __init__(self, db: sqlite3.Connection) -> None:
         self.db = db
         with self.db:
             for sql in SCHEMA:
                 self.db.execute(sql)
 
-    def load(self, page_id):
+    def load(self, page_id: int) -> Database | None:
         row = self.db.execute(
             "SELECT config FROM database WHERE page_id = ?", (page_id,)
         ).fetchone()
         return Database.from_json(row[0]) if row else None
 
-    def save(self, page_id, database):
+    def save(self, page_id: int, database: Database) -> None:
         with self.db:
             self.db.execute(
                 "INSERT OR REPLACE INTO database (page_id, config) VALUES (?, ?)",
                 (page_id, database.to_json()),
             )
 
-    def remove(self, page_id):
+    def remove(self, page_id: int) -> None:
         """Turns the page into a normal page; its subpages stay."""
         with self.db:
             self.db.execute("DELETE FROM value WHERE database_id = ?", (page_id,))
             self.db.execute("DELETE FROM database WHERE page_id = ?", (page_id,))
 
-    def copy(self, source, target):
+    def copy(self, source: int, target: int) -> None:
         """Gives a duplicated page the database settings and values too.
 
         The subpages of both are in the same order.
@@ -307,8 +314,8 @@ class DatabaseStore:
                 self.set_value(target, new.id, property_id, value)
             self.copy(old.id, new.id)
 
-    def rows(self, page_id):
-        found = {}
+    def rows(self, page_id: int) -> list[Row]:
+        found: dict[int, Row] = {}
         for row_id, title, property_id, value in self.db.execute(
             "SELECT page.id, page.title, value.property_id, value.value FROM page "
             "LEFT JOIN value ON value.page_id = page.id AND value.database_id = page.parent_id "
@@ -320,7 +327,7 @@ class DatabaseStore:
                 row.values[property_id] = value
         return list(found.values())
 
-    def add_rows(self, page_id, rows):
+    def add_rows(self, page_id: int, rows: list[tuple[str, dict[int, str]]]) -> None:
         """Adds many rows in one transaction. rows: list of (name, {property id: stored text})."""
         now = datetime.now().isoformat()
         with self.db:
@@ -342,9 +349,9 @@ class DatabaseStore:
                     ],
                 )
 
-    def previews(self, page_id, length=200):
+    def previews(self, page_id: int, length: int = 200) -> dict[int, str]:
         """The previews on the gallery cards: {row id: start of the text}."""
-        result = {}
+        result: dict[int, str] = {}
         for row_id, text in self.db.execute(
             "SELECT page.id, block.text FROM page JOIN block ON block.page_id = page.id "
             "WHERE page.parent_id = ? AND page.deleted = 0 "
@@ -357,7 +364,7 @@ class DatabaseStore:
                 result[row_id] = (old + "\n" + text).strip()[:length]
         return result
 
-    def set_value(self, page_id, row_id, property_id, value):
+    def set_value(self, page_id: int, row_id: int, property_id: int, value: str) -> None:
         with self.db:
             if value:
                 self.db.execute(
@@ -371,7 +378,7 @@ class DatabaseStore:
                     (row_id, page_id, property_id),
                 )
 
-    def remove_property(self, page_id, database, property_id):
+    def remove_property(self, page_id: int, database: Database, property_id: int) -> None:
         database.properties = [p for p in database.properties if p.id != property_id]
         database.filters = [f for f in database.filters if f[0] != property_id]
         database.sorts = [s for s in database.sorts if s[0] != property_id]
@@ -386,7 +393,9 @@ class DatabaseStore:
             )
             self.save(page_id, database)
 
-    def rename_option(self, page_id, database, property_id, old, new):
+    def rename_option(
+        self, page_id: int, database: Database, property_id: int, old: str, new: str
+    ) -> None:
         """If new already exists, the two options are merged."""
         prop = database.property(property_id)
         prop.options = list(

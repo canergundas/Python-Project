@@ -7,7 +7,9 @@ from pathlib import Path
 KEEP = 7  # number of backups to keep
 
 
-def daily_backup(db, folder, today=None):
+def daily_backup(
+    db: sqlite3.Connection, folder: str | Path, today: date | None = None
+) -> Path | None:
     """Makes a backup the first time the program opens each day and deletes the oldest ones.
 
     Returns the path of the new backup, or None if today's backup already exists.

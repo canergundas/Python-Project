@@ -4,13 +4,13 @@ import csv
 import io
 import re
 
-from core.database import Database, Property, parse_value, show_value
+from core.database import Database, Property, Row, parse_value, show_value
 
 CHECKED, UNCHECKED = "Yes", "No"
 THOUSANDS = r"[+-]?\d{1,3}(\.\d{3})*(,\d+)?"  # Turkish number format
 
 
-def to_csv(database, rows):
+def to_csv(database: Database, rows: list[Row]) -> str:
     """The first column holds the row names.
 
     Save the file as "utf-8-sig" so that Excel recognizes Turkish letters.
@@ -25,13 +25,13 @@ def to_csv(database, rows):
     return output.getvalue()
 
 
-def to_cell(prop, stored):
+def to_cell(prop: Property, stored: str) -> str:
     if prop.type == "checkbox":
         return CHECKED if stored else UNCHECKED
     return show_value(prop, stored)
 
 
-def from_csv(text):
+def from_csv(text: str) -> tuple[Database, list[tuple[str, dict[int, str]]]]:
     """Returns (Database, rows).
 
     The rows are for DatabaseStore.add_rows. ValueError if the file is empty.
@@ -64,7 +64,7 @@ def from_csv(text):
     return Database(properties), rows
 
 
-def read_column(property_id, name, cells):
+def read_column(property_id: int, name: str, cells: list[str]) -> tuple[Property, list[str]]:
     """Finds a column's type from its cells.
 
     It is checkbox, number or date if every cell fits, otherwise text.

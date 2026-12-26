@@ -4,6 +4,7 @@
 [tool.ruff]
 line-length = 99
 target-version = "py311"
+extend-exclude = ["*.md"]
 
 [tool.ruff.lint]
 select = ["A", "B", "C4", "E", "F", "I", "N", "PTH", "SIM", "UP", "W"]
