@@ -36,7 +36,7 @@ def draw_emoji(dc, emoji, rect, size):
     font = wx.Font(wx.FontInfo(size).FaceName(face(EMOJI_FONT)))
     direct = wx.GraphicsRenderer.GetDirect2DRenderer()    # Windows'ta emojiyi renkli çizen tek yol; Mac'te yoktur, gerekmez
     if direct:
-        context = direct.CreateContext(dc)
+        context = direct.CreateContextFromUnknownDC(dc)    # CreateContext, AutoBufferedPaintDC türünü tanımıyor
         context.SetFont(font, wx.BLACK)
         width, height = context.GetTextExtent(emoji)
         context.DrawText(emoji, rect.x + (rect.width - width) / 2, rect.y + (rect.height - height) / 2)
