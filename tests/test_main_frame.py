@@ -108,6 +108,32 @@ class PageTest(FrameCase):
         self.assertEqual(self.frame.top_bar.error.GetLabel(), "")
         self.assertEqual(self.text(self.alpha), "urgent")
 
+    def test_close_while_file_is_locked(self):
+        with patch.object(self.frame.settings, "set", side_effect=StoreError("locked")):
+            self.frame.Close()
+        wx.Yield()
+        self.assertFalse(self.frame, "the window must be gone")
+
+    def test_exit_anyway_while_file_is_locked(self):
+        self.write("urgent")
+        with (
+            patch.object(self.store, "save_blocks", side_effect=StoreError("locked")),
+            patch.object(self.frame.settings, "set", side_effect=StoreError("locked")),
+        ):
+            self.yes = False
+            self.frame.Close()
+            self.assertTrue(self.frame.IsShown())
+            self.yes = True
+            self.frame.Close()
+        wx.Yield()
+        self.assertEqual(len(self.questions), 2)
+        self.assertFalse(self.frame, "the window must be gone")
+
+    def test_open_page_while_file_is_locked(self):
+        with patch.object(self.frame.settings, "set", side_effect=StoreError("locked")):
+            self.assertTrue(self.frame.open_page(self.beta))
+        self.assertEqual(self.frame.sidebar.list.current, self.beta)
+
     def test_title(self):
         self.frame.editor.title.SetValue("New name")
         self.assertIn("New name", [row.title for row in self.frame.sidebar.list.rows])

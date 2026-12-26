@@ -298,8 +298,10 @@ class MainFrame(wx.Frame):
             self.place += 1
             self.visited[self.place :] = [page_id]
         if page_id is not None:  # also when going back or forward
-            self.settings.set("page", page_id)
-            self.store.mark_opened(page_id)
+            # The page is already on the screen; at worst the next start opens an older one
+            with suppress(StoreError):
+                self.settings.set("page", page_id)
+                self.store.mark_opened(page_id)
         self.sidebar.list.show_current(page_id)
         self._show_path()
         return True
@@ -398,9 +400,13 @@ class MainFrame(wx.Frame):
         self.commit()
         if not self.save_now():
             return
-        self.settings.set(
-            "theme", "light" if self.settings.get("theme", "dark") == "dark" else "dark"
-        )
+        try:
+            self.settings.set(
+                "theme", "light" if self.settings.get("theme", "dark") == "dark" else "dark"
+            )
+        except StoreError as err:
+            show_error(self, f"Could not change the theme: {err}")
+            return
         self._remember()
         frame = MainFrame(self.store)
         frame.SetRect(self.GetRect())
@@ -409,9 +415,13 @@ class MainFrame(wx.Frame):
         self.Destroy()
 
     def _remember(self):
-        """Saves the open branches and the sidebar width for the next start."""
-        self.settings.set("open", list(self.sidebar.list.open))
-        self.settings.set("sidebar", self.sidebar.GetSize().width)
+        """Saves the open branches and the sidebar width for the next start.
+
+        If that fails they are lost, which must not keep the window from closing.
+        """
+        with suppress(StoreError):
+            self.settings.set("open", list(self.sidebar.list.open))
+            self.settings.set("sidebar", self.sidebar.GetSize().width)
 
     def open_search(self):
         if not self.save_now():  # so that the latest text is searched too
