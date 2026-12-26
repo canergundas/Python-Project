@@ -1,6 +1,8 @@
 name: Tests
 
-on: push
+on:
+  push:
+    paths-ignore: ["**.md"]    # a push that changes only documents cannot break the program
 
 permissions:
   contents: read

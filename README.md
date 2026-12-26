@@ -97,7 +97,7 @@ These tests start the real program with an empty notes file, press keys, click, 
 - **Linux:** the tests run on their own hidden screen. Install it once with `sudo apt-get install xvfb openbox`.
 - The screen of every failed test is saved in `e2e/screenshots`.
 
-GitHub Actions runs the unit tests on Windows and the end-to-end tests on Windows and Linux after every push.
+GitHub Actions runs the unit tests on Windows and the end-to-end tests on Windows and Linux after every push that changes more than Markdown files.
 
 ## Project structure
 
@@ -135,7 +135,7 @@ PyInstaller is needed only to build a package:
 
 A ready-made Windows package, [`NotionClone.exe`](https://github.com/canergundas/Python-Project/raw/main/NotionClone.exe), opens without Python. Windows may show a warning because it is not signed; choose **More info**, then **Run anyway**.
 
-After every push, GitHub Actions also builds the Windows package and runs the end-to-end tests on it. To update `NotionClone.exe`, open the latest run of `main` on the [Actions page](https://github.com/canergundas/Python-Project/actions), download `NotionClone-windows` and replace the file with the one inside. To test a package on your own computer:
+When the tests run on GitHub Actions, they also build the Windows package and test it. To update `NotionClone.exe`, open the latest run of `main` on the [Actions page](https://github.com/canergundas/Python-Project/actions), download `NotionClone-windows` and replace the file with the one inside. To test a package on your own computer:
 
 ```powershell
 $env:NOTION_CLONE_EXE = "dist\NotionClone.exe"
