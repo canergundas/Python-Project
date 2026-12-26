@@ -50,6 +50,7 @@ core/links.py        A    sayfa bağlantıları
 core/csv_file.py     A    veritabanını CSV'ye ve CSV'den çevirme
 core/table.py        A    basit tablo bloğu
 core/images.py       A    sayfalardaki görseller
+core/export.py       B    bütün sayfaları Markdown klasörüne yazma
 core/backup.py       B    günlük yedek
 core/history.py      A    sayfanın eski sürümleri
 core/page_look.py    A    kapak, yazı tipi, genişlik
@@ -94,15 +95,15 @@ gunluk/                   yapılanların günlük kaydı
 tests/__init__.py         boş dosya, testlerin bulunması için gerekli
 tests/test_document.py  test_styles.py  test_markdown.py  test_editor.py  test_history.py
 tests/test_database.py  test_database_view.py  test_menu.py  test_page_look.py  test_settings.py    A
-tests/test_table.py  test_images.py  test_csv_file.py  test_links.py    A
-tests/test_store.py  test_page_list.py  test_main_frame.py  test_backup.py    B
+tests/test_table.py  test_images.py  test_csv_file.py  test_links.py  test_widgets.py    A
+tests/test_store.py  test_page_list.py  test_main_frame.py  test_backup.py  test_export.py    B
 ```
 
 **Kurallar:** Tam liste `kurallar/KURALLAR.md`. `core/` içinde `import wx` yok, `ui/` içinde SQL yok. Diğerinin dosyasında değişiklik gerekiyorsa sahibinden isteyin.
 
 ### Görünüş: Notion'un koyu teması
 
-Renk ve ölçüler yalnızca `ui/theme.py` içinde durur; kimse kendi dosyasına renk kodu yazmaz. Program koyu temayla açılır.
+Renk ve ölçüler yalnızca `ui/theme.py` içinde durur; kimse kendi dosyasına renk kodu yazmaz. Piksel ölçüleri `px(8)` diye yazılır, ekran ölçeğiyle büyür. Program koyu temayla açılır.
 
 - **Renkler** Notion'un herkese açık bir sayfasındaki renk değişkenlerinden okundu. Yazı tipi ve başlık boyutları da oradan ölçüldü. Kalan ölçüler gözle uyarlandı.
 - **Windows'un çizdiği yerler** (menü, başlık çubuğu, kaydırma çubuğu): `app.SetAppearance(app.Appearance.Dark)`, pencere kurulmadan önce.

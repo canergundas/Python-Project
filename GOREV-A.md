@@ -29,20 +29,15 @@
 
 ## Windows'ta bakılacak
 
-Geliştirme Linux'ta, Wine içinde yapılıyor. Aşağıdakiler orada görülemedi ya da farklı göründü:
+Windows 10'da (%125) denendi: başlık çubuğu, web adresi rengi, simgeler, menüde seçim, görsel boyutlandırma, takvimde sürükleme, tarih seçici, tabloda Ctrl+Z tamam. Kalanlar:
 
-- [ ] Renkli emoji: sayfa simgesi, simge seçici, bilgi kutusu. Wine kutu çiziyor
-- [ ] Koyu kaydırma çubukları ve başlık çubuğunun rengi (açık ve koyu tema)
-- [ ] Menülerin yuvarlak köşesi ve gölgesi
-- [ ] Web adresinin rengi (Wine koyu mavi gösteriyor)
-- [ ] Tablo ve galeri sekmesinin simgesi, sıralama etiketindeki ok
-- [ ] Menü ya da biçim çubuğu açıkken yazı kutusunun odağı ve seçimi kaybolmuyor
-- [ ] Ekran görüntüsü alıp Ctrl+V ile yapıştırma; görselin kenarından boyutlandırma
-- [ ] Takvimde kartı başka güne sürükleme
-- [ ] 200 bloklu sayfanın açılış ve Enter süresi (Wine'da 5 ve 0,7 saniye)
-- [ ] Tabloya AltGr ile `@ # { €` yazma; tablo varken Ctrl+Z
-- [ ] Tarih seçici ve satır sayfasındaki özelliklere tıklama
-- [ ] Yüzde 125 ve 150 ekran ölçeğinde görünüş
+- [ ] Renkli emoji ve temiz kapanış: düzeltildi, Wine'da denendi, Windows'ta denenmedi
+- [ ] Yüzde 125 ve 150 ekran ölçeği: ölçüler artık büyüyor, Wine'da denendi, Windows'ta denenmedi
+- [ ] Kısa sayfada editörün sağındaki açık renkli oklar: çubuk artık görünmüyor, Windows'ta denenmedi
+- [ ] Açık temada veritabanı görünümleri, satır sayfası ve Ctrl+K
+- [ ] Tabloya gerçek klavyede AltGr ile `@ # { €` yazma
+- [ ] Gerçek ekran görüntüsünü Ctrl+V ile yapıştırma
+- [ ] Windows 11'de menülerin yuvarlak köşesi ve gölgesi
 
 ## Elle deneme
 

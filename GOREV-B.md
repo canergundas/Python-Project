@@ -38,7 +38,7 @@ Bu bölüm A'nın her gönderiminde yenilenir. Eski kayıtlar `gunluk/` klasör�
 - Yeni işe `a/notion-kapsam` dalından başla. `main_frame.py` ve `sidebar.py` içinde büyük değişiklik yapma; görünüşü A sürdürüyor, yoksa yine çakışır
 - `Store.is_favorite` ve `Store.page_path` pencerede kullanılmıyor (`PageList.favorites` ve `PageList.path` aynı işi bellekten yapıyor). Kalabilir ya da silinebilir
 
-**Denenmeyen:** Mac. `.exe` paketi. Windows'ta görünüş (liste `GOREV-A.md` içinde). Gerçek fare ve klavyeyle uzun kullanım.
+**Denenmeyen:** Mac. `.exe` paketi, Python kurulu olmayan bilgisayarda. Windows'ta görünüşün kalanı (liste `GOREV-A.md` içinde). Gerçek fare ve klavyeyle uzun kullanım.
 
 ## Pencere nasıl işliyor
 

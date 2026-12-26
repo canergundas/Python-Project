@@ -10,7 +10,7 @@ Klon tamamlandıktan sonra neler eklenebilir? Sıra, sunumdaki etkisine ve işin
 |---|---|---|
 | Windows'ta elle deneme | Geliştirme Wine'da yapıldı; `GOREV-A.md` listesindekiler görülmedi | bütün ekranlar |
 | `.exe` paketini Python'suz bilgisayarda açma | Hiç denenmedi | README, Paketleme |
-| 200 bloklu sayfanın Windows'ta açılış süresi | Wine'da 5 saniye; günlükteki eski Windows ölçümü 1,5-2,3 saniye | `ui/editor.py` |
+| 200 bloklu sayfanın açılışını hızlandırma | Windows 10'da 3,1-3,3 saniye, Enter 0,16-0,18 saniye | `ui/editor.py`; yolu bölüm 3'te |
 
 ## 2. Küçük işler, büyük etki
 
@@ -31,7 +31,7 @@ Klon tamamlandıktan sonra neler eklenebilir? Sıra, sunumdaki etkisine ve işin
 | İlişki özelliği (iki veritabanını bağlama) | Değer olarak sayfa id'leri saklanır; toplama (rollup) bunun üstüne kurulur |
 | Formül | `eval` kullanılmaz, çünkü kullanıcı yazısını program gibi çalıştırır. Dört işlem için `ast` modülüyle küçük bir hesaplayıcı yeter |
 | Kod bloğunda renkli yazı | Python için standart `tokenize` modülü yeter |
-| Bütün notları Markdown klasörü olarak dışa aktarma | Tek sayfa hazır; alt sayfalar klasör olur |
+| Bütün notları Markdown klasörü olarak dışa aktarma | `core/export.py` hazır; menüye bağlanacak |
 
 ## 4. Uzun vade
 
