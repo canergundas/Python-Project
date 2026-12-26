@@ -397,6 +397,22 @@ class PropertyTest(FrameCase):
         self.frame.open_page(self.alpha)
         self.assertFalse(self.panel.IsShown())
 
+    def test_value_is_kept_while_file_is_locked(self):
+        self.write(2, "12")
+        data = self.frame.database_view.data
+        with patch.object(data, "set_value", side_effect=StoreError("locked")):
+            self.assertFalse(self.frame.open_page(self.alpha))
+            self.yes = False
+            self.frame.Close()
+            wx.Yield()
+        self.assertEqual(len(self.questions), 1)
+        self.assertGreaterEqual(len(self.errors), 1)
+        self.assertEqual(self.frame.current_page_id, self.row)
+        self.assertTrue(self.panel.box.IsShown())
+        self.assertEqual(self.panel.box.GetValue(), "12")
+        self.assertTrue(self.frame.open_page(self.alpha))
+        self.assertEqual(self.values(), {3: "12"})
+
     def test_wrong_value(self):
         self.write(2, "on")
         self.panel.commit()

@@ -145,9 +145,8 @@ class Editor(ScrolledPanel):
         self.Scroll(0, 0)
 
     def commit(self):
-        """Saves a property value that is still being typed."""
-        if self.properties:
-            self.properties.commit()
+        """Saves a property value that is still being typed; returns False if that failed."""
+        return not self.properties or self.properties.commit()
 
     def set_look(self, look):
         """The page's icon, cover, font, text size and width."""

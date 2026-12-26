@@ -9,7 +9,7 @@ from ui.table import tag_color
 def option_items(view, prop, stored, on_set, on_new):
     """view: ask_text and show_error are used. on_set(text to store).
 
-    on_new(): an option was added, save the property.
+    on_new(): an option was added; saves the property and returns False if that failed.
     """
     chosen = [option for option in stored.split("\n") if option]
 
@@ -25,8 +25,7 @@ def option_items(view, prop, stored, on_set, on_new):
             view.show_error("An option name cannot contain a comma.")
         elif option:
             prop.options = list(dict.fromkeys(prop.options + [option]))
-            on_new()
-            if option not in chosen:
+            if on_new() and option not in chosen:
                 choose(option)
 
     items = [

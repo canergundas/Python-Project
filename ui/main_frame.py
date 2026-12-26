@@ -188,9 +188,8 @@ class MainFrame(wx.Frame):
         )
 
     def commit(self):
-        """A half-typed cell or property must not be lost."""
-        self.database_view.commit()
-        self.editor.commit()
+        """A half-typed cell or property must not be lost; returns False if saving one failed."""
+        return self.database_view.commit() and self.editor.commit()
 
     def backlinks(self):
         return backlinks(self.store.db, self.current_page_id)
@@ -261,8 +260,7 @@ class MainFrame(wx.Frame):
 
         If it cannot be opened, the old page stays on the screen and it returns False.
         """
-        self.commit()
-        if not self.save_now():
+        if not self.commit() or not self.save_now():
             return False
         try:
             titles = self.page_titles()
@@ -397,8 +395,7 @@ class MainFrame(wx.Frame):
 
         Each part takes its color when it is created.
         """
-        self.commit()
-        if not self.save_now():
+        if not self.commit() or not self.save_now():
             return
         try:
             self.settings.set(
@@ -433,13 +430,14 @@ class MainFrame(wx.Frame):
             self.open_page(page_id)
 
     def _on_close(self, event):
-        self.commit()
-        if not self.save_now() and event.CanVeto():
+        committed = self.commit()
+        if not (self.save_now() and committed) and event.CanVeto():
             question = "The latest changes could not be saved. Do you still want to exit?"
             if not ask(self, question, "Exit anyway"):
                 event.Veto()
                 return
         self.timer.Stop()
+        self.database_view.timer.Stop()
         self._remember()
         self.store.close()
         event.Skip()
