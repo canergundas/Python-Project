@@ -1,4 +1,6 @@
 """İçindeki yazıya göre uzayan metin kutusu: blokların, sayfa adının ve tablo hücrelerinin yazısı burada durur."""
+from functools import cached_property
+
 import wx
 
 from core.styles import ALL, BOLD, CODE, COLORS, ITALIC, STRIKE, UNDERLINE, runs
@@ -13,22 +15,31 @@ class TextBox(wx.TextCtrl):
                          | wx.TE_AUTO_URL | wx.BORDER_NONE)
         self.hint_text = ""
         self.hint_always = False    # False: yalnızca imleç kutudayken görünür
-        self.hint = wx.StaticText(self, pos=(3, 0))
-        self.hint.SetCursor(wx.Cursor(wx.CURSOR_IBEAM))
-        self.hint.Bind(wx.EVT_LEFT_DOWN, lambda event: self.SetFocus())
-        self.hint.Hide()
+        self.hint_color = None
+
+    @cached_property
+    def hint(self):
+        """Soluk yazı. İlk kullanıldığında kurulur: kutuların çoğu dolu, 200 kutuya 200 pencere daha eklenmesin."""
+        hint = wx.StaticText(self, pos=(3, 0))
+        hint.SetCursor(wx.Cursor(wx.CURSOR_IBEAM))
+        hint.Bind(wx.EVT_LEFT_DOWN, lambda event: self.SetFocus())
+        hint.Hide()
+        return hint
 
     def set_hint(self, text, always, color):
-        self.hint_text, self.hint_always = text, always
-        self.hint.SetFont(self.GetFont())
-        self.hint.SetForegroundColour(color)
-        self.hint.SetBackgroundColour(self.GetBackgroundColour())
-        self.hint.SetLabel(text)
+        self.hint_text, self.hint_always, self.hint_color = text, always, color
         self.show_hint(self.HasFocus())
 
     def show_hint(self, focused):
         """Boş kutuda ne yazılacağını söyleyen soluk yazı."""
-        self.hint.Show(bool(self.hint_text) and self.IsEmpty() and (focused or self.hint_always))
+        if self.hint_text and self.IsEmpty() and (focused or self.hint_always):
+            self.hint.SetFont(self.GetFont())
+            self.hint.SetForegroundColour(self.hint_color)
+            self.hint.SetBackgroundColour(self.GetBackgroundColour())
+            self.hint.SetLabel(self.hint_text)
+            self.hint.Show()
+        elif "hint" in vars(self):    # kurulmuşsa
+            self.hint.Hide()
 
     def fit_height(self):
         """Gereken boyu ayarlar; boy değiştiyse True döndürür."""
