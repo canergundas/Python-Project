@@ -67,6 +67,8 @@ The commands below are for macOS and Linux. On Windows, write `.venv\Scripts\pyt
 
 Your notes are in `NotionClone/notes.db` in your home folder, and the backups are in `NotionClone/notes-backup`. If you used the earlier Turkish version, the program keeps using your existing `NotionKlon/notlar.db`.
 
+A notes file can be open in only one window at a time, so that two windows cannot overwrite each other.
+
 To try the program with sample content:
 
 ```bash
