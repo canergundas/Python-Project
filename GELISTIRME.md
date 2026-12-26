@@ -8,9 +8,8 @@ Klon tamamlandıktan sonra neler eklenebilir? Sıra, sunumdaki etkisine ve işin
 
 | İş | Neden | Nerede |
 |---|---|---|
-| Windows'ta elle deneme | Geliştirme Wine'da yapıldı; `GOREV-A.md` listesindekiler görülmedi | bütün ekranlar |
-| `.exe` paketini Python'suz bilgisayarda açma | Hiç denenmedi | README, Paketleme |
-| 200 bloklu sayfanın açılışını hızlandırma | Gizli parçalar artık gerekince kuruluyor: Wine'da 4,1 saniyeden 1,7 saniyeye indi. Windows 10'da eskisi 3,1-3,3 saniyeydi, yenisi ölçülmedi | `ui/editor.py`; yolu bölüm 3'te |
+| Windows'ta elle deneme | Betikle denendi; gerçek fare ve klavyeyle denenmedi, kalanlar `GOREV-A.md` listesinde | bütün ekranlar |
+| `.exe` paketini Python'suz bilgisayarda açma | Yalnızca Python'u gizleyerek denendi | README, Paketleme |
 
 ## 2. Küçük işler, büyük etki
 

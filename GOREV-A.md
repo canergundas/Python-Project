@@ -31,9 +31,12 @@
 
 Windows 10'da (%125) denendi: başlık çubuğu, web adresi rengi, simgeler, menüde seçim, görsel boyutlandırma, takvimde sürükleme, tarih seçici, tabloda Ctrl+Z tamam. Kalanlar:
 
-- [ ] Renkli emoji ve temiz kapanış: düzeltildi, Wine'da denendi, Windows'ta denenmedi
-- [ ] Yüzde 125 ve 150 ekran ölçeği: ölçüler artık büyüyor, Wine'da denendi, Windows'ta denenmedi
-- [ ] Kısa sayfada editörün sağındaki açık renkli oklar: çubuk artık görünmüyor, Windows'ta denenmedi
+- [x] Renkli emoji (açık ve koyu tema) ve temiz kapanış
+- [x] Yüzde 125 ekran ölçeği
+- [x] Kısa sayfada kaydırma oku yok, uzun sayfada koyu çubuk var
+- [ ] Yüzde 125'te emojinin yeni boyu: Wine'da denendi, Windows'ta denenmedi
+- [ ] Yüzde 150 ekran ölçeği: yalnızca Wine'da denendi
+- [ ] Tek satırlık kod bloğunun altında fazladan boşluk görüldü; nedeni aranıyor
 - [ ] Açık temada veritabanı görünümleri, satır sayfası ve Ctrl+K
 - [ ] Tabloya gerçek klavyede AltGr ile `@ # { €` yazma
 - [ ] Gerçek ekran görüntüsünü Ctrl+V ile yapıştırma

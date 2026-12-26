@@ -9,7 +9,7 @@ from tests.test_page_list import Actions
 from ui.emoji_picker import EmojiPicker
 from ui.page_head import PageHead
 from ui.page_list import PageList
-from ui.widgets import FlatButton, draw_emoji
+from ui.widgets import FlatButton, draw_emoji, emoji_bitmap
 
 app = wx.GetApp() or wx.App()
 
@@ -47,6 +47,11 @@ class EmojiPaintTest(unittest.TestCase):
         colors = {tuple(image.GetData()[i:i + 3]) for i in range(0, 3 * 60 * 60, 3)}
         self.assertEqual((image.GetRed(0, 0), image.GetGreen(0, 0), image.GetBlue(0, 0)), (255, 0, 0))
         self.assertGreater(len(colors), 1)    # emoji de çizilmiş
+
+    def test_emoji_grows_with_screen(self):
+        normal = emoji_bitmap.__wrapped__("📚", 40).GetWidth()    # __wrapped__: saklanan eski resim gelmesin
+        with patch("ui.widgets.SCALE", 1.5):
+            self.assertAlmostEqual(emoji_bitmap.__wrapped__("📚", 40).GetWidth(), normal * 1.5, delta=2)
 
     def test_button(self):
         self.check_paint(FlatButton(self.frame, "Sayfa", "📚"))

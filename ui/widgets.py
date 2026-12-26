@@ -4,7 +4,7 @@ from math import ceil
 
 import wx
 
-from ui.theme import BODY_FONT, EMOJI_FONT, ICONS, THEME, UI_SIZE, face, icon, icon_font, px
+from ui.theme import BODY_FONT, EMOJI_FONT, ICONS, SCALE, THEME, UI_SIZE, face, icon, icon_font, px
 
 ICONS.update({
     "table": ("\uE80A", "▦"), "board": ("\uECA5", "▥"), "list": ("\uE8FD", "☰"), "filter": ("\uE71C", "▽"),
@@ -42,7 +42,7 @@ def emoji_bitmap(emoji, size):
     direct = wx.GraphicsRenderer.GetDirect2DRenderer()
     if not direct:
         return None
-    font = wx.Font(wx.FontInfo(size).FaceName(face(EMOJI_FONT)))
+    font = wx.Font(wx.FontInfo(size * SCALE).FaceName(face(EMOJI_FONT)))    # resim ekran ölçeğini bilmez, biz büyütürüz
     ruler = direct.CreateMeasuringContext()
     ruler.SetFont(font, wx.BLACK)
     width, height = (ceil(length) for length in ruler.GetTextExtent(emoji))
