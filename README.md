@@ -131,7 +131,14 @@ PyInstaller is needed only to build a package:
 .venv/bin/pyinstaller --onedir --windowed --name NotionClone main.py
 ```
 
-A ready-made Windows package, [`NotionKlon.exe`](https://github.com/canergundas/Python-Project/raw/main/NotionKlon.exe), opens without Python. It is an earlier build whose interface is still in Turkish. Windows may show a warning because it is not signed.
+A ready-made Windows package, [`NotionClone.exe`](https://github.com/canergundas/Python-Project/raw/main/NotionClone.exe), opens without Python. Windows may show a warning because it is not signed; choose **More info**, then **Run anyway**.
+
+After every push, GitHub Actions also builds the Windows package and runs the end-to-end tests on it. To update `NotionClone.exe`, open the latest run of `main` on the [Actions page](https://github.com/canergundas/Python-Project/actions), download `NotionClone-windows` and replace the file with the one inside. To test a package on your own computer:
+
+```powershell
+$env:NOTION_CLONE_EXE = "dist\NotionClone.exe"
+.venv\Scripts\python e2e test_pages test_writing
+```
 
 ## Known limitations
 

@@ -4,6 +4,9 @@ Presses keys, clicks the mouse and looks at the screen.
 
 The tests know nothing about the code inside the program. They start `main.py` in its own process,
 send operating system key and mouse events, and read the result from the SQLite file.
+
+When the environment variable NOTION_CLONE_EXE holds the path of a packaged program, they start
+that instead. The path can be relative to the project folder.
 """
 
 import atexit
@@ -23,6 +26,7 @@ import wx
 
 ROOT = Path(__file__).resolve().parent.parent
 SCREENSHOTS = Path(__file__).resolve().parent / "screenshots"  # the screen of every failed test
+PACKAGE = os.environ.get("NOTION_CLONE_EXE")  # the packaged program to test instead of main.py
 TIMEOUT = 15  # seconds to wait for a result before the test fails
 STILL = 0.3  # the screen counts as still when it has not changed for this long
 SCREEN = (1600, 1000)
@@ -156,14 +160,12 @@ class DesktopCase(unittest.TestCase):
             "USERPROFILE": str(self.folder),
             "PYTHONIOENCODING": "utf-8",
         }
+        if PACKAGE and script == "main.py":
+            command = [str(ROOT / PACKAGE)]
+        else:
+            command = [sys.executable, "-X", "faulthandler", str(ROOT / script)]
         return {
-            "args": [
-                sys.executable,
-                "-X",
-                "faulthandler",
-                str(ROOT / script),
-                *map(str, arguments),
-            ],
+            "args": [*command, *map(str, arguments)],
             "env": environment,
             "cwd": self.folder,
         }
