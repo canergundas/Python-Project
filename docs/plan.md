@@ -116,7 +116,7 @@ Colors and sizes live only in `ui/theme.py`; nobody writes a color code in their
 | Page, top bar, board | `back` | `text`; secondary text `faint` |
 | Sidebar | `side`; `side_select` when hovered or selected | `side_text`, `side_text_select` when selected |
 | Menus and popup windows | `popup`; selected row `hover` | `text`, section heading `faint` |
-| Card | `card`, border `line` | `card_text` |
+| Card | `card`, border `line` | `text` |
 | Blue button, checked box | `accent` | white |
 
 ## 5. Shared contract
@@ -150,8 +150,7 @@ class Store:
     def delete_page(self, page_id): ...
     def load_blocks(self, page_id): ...    # list of Block.load(type, text, checked, extra)
     def save_blocks(self, page_id, blocks): ...
-    def search(self, text): ...            # list of (id, title)
-    def set_status(self, page_id, status): ...     # Stage 4
+    def find(self, text): ...              # list of (id, title, snippet, edited)
     def trash_page(self, page_id): ...             # Stage 4, together with its subpages
     def restore_page(self, page_id): ...           # Stage 4; goes to the top level if its parent is in the trash
     def close(self): ...

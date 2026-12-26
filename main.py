@@ -14,7 +14,7 @@ if sys.platform == "win32":
 from core.backup import daily_backup
 from core.notes_file import default_notes_file
 from core.settings import Settings
-from core.store import Store
+from core.store import NewerFileError, Store, StoreError
 from ui.dialogs import show_error
 from ui.main_frame import MainFrame
 from ui.single_window import claim_notes
@@ -39,7 +39,11 @@ def main():
         show_error(None, "These notes are already open in another window.")
         return
 
-    store = Store(str(db_path))
+    try:
+        store = Store(str(db_path))
+    except (StoreError, NewerFileError) as error:
+        show_error(None, f"Could not open the notes file {db_path.name}: {error}")
+        return
     with suppress(OSError, sqlite3.Error):  # the disk may be full; the notes must still open
         daily_backup(store.db, db_path.with_name(db_path.stem + "-backup"))
     # For the parts Windows draws (scrollbar, file dialog); must be set before the window is

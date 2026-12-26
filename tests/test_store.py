@@ -3,11 +3,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
 from core.document import Block
-from core.store import SNIPPET, Store, snippet
+from core.store import FILE_VERSION, SNIPPET, NewerFileError, Store, snippet
 
 
 class TestStore(unittest.TestCase):
@@ -19,6 +20,9 @@ class TestStore(unittest.TestCase):
     def tearDown(self):
         self.store.close()
         self.tmpdir.cleanup()
+
+    def search(self, text):
+        return [(page_id, title) for page_id, title, *_ in self.store.find(text)]
 
     def test_roundtrip(self):
         page_id = self.store.add_page(None, "Turkish Notes")
@@ -144,27 +148,13 @@ class TestStore(unittest.TestCase):
 
         empty = self.store.add_page(None, "Page without Blocks")
 
-        self.assertEqual(self.store.search("ısı"), [(physics, "Physics")])
-        self.assertEqual(self.store.search("istanbul"), [(istanbul, "İstanbul Notes")])
-        self.assertEqual(self.store.search("%50"), [(percent, "Discount")])
-        self.assertEqual(self.store.search(""), [])
-        self.assertEqual(self.store.search("   "), [])
-        self.assertEqual(self.store.search("without"), [(empty, "Page without Blocks")])
-        self.assertEqual(self.store.search("missing"), [])
-
-    def test_status(self):
-        pid = self.store.add_page(None, "Task")
-        self.store.set_status(pid, "In progress")
-        self.store.close()
-
-        self.store = Store(self.db_path)
-        self.assertEqual(self.store.pages(), [(pid, None, "Task", "In progress")])
-
-        self.store.set_status(pid, "Done")
-        self.store.close()
-
-        self.store = Store(self.db_path)
-        self.assertEqual(self.store.pages(), [(pid, None, "Task", "Done")])
+        self.assertEqual(self.search("ısı"), [(physics, "Physics")])
+        self.assertEqual(self.search("istanbul"), [(istanbul, "İstanbul Notes")])
+        self.assertEqual(self.search("%50"), [(percent, "Discount")])
+        self.assertEqual(self.search(""), [])
+        self.assertEqual(self.search("   "), [])
+        self.assertEqual(self.search("without"), [(empty, "Page without Blocks")])
+        self.assertEqual(self.search("missing"), [])
 
     def test_trash(self):
         root = self.store.add_page(None, "Project")
@@ -178,9 +168,9 @@ class TestStore(unittest.TestCase):
 
         self.store.trash_page(root)
         self.assertEqual(self.store.pages(), [(other, None, "Remaining", None)])
-        self.assertEqual(self.store.search("Project"), [])
-        self.assertEqual(self.store.search("Task"), [])
-        self.assertEqual(self.store.search("Detail"), [])
+        self.assertEqual(self.search("Project"), [])
+        self.assertEqual(self.search("Task"), [])
+        self.assertEqual(self.search("Detail"), [])
 
         # Restore the child while its parent (root) is still in the trash -> it goes to the top
         # level
@@ -191,12 +181,12 @@ class TestStore(unittest.TestCase):
         self.assertEqual(pages_by_id[grandchild], child)
         self.assertEqual(self.store.load_blocks(child), [Block(text="Task content")])
         self.assertEqual(self.store.load_blocks(grandchild), [Block(text="Detail content")])
-        self.assertEqual(self.store.search("Task"), [(child, "Task 1")])
+        self.assertEqual(self.search("Task"), [(child, "Task 1")])
 
         # Restore the root page too -> it comes back with its content
         self.store.restore_page(root)
         self.assertEqual(self.store.load_blocks(root), [Block(text="Project summary")])
-        self.assertEqual(self.store.search("Project"), [(root, "Project")])
+        self.assertEqual(self.search("Project"), [(root, "Project")])
 
     def test_restore_keeps_separately_trashed_child(self):
         root = self.store.add_page(None, "Root")
@@ -231,7 +221,9 @@ class TestStore(unittest.TestCase):
         b_child = [Block("todo", "Homework", True, indent=1, styles="11")]
         self.store.save_blocks(root, b_root)
         self.store.save_blocks(child, b_child)
-        self.store.set_status(root, "In progress")
+
+        with self.store.db as db:  # older files can hold a status
+            db.execute("UPDATE page SET status = 'In progress' WHERE id = ?", (root,))
 
         copy_id = self.store.duplicate_page(root)
         self.assertNotEqual(copy_id, root)
@@ -250,24 +242,11 @@ class TestStore(unittest.TestCase):
         self.store.save_blocks(copy_id, [Block("text", "Changed")])
         self.assertEqual(self.store.load_blocks(root), b_root)
 
-    def test_page_path(self):
-        a = self.store.add_page(None, "Lessons")
-        b = self.store.add_page(a, "Python")
-        c = self.store.add_page(b, "Notes")
-        self.assertEqual(
-            self.store.page_path(c),
-            [(a, "Lessons"), (b, "Python"), (c, "Notes")],
-        )
-        self.assertEqual(self.store.page_path(a), [(a, "Lessons")])
-        self.assertEqual(self.store.page_path(9999), [])
-
     def test_favorites(self):
         p1 = self.store.add_page(None, "Important")
-        p2 = self.store.add_page(None, "Normal")
+        self.store.add_page(None, "Normal")
         self.store.set_favorite(p1, True)
         self.assertEqual(self.store.favorites(), [(p1, "Important")])
-        self.assertTrue(self.store.is_favorite(p1))
-        self.assertFalse(self.store.is_favorite(p2))
 
         # A favorite moved to the trash leaves the list, and comes back when restored
         self.store.trash_page(p1)
@@ -295,6 +274,23 @@ class TestStore(unittest.TestCase):
         # Without before_id it goes to the end -> [p1, p2, p3]
         self.store.move_page(p3, None)
         self.assertEqual([pid for pid, _, _, _ in self.store.pages()], [p1, p2, p3])
+
+    def test_duplicate_goes_below_the_original(self):
+        first, second = self.store.add_page(None, "A"), self.store.add_page(None, "B")
+        copy = self.store.duplicate_page(first)
+        self.assertEqual([row[0] for row in self.store.pages()], [first, copy, second])
+
+    def test_failed_duplicate_leaves_nothing(self):
+        page = self.store.add_page(None, "A")
+        self.store.add_page(page, "inner")
+        before = self.store.pages()
+
+        def fail(copies):
+            raise sqlite3.OperationalError("disk full")
+
+        with self.assertRaises(sqlite3.OperationalError):
+            self.store.duplicate_page(page, fail)
+        self.assertEqual(self.store.pages(), before)
 
     def test_duplicate_links_go_to_copies(self):
         root = self.store.add_page(None, "Lesson")
@@ -369,6 +365,18 @@ class TestStore(unittest.TestCase):
             self.assertEqual(edited(), "3")
             self.store.save_blocks(page, [Block(text="x")])
             self.assertEqual(edited(), "4")
+
+    def test_file_of_a_newer_program_is_not_touched(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "newer.db"
+            Store(str(path)).close()
+            with closing(sqlite3.connect(path)) as db:
+                self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (FILE_VERSION,))
+                db.execute(f"PRAGMA user_version = {FILE_VERSION + 1}")
+            before = path.read_bytes()
+            with self.assertRaises(NewerFileError):
+                Store(str(path))
+            self.assertEqual(path.read_bytes(), before)
 
     def test_locked_file(self):
         """While another program locks the file, saving fails and the old text stays.

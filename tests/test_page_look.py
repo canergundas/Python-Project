@@ -48,9 +48,9 @@ class LookStoreTest(unittest.TestCase):
         page = self.store.add_page(None, "A")
         for icon in "🌱🌳":
             self.looks.save(self.store.add_page(page, "inner"), Look(icon))
-        self.looks.save(page, Look("📚"))
-        copy = self.store.duplicate_page(page)
-        self.looks.copy(page, copy)
+        self.looks.save(page, Look("📚", "blue", "serif", True, True))
+        copy = self.store.duplicate_page(page, self.looks.copy)
+        self.assertEqual(self.looks.load(copy), self.looks.load(page))
         inside = [page_id for page_id, parent, _, _ in self.store.pages() if parent == copy]
         self.assertEqual(
             [self.looks.load(page_id).icon for page_id in [copy] + inside], ["📚", "🌱", "🌳"]

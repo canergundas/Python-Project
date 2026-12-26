@@ -50,6 +50,18 @@ TYPE_KEYS = dict(
 STYLE_KEYS = {"B": BOLD, "I": ITALIC, "U": UNDERLINE, "E": CODE}
 
 
+def count_equal_ends(old, new):
+    """Returns how many items are equal at the start and at the end of two lists."""
+    shorter = min(len(old), len(new))
+    start = 0
+    while start < shorter and old[start] == new[start]:
+        start += 1
+    end = 0
+    while end < shorter - start and old[-1 - end] == new[-1 - end]:
+        end += 1
+    return start, end
+
+
 class Editor(ScrolledPanel):
     def __init__(self, parent, on_change, pages=None, readonly=False):
         """Makes an empty editor.
@@ -207,13 +219,7 @@ class Editor(ScrolledPanel):
             self.document.set_titles(self.pages.page_titles())
         new = self.document.blocks
         old = [row.shown for row in self.rows]
-        shorter = min(len(old), len(new))
-        start = 0  # equal rows from the start
-        while start < shorter and old[start] == new[start]:
-            start += 1
-        end = 0  # equal rows from the end
-        while end < shorter - start and old[-1 - end] == new[-1 - end]:
-            end += 1
+        start, end = count_equal_ends(old, new)
 
         if not GTK:  # a frozen GTK text box cannot be measured
             self.Freeze()
@@ -498,28 +504,38 @@ class Editor(ScrolledPanel):
             self.focus(*(place or mark))
             if mark:
                 self.next_style = (*mark, 0)  # plain text continues after the mark
-        elif (
-            typed
-            and text[cursor - 1 : cursor] == "/"
-            and text[: cursor - 1][-1:] in ("", " ")
-            and block.type != "code"
-        ):
-            self.open_menu(i, "/", cursor, self.find_commands)
-        elif typed and self.pages and text[:cursor].endswith("[[") and block.type != "code":
-            self.open_menu(i, "[[", cursor, self.find_pages)
+        elif typed and block.type != "code" and self.open_typed_menu(i, text[:cursor]):
+            pass
         elif self.menu.IsShown():
-            start = self.menu_place[1]
-            query = start + len(self.menu_prefix)  # where the searched text starts
-            if (
-                text[start:query] == self.menu_prefix
-                and cursor >= query
-                and text[query : query + 1] != " "
-            ):
-                self.menu_place = (i, start, cursor)
-                self.menu.filter(text[query:cursor])
-            else:
-                self.menu.Hide()
+            self.filter_menu(i, text, cursor)
         self.on_change()
+
+    def open_typed_menu(self, i, before):
+        """Opens the menu of "/" or "[[" if the text before the cursor ends with it.
+
+        Returns True if it opened one.
+        """
+        if before.endswith("/") and before[-2:-1] in ("", " "):
+            self.open_menu(i, "/", len(before), self.find_commands)
+        elif self.pages and before.endswith("[["):
+            self.open_menu(i, "[[", len(before), self.find_pages)
+        else:
+            return False
+        return True
+
+    def filter_menu(self, i, text, cursor):
+        """Searches in the open menu, or closes it if the cursor left the searched text."""
+        start = self.menu_place[1]
+        query = start + len(self.menu_prefix)  # where the searched text starts
+        if (
+            text[start:query] == self.menu_prefix
+            and cursor >= query
+            and text[query : query + 1] != " "
+        ):
+            self.menu_place = (i, start, cursor)
+            self.menu.filter(text[query:cursor])
+        else:
+            self.menu.Hide()
 
     def on_key(self, event):
         """Keys pressed while in a text box."""
@@ -534,10 +550,6 @@ class Editor(ScrolledPanel):
         start, end = box.get_selected_range()
         block = self.document.blocks[i]
         length = len(block.text)
-        control, shift = (
-            event.GetModifiers() == wx.MOD_CONTROL,
-            event.GetModifiers() == wx.MOD_SHIFT,
-        )
         if key == wx.WXK_TAB and block.type == "code" and not event.HasAnyModifiers():
             box.WriteText("    ")
         elif self.block_key(event, i, i, start):
@@ -558,9 +570,25 @@ class Editor(ScrolledPanel):
             and self.on_edge_line(box, 0 if key == wx.WXK_UP else box.GetLastPosition())
         ):
             self.leave_box(i, STEPS[key], event)
+        elif not self.text_shortcut(event, i, start, end):
+            event.Skip()  # the text box handles the other keys
+
+    def text_shortcut(self, event, i, start, end):
+        """Shortcuts for the text of a block: select all, clipboard and styles.
+
+        start, end: the selected text. Returns True if the key is one.
+        """
+        box = event.GetEventObject()
+        block = self.document.blocks[i]
+        key = event.GetKeyCode()
+        control = event.GetModifiers() == wx.MOD_CONTROL
+        shift = event.GetModifiers() == wx.MOD_SHIFT
         # First the text of the block, on the second press all blocks
-        elif control and key == ord("A"):
-            box.SelectAll() if (start, end) != (0, length) else self.select(0, len(self.rows) - 1)
+        if control and key == ord("A"):
+            if (start, end) != (0, len(block.text)):
+                box.SelectAll()
+            else:
+                self.select(0, len(self.rows) - 1)
         elif (control and key == ord("V")) or (shift and key == wx.WXK_INSERT):
             self.paste_into_text(i)
         elif (control and key in (ord("C"), ord("X"), wx.WXK_INSERT)) or (
@@ -575,7 +603,8 @@ class Editor(ScrolledPanel):
         elif event.ControlDown() and not event.AltDown() and ord("A") <= key <= ord("Z"):
             pass  # the box's own shortcuts (such as Ctrl+R to align right) are not used
         else:
-            event.Skip()  # the text box handles the other keys
+            return False
+        return True
 
     def on_select_key(self, event):
         """Keys pressed while blocks are selected."""
@@ -589,7 +618,6 @@ class Editor(ScrolledPanel):
         first, last = self.selected
         key = event.GetKeyCode()
         head = last if first == self.anchor else first  # the moving end of the selection
-        control = event.GetModifiers() == wx.MOD_CONTROL
         if self.block_key(event, first, last, None):
             pass
         elif key in STEPS:
@@ -604,7 +632,17 @@ class Editor(ScrolledPanel):
             self.focus(head, len(self.document.blocks[head].text))
         elif key in (wx.WXK_BACK, wx.WXK_DELETE):
             self.apply(self.document.delete(first, last))
-        elif self.style_of(event):
+        elif not self.select_shortcut(event, first, last):
+            event.Skip()
+
+    def select_shortcut(self, event, first, last):
+        """Shortcuts for selected blocks: select all, clipboard and styles.
+
+        Returns True if the key is one.
+        """
+        key = event.GetKeyCode()
+        control = event.GetModifiers() == wx.MOD_CONTROL
+        if self.style_of(event):
             self.document.set_style(
                 first, self.document.range_end(first, last) - 1, self.style_of(event)
             )
@@ -622,7 +660,8 @@ class Editor(ScrolledPanel):
             else:
                 self.apply(self.document.insert_after(last, self.to_blocks(text)))
         else:
-            event.Skip()
+            return False
+        return True
 
     def block_key(self, event, first, last, cursor):
         """Block commands that work both while typing and with blocks selected.
@@ -863,21 +902,11 @@ class Editor(ScrolledPanel):
         self.document.set_text(i, text[:slash] + text[end:], slash)
         if kind == "new_page":
             kind, value = "page", str(self.pages.create_page(value))
-        if value == "image":
-            picked = pick_image(self, self.pages.images) if self.pages else None
-            if picked is None:
+        if kind in ("page", "insert") or value == "divider":
+            new = self.new_atomic(kind, value)
+            if new is None:
                 self.apply((i, slash))
                 return
-        if kind in ("page", "insert") or value == "divider":
-            new = (
-                Block("page", "Untitled", page=int(value))
-                if kind == "page"
-                else Block("divider")
-                if value == "divider"
-                else Block("table", NEW)
-                if value == "table"
-                else Block("image", image=picked)
-            )
             place = self.document.insert_atomic(i, new)
             self.apply(place)
             if value == "table":
@@ -900,6 +929,17 @@ class Editor(ScrolledPanel):
         else:
             self.document.set_type(i, value)
         self.apply((i, slash))
+
+    def new_atomic(self, kind, value):
+        """The block without text that was picked in the menu; None if no picture was chosen."""
+        if kind == "page":
+            return Block("page", "Untitled", page=int(value))
+        if value == "divider":
+            return Block("divider")
+        if value == "table":
+            return Block("table", NEW)
+        picked = pick_image(self, self.pages.images) if self.pages else None
+        return Block("image", image=picked) if picked is not None else None
 
     # --- Format bar ---
 
