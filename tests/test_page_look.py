@@ -122,6 +122,17 @@ class PageLookTest(unittest.TestCase):
             head.pick_cover()
         self.assertEqual(self.frame.look.cover, "blue")
 
+    def test_full_width_in_narrow_window(self):
+        """The page has no spare margin here, so full width must not make it narrower."""
+        self.frame.SetSize((900, 600))
+        self.frame.open_page(self.other)
+        wx.Yield()
+        width = self.frame.editor.rows[2].box.GetSize().width
+        choose(self.frame.page_menu.items(), "Tam genişlik")
+        wx.Yield()
+        self.assertGreaterEqual(self.frame.editor.rows[2].box.GetSize().width, width)
+
+    @patch("ui.editor.PAGE_WIDTH", 400)    # leaves wide margins, also on a small screen
     def test_font_size_and_width(self):
         self.frame.open_page(self.other)
         editor = self.frame.editor

@@ -264,7 +264,10 @@ class Editor(ScrolledPanel):
         Kaydırma çubuğunun yeri çubuk yokken de boş durur: sonradan belirince satırların genişliği değişmez.
         """
         self.room = room = self.GetSize().width - wx.SystemSettings.GetMetric(wx.SYS_VSCROLL_X, self)
-        side = max(HANDLES_WIDTH, min(WIDE_SIDE, room // 10) if self.look.wide else (room - PAGE_WIDTH) // 2)
+        side = (room - PAGE_WIDTH) // 2
+        if self.look.wide:
+            side = min(side, WIDE_SIDE, room // 10)    # never wider than the normal margin
+        side = max(HANDLES_WIDTH, side)
         self.left_space.AssignSpacer(side - HANDLES_WIDTH, 0)    # tutamaklar yazının solundaki boşlukta durur
         self.right_space.AssignSpacer(side + self.GetClientSize().width - room, 0)
         if self.head:
