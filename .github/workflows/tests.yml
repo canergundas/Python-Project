@@ -8,6 +8,19 @@ permissions:
   contents: read
 
 jobs:
+  style:
+    name: Code style (Ruff)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m pip install ruff==0.16.9    # a fixed version, so that new rules do not fail old code
+      - run: ruff check .
+      - run: ruff format --check .
+
   unit:
     name: Unit tests (Windows)
     runs-on: windows-latest
