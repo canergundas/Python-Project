@@ -17,6 +17,16 @@
 - [ ] B ile birleştirme testleri: `PLAN.md` bölüm 7
 - [ ] Bütün A dosyalarını satır satır anlatabilme
 
+## Önerilen ek özellikler (B → A, inceleme ve ortak karar için)
+
+- [ ] **Tüm çalışma alanını Markdown klasörüne dışa aktar** (`core/export.py` ve `tests/test_export.py` B tarafından hazırlandı; `ui/page_menu.py` menüsüne `wx.DirDialog` + `export_all(self.store, folder)` ile bağlanabilir)
+- [ ] **Kod bloğunda sözdizimi renklendirme** (dış kütüphanesiz, Python `tokenize` modülüyle)
+- [ ] **Tablo altı otomatik hesaplama** (`Toplam`, `Ortalama`, `Sayı`, `Boş`)
+- [ ] **Sayfa içi bulma** (`Ctrl+F` ile açık sayfada eşleşme vurgulama ve `Sonraki / Önceki`)
+- [ ] **Sayfa şablonları** (`duplicate_page` hazır; "Şablon" işaretli sayfadan tek tıkla kopya)
+- [ ] **Sayfayı kilitleme** (salt okunur mod; `page_look` + `⋯` menüsü)
+- [ ] *(Bonus)* **Veritabanında Formül sütunu** (`eval` olmadan güvenli Python `ast` hesaplayıcı)
+
 ## Windows'ta bakılacak
 
 Geliştirme Linux'ta, Wine içinde yapılıyor. Aşağıdakiler orada görülemedi ya da farklı göründü:
