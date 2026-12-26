@@ -72,6 +72,7 @@ class MainFrame(wx.Frame):
             self.pages_changed,
             self.page_icons,
             self.images,
+            self.locks,
         )
         self.database_view.set_theme(theme)
         self.database_title = wx.TextCtrl(self.right_panel, style=wx.BORDER_NONE)
@@ -353,6 +354,8 @@ class MainFrame(wx.Frame):
         if current is not None and self.locks.locked_ancestor(current) is not None:
             self.open_page(current)
         else:
+            if self.database_view.IsShown():
+                self.database_view.refresh()
             self._show_path()
 
     def lock_all(self):
@@ -364,6 +367,8 @@ class MainFrame(wx.Frame):
         if current is not None and self.locks.locked_ancestor(current) is not None:
             self.open_page(current)
         else:
+            if self.database_view.IsShown():
+                self.database_view.refresh()
             self._show_path()
 
     def lock_action(self):

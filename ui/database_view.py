@@ -43,10 +43,13 @@ UNTITLED = "Untitled"
 class DatabaseView(wx.Panel):
     RETRY_MS = 2000
 
-    def __init__(self, parent, store, on_open, on_change, page_icons=dict, images=None):
+    def __init__(
+        self, parent, store, on_open, on_change, page_icons=dict, images=None, locks=None
+    ):
         """page_icons() returns the pages that have an icon, {id: emoji}.
 
         images: Images from core/images.py, for the gallery covers.
+        locks: PasswordStore from core/password.py, to guard locked rows.
         """
         super().__init__(parent)
         self.store, self.on_open, self.on_change, self.page_icons = (
@@ -56,6 +59,7 @@ class DatabaseView(wx.Panel):
             page_icons,
         )
         self.images = images
+        self.locks = locks
         self.data = DatabaseStore(store.db)
         self.theme = THEME
         self.page_id = None
@@ -218,6 +222,22 @@ class DatabaseView(wx.Panel):
     def save(self):
         return self.write(self.data.save, self.page_id, self.database)
 
+    def is_locked_row(self, row_id):
+        return self.locks is not None and self.locks.locked_ancestor(row_id) is not None
+
+    def has_locked_row(self, row_id):
+        return self.locks is not None and self.locks.has_locked_in_subtree(row_id)
+
+    def locked_row_ids(self):
+        return {row.id for row in self.rows if self.is_locked_row(row.id)}
+
+    def row_icons(self, locked=None):
+        locked = self.locked_row_ids() if locked is None else locked
+        icons = dict(self.page_icons())
+        for row_id in locked:
+            icons[row_id] = "lock"
+        return icons
+
     def refresh(self):
         if not self:  # the window may have closed before the waiting refresh
             return
@@ -230,6 +250,8 @@ class DatabaseView(wx.Panel):
             button.Enable(database is not None)
         view = database.view if database else None
         self.rows = database.visible_rows(self.data.rows(self.page_id)) if database else []
+        locked = self.locked_row_ids()
+        icons = self.row_icons(locked)
         self.message.SetLabel("" if database else "This page is not a database.")
         if view == "board" and not database.group_property():
             self.message.SetLabel("Add a Select property to use the board.")
@@ -248,23 +270,36 @@ class DatabaseView(wx.Panel):
         self.filter_bar.fill(database)
         if view == "table":
             self.grid.fill(
-                [database.property(TITLE)] + database.properties, self.rows, self.page_icons()
+                [database.property(TITLE)] + database.properties, self.rows, icons, locked
             )
         elif view == "list":
             self.board.SetSizer(wx.BoxSizer(wx.HORIZONTAL))
-            self.add_list(self.rows, None, [self.card(row) for row in self.rows])
+            self.add_list(self.rows, None, [self.card(row, icons=icons) for row in self.rows])
         elif view == "board":
-            self.fill_board()
+            self.fill_board(icons)
         elif view == "calendar":
             self.calendar.fill(
-                lambda year, month: self.database.month(self.rows, year, month), self.page_icons()
+                lambda year, month: self.database.month(self.rows, year, month), icons
             )
         elif view == "gallery":
-            covers = self.images.covers(self.page_id) if self.images else {}
+            covers = (
+                {
+                    pid: img
+                    for pid, img in self.images.covers(self.page_id).items()
+                    if pid not in locked
+                }
+                if self.images
+                else {}
+            )
+            previews = {
+                pid: text
+                for pid, text in self.data.previews(self.page_id).items()
+                if pid not in locked
+            }
             self.gallery.fill(
                 self.rows,
-                [self.card(row) for row in self.rows],
-                self.data.previews(self.page_id),
+                [self.card(row, icons=icons) for row in self.rows],
+                previews,
                 covers,
                 self.images and self.images.load,
             )
@@ -284,7 +319,7 @@ class DatabaseView(wx.Panel):
             for tab in self.tabs:
                 tab.set_label(tab.GetLabel() if tab.active else "")
 
-    def card(self, row, skip=None):
+    def card(self, row, skip=None, icons=None):
         """A list row or a board card: the title and the values that are not empty."""
         values = []
         for p in self.database.properties:
@@ -294,13 +329,15 @@ class DatabaseView(wx.Panel):
             elif p.id != skip and value:
                 text = "✓ " + p.name if p.type == "checkbox" else show_value(p, value)
                 values.append((text, tag_color(p, value) if p.type == "select" else ""))
-        return row.title or UNTITLED, values, self.page_icons().get(row.id) or "page"
+        icons = self.row_icons() if icons is None else icons
+        return row.title or UNTITLED, values, icons.get(row.id) or "page"
 
-    def fill_board(self):
+    def fill_board(self, icons=None):
         self.board.SetSizer(wx.BoxSizer(wx.HORIZONTAL))
         group = self.database.group_property()
         if not group:
             return
+        icons = self.row_icons() if icons is None else icons
         for option, rows in self.database.groups(self.rows):
             heading = ColumnHeading(
                 self.board,
@@ -308,7 +345,7 @@ class DatabaseView(wx.Panel):
                 tag_color(group, option) if option else "back",
                 len(rows),
             )
-            self.add_list(rows, option, [self.card(row, group.id) for row in rows], heading)
+            self.add_list(rows, option, [self.card(row, group.id, icons) for row in rows], heading)
 
     def add_list(self, rows, option, cards, heading=None):
         """A column in the board (with heading), the whole page in the list view."""
@@ -371,6 +408,9 @@ class DatabaseView(wx.Panel):
         self.set_value(row.id, self.database.date_property().id, day.isoformat())
 
     def set_value(self, row_id, property_id, value):
+        if self.is_locked_row(row_id):
+            self.show_error("Unlock this page before editing it.")
+            return
         self.write(self.data.set_value, self.page_id, row_id, property_id, value)
 
     def add_row(self, values):
@@ -495,6 +535,9 @@ class DatabaseView(wx.Panel):
 
     def row_menu(self, row):
         self.commit()
+        if self.is_locked_row(row.id):
+            self.popup([("Unlock…", lambda: self.open_row(row.id), "unlock")])
+            return
         items = [("Open", lambda: self.open_row(row.id), "page")]
         group = self.database.group_property()
         if self.database.view == "board" and group:
@@ -515,6 +558,9 @@ class DatabaseView(wx.Panel):
         wx.CallAfter(self.on_open, row_id)
 
     def delete_row(self, row):
+        if self.has_locked_row(row.id):
+            self.show_error("Unlock this page and its locked subpages before moving to trash.")
+            return
         question = f"Delete '{row.title or UNTITLED}'?"
         if self.confirm(question) and self.write(self.store.trash_page, row.id):
             self.on_change()
@@ -527,6 +573,12 @@ class DatabaseView(wx.Panel):
     def on_cell(self, event):
         r, c = event.GetRow(), event.GetCol()
         row, prop = self.rows[r], self.grid.columns[c]
+        if self.is_locked_row(row.id):
+            stored = row.value(prop.id)
+            raw = prop.id == TITLE or prop.type in ("checkbox", "multi_select")
+            self.grid.SetCellValue(r, c, stored if raw else show_value(prop, stored))
+            self.show_error("Unlock this page before editing it.")
+            return
         text = self.grid.GetCellValue(r, c)
         try:
             value = parse_value(prop, text)  # the title is a text property
@@ -543,6 +595,9 @@ class DatabaseView(wx.Panel):
         """Opens the menu or picker of a select or date cell below the cell."""
         self.commit()
         row, prop = self.rows[r], self.grid.columns[c]
+        if self.is_locked_row(row.id):
+            self.show_error("Unlock this page before editing it.")
+            return
         stored = row.value(prop.id)
 
         def on_set(value):

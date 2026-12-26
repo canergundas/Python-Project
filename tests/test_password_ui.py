@@ -1,9 +1,11 @@
 """Tests page password UI flows in MainFrame, Sidebar, TopBar, and QuickFind."""
 
 import unittest
+from datetime import date
 from unittest.mock import patch
 
 import wx
+import wx.grid
 
 from core.database import Database
 from core.document import Block
@@ -13,6 +15,12 @@ from tests import test_menu
 from ui.main_frame import MainFrame
 from ui.quick_find import QuickFind
 from ui.theme import use_theme
+
+PNG = (
+    b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+    b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\xcf\xc0"
+    b"\x00\x00\x03\x01\x01\x00\x18\xdd\x8d\xb0\x00\x00\x00\x00IEND\xaeB`\x82"
+)
 
 app = wx.GetApp() or wx.App()
 
@@ -175,6 +183,108 @@ class PasswordUiTest(unittest.TestCase):
         self.frame.lock_all()
         self.assertTrue(self.frame.lock_view.IsShown())
         self.assertEqual(self.locks.unlocked_ids(), set())
+
+    def test_database_locked_row_guards_all_views(self):
+        # Alpha becomes a database; Child is a directly locked row;
+        # Folder is an unlocked row containing a locked subpage Secret.
+        folder = self.add("Folder", "folder public text", parent=self.alpha)
+        secret = self.add("Secret", "nested secret", parent=folder)
+        image = self.frame.images.add(PNG)
+        self.store.save_blocks(
+            self.child, [Block(text="child secret body"), Block("image", image=image)]
+        )
+        view = self.frame.database_view
+        view.data.save(self.alpha, Database.new())
+        view.data.set_value(self.alpha, self.child, 1, "To do")
+        view.data.set_value(self.alpha, self.child, 2, "2027-01-05")
+        view.data.set_value(self.alpha, folder, 2, "2027-01-05")
+        self.locks.set_password(self.child, "pw1")
+        self.locks.set_password(secret, "pw2")
+        self.frame.sidebar.refresh()
+        self.frame.open_page(self.alpha)
+
+        db_errors = []
+        shown_menus = []
+        view.show_error = db_errors.append
+        view.popup = lambda items, point=None: shown_menus.append(items)
+        view.confirm = lambda message: True
+
+        child_row = next(r for r in view.rows if r.id == self.child)
+        folder_row = next(r for r in view.rows if r.id == folder)
+
+        # Across all 5 views: locked row menu only offers "Unlock…", icons show "lock",
+        # and neither a locked row nor a row with a locked subpage can be deleted.
+        for mode in ("table", "board", "calendar", "list", "gallery"):
+            view.set_view(mode)
+            wx.Yield()
+            if mode == "calendar":
+                view.calendar.go(date(2027, 1, 15))
+            shown_menus.clear()
+            view.row_menu(child_row)
+            self.assertEqual(test_menu.labels(shown_menus[-1]), ["Unlock…"])
+
+            view.delete_row(child_row)
+            view.delete_row(folder_row)
+            self.assertIn(self.child, self.frame.page_titles())
+            self.assertIn(folder, self.frame.page_titles())
+            self.assertIn(secret, self.frame.page_titles())
+
+            if mode == "table":
+                idx = next(i for i, r in enumerate(view.rows) if r.id == self.child)
+                self.assertEqual(view.grid.icons[idx], "lock")
+                for col in range(view.grid.GetNumberCols()):
+                    self.assertTrue(view.grid.IsReadOnly(idx, col))
+                # Editing title or option cells on the locked row is rejected.
+                view.grid.SetCellValue(idx, 0, "Hacked")
+                view.on_cell(
+                    wx.grid.GridEvent(
+                        view.grid.GetId(), wx.grid.wxEVT_GRID_CELL_CHANGED, view.grid, idx, 0
+                    )
+                )
+                self.assertEqual(view.grid.GetCellValue(idx, 0), "Child")
+                self.assertEqual(self.frame.page_titles()[self.child], "Child")
+                view.choose_value(idx, 1)
+            elif mode == "board":
+                view.move(self.child, "Done")
+                self.assertEqual(
+                    next(r for r in view.data.rows(self.alpha) if r.id == self.child).value(1),
+                    "To do",
+                )
+            elif mode == "calendar":
+                self.assertEqual(view.calendar.icons.get(self.child), "lock")
+                view.set_day(child_row, date(2027, 1, 20))
+                self.assertEqual(
+                    next(r for r in view.data.rows(self.alpha) if r.id == self.child).value(2),
+                    "2027-01-05",
+                )
+            elif mode == "list":
+                idx = next(i for i, r in enumerate(view.rows) if r.id == self.child)
+                self.assertEqual(view.lists[0][0].cards[idx][2], "lock")
+            elif mode == "gallery":
+                idx = next(i for i, r in enumerate(view.rows) if r.id == self.child)
+                self.assertEqual(view.gallery.cards[idx][2], "lock")
+                self.assertNotIn(self.child, view.gallery.previews)
+                self.assertNotIn(self.child, view.gallery.covers)
+                self.assertIn(folder, view.gallery.previews)
+
+        self.assertGreaterEqual(len(db_errors), 14)
+
+        # Choosing "Unlock…" opens LockView for the locked row.
+        view.row_menu(child_row)
+        test_menu.choose(shown_menus[-1], "Unlock…")
+        wx.Yield()
+        self.assertTrue(self.frame.lock_view.IsShown())
+        self.assertEqual(self.frame.current_page_id, self.child)
+
+        # Unlocking restores gallery preview/cover, and lock_all hides them again immediately.
+        self.locks.unlock(self.child, "pw1")
+        self.frame.open_page(self.alpha)
+        self.assertIn(self.child, view.gallery.previews)
+        self.assertIn(self.child, view.gallery.covers)
+
+        self.frame.lock_all()
+        self.assertNotIn(self.child, view.gallery.previews)
+        self.assertNotIn(self.child, view.gallery.covers)
 
 
 if __name__ == "__main__":

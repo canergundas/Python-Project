@@ -114,6 +114,8 @@ class PageMenu:
         if current is not None and self.frame.locks.locked_ancestor(current) is not None:
             self.frame.open_page(current)
         else:
+            if self.frame.database_view.IsShown():
+                self.frame.database_view.refresh()
             self.frame._show_path()
 
     def change_password(self, page_id=None):
@@ -142,6 +144,8 @@ class PageMenu:
             show_error(self.frame, f"Could not remove the password: {err}")
             return
         self.frame.sidebar.refresh()
+        if self.frame.database_view.IsShown():
+            self.frame.database_view.refresh()
         self.frame._show_path()
 
     # --- Version history and database ---
