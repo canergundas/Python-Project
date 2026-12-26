@@ -17,7 +17,7 @@ def px(size):
 # (Windows'ta, Mac'te ya da ilki yoksa); face() bilgisayarda bulunanı seçer
 BODY_FONT = ("Segoe UI", "Helvetica Neue")
 HEADING_FONT = ("Segoe UI Semibold", "Helvetica Neue")    # metin kutusu 600 kalınlığını ancak ayrı yazı tipiyle gösterir
-CODE_FONT = ("Consolas", "Menlo")
+CODE_FONT = ("Consolas", "Menlo", "DejaVu Sans Mono")
 SERIF_FONT = ("Georgia",)
 ICON_FONT = ("Segoe UI Symbol", "Apple Symbols")
 EMOJI_FONT = ("Segoe UI Emoji", "Apple Color Emoji")
