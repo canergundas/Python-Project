@@ -27,7 +27,7 @@ A refreshes this section with every push. Older records are in [journal/](journa
 | File | What to look at |
 |---|---|
 | `ui/main_frame.py`, `ui/sidebar.py` | Your files; you will explain them to the teacher. Start with "How the window works" below |
-| `ui/sidebar.py`, `copy_page` | The place that uses `duplicate_page` and `move_page` together |
+| `ui/sidebar.py`, `duplicate_page` | Copies a page with its database and look in one transaction |
 | `ui/menu.py` | The single class behind all menus |
 | `main.py` | The backup is here, before the window opens; unused images are deleted before the window is shown |
 | [scope.md](scope.md) | The remaining differences from Notion |
@@ -36,7 +36,6 @@ A refreshes this section with every push. Older records are in [journal/](journa
 **Your tasks**
 
 - Start new work from the `a/notion-kapsam` branch. Do not make big changes in `main_frame.py` and `sidebar.py`; A maintains their appearance, and they would conflict again
-- `Store.is_favorite` and `Store.page_path` are not used in the window (`PageList.favorites` and `PageList.path` do the same from memory). They can stay or be removed
 
 **Not tested:** Mac. The `.exe` package on a computer without Python. The rest of the appearance on Windows (the list is in [part-a-editor.md](part-a-editor.md)). Long use with a real mouse and keyboard.
 

@@ -244,36 +244,12 @@ class Store:
         for child_pos, (child_id, child_title, child_status) in enumerate(children):
             self._copy_subtree(child_id, new_id, child_title, child_status, child_pos, copies)
 
-    def page_path(self, page_id: int) -> list[tuple[int, str]]:
-        path = []
-        seen = set()
-        cur = page_id
-        while cur is not None and cur not in seen:
-            seen.add(cur)
-            row = self.db.execute(
-                "SELECT id, parent_id, title FROM page WHERE id = ?",
-                (cur,),
-            ).fetchone()
-            if not row:
-                break
-            path.append((row[0], row[2]))
-            cur = row[1]
-        path.reverse()
-        return path
-
     def set_favorite(self, page_id: int, value: bool) -> None:
         with self.db:
             self.db.execute(
                 "UPDATE page SET favorite = ? WHERE id = ?",
                 (int(bool(value)), page_id),
             )
-
-    def is_favorite(self, page_id: int) -> bool:
-        row = self.db.execute(
-            "SELECT favorite FROM page WHERE id = ?",
-            (page_id,),
-        ).fetchone()
-        return bool(row and row[0])
 
     def favorites(self) -> list[tuple[int, str]]:
         return self.db.execute(
@@ -333,21 +309,6 @@ class Store:
                     ),
                 )
 
-    def search(self, text: str) -> list[tuple[int, str]]:
-        query = fold(text.strip())
-        if not query:
-            return []
-        return self.db.execute(
-            "SELECT DISTINCT p.id, p.title "
-            "FROM page p "
-            "LEFT JOIN block b ON b.page_id = p.id "
-            "WHERE p.deleted = 0 "
-            "  AND (instr(fold(p.title), ?) > 0 "
-            "       OR instr(fold(coalesce(b.text, '')), ?) > 0) "
-            "ORDER BY p.pos, p.id",
-            (query, query),
-        ).fetchall()
-
     def find(self, text: str) -> list[tuple[int, str, str, str]]:
         """The Ctrl+K search: list of (id, title, line found, time edited).
 
@@ -370,13 +331,6 @@ class Store:
             (page_id, title, snippet(line, query) if line else "", edited)
             for page_id, title, edited, line in rows
         ]
-
-    def set_status(self, page_id: int, status: str | None) -> None:
-        with self.db:
-            self.db.execute(
-                "UPDATE page SET status = ? WHERE id = ?",
-                (status, page_id),
-            )
 
     def _descendants(self, page_id: int, deleted_filter: int | None = None) -> list[int]:
         ids = []

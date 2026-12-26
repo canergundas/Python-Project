@@ -16,7 +16,6 @@ from typing import Any, Self
 from core.links import fold
 
 TYPES = ("text", "number", "select", "multi_select", "date", "checkbox")
-VIEWS = ("table", "list", "board", "calendar", "gallery")
 # Each negative operator is the opposite of a positive one
 OPPOSITES = {"is not": "is", "does not contain": "contains", "is not empty": "is empty"}
 TITLE = 0  # the property id that stands for the title in filters and sorts
