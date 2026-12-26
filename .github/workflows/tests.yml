@@ -37,7 +37,7 @@ jobs:
         if: runner.os == 'Linux'
         run: >
           sudo apt-get update -q && sudo apt-get install -yq xvfb openbox fonts-dejavu-core fonts-noto-color-emoji
-          libnotify4 libwebkit2gtk-4.1-0 libjavascriptcoregtk-4.1-0 libegl1 libopengl0 libxtst6
+          libnotify4 libwebkit2gtk-4.1-0 libjavascriptcoregtk-4.1-0 libegl1 libopengl0 libxtst6 libsdl2-2.0-0
       - run: python -m pip install -r requirements.txt
       - run: python e2e
       - name: Keep the screen of every failed test
