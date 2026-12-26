@@ -5,8 +5,8 @@ Presses keys, clicks the mouse and looks at the screen.
 The tests know nothing about the code inside the program. They start `main.py` in its own process,
 send operating system key and mouse events, and read the result from the SQLite file.
 
-When the environment variable NOTION_CLONE_EXE holds the path of a packaged program, absolute or from
-the project folder, they start that instead.
+When the environment variable NOTION_CLONE_EXE holds the path of a packaged program, they start
+that instead. The path can be relative to the project folder.
 """
 
 import atexit
