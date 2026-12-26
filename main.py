@@ -15,7 +15,9 @@ from core.backup import daily_backup
 from core.notes_file import default_notes_file
 from core.settings import Settings
 from core.store import Store
+from ui.dialogs import show_error
 from ui.main_frame import MainFrame
+from ui.single_window import claim_notes
 
 
 def main():
@@ -30,11 +32,16 @@ def main():
     db_path = parser.parse_args().file
     db_path.parent.mkdir(parents=True, exist_ok=True)
 
+    app = wx.App()
+    app.SetAppName("Notion Clone")
+    mark = claim_notes(db_path)  # kept in a variable until the program ends
+    if not mark:
+        show_error(None, "These notes are already open in another window.")
+        return
+
     store = Store(str(db_path))
     with suppress(OSError, sqlite3.Error):  # the disk may be full; the notes must still open
         daily_backup(store.db, db_path.with_name(db_path.stem + "-backup"))
-    app = wx.App()
-    app.SetAppName("Notion Clone")
     # For the parts Windows draws (scrollbar, file dialog); must be set before the window is
     # created
     light = Settings(store.db).get("theme", "dark") == "light"
