@@ -81,6 +81,8 @@ PyInstaller yalnızca paketlerken kurulur:
 
 ### Windows (`.exe`)
 
+Hazır paket depoda: [`NotionKlon.exe`](https://github.com/canergundas/Python-Project/raw/main/NotionKlon.exe). Python kurmadan açılır. İmzasız olduğu için Windows uyarı gösterebilir. Kod değişince kendiliğinden yenilenmez; yeniden üretmek için:
+
 ```powershell
 .venv\Scripts\pyinstaller --onefile --windowed --name NotionKlon main.py
 ```
