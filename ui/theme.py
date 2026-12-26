@@ -163,6 +163,8 @@ ICONS = {
     "copy": ("\ue8c8", "⧉"),
     "import": ("\ue896", "↓"),
     "export": ("\ue898", "↑"),
+    "lock": ("\ue72e", "🔒"),
+    "unlock": ("\ue785", "🔓"),
 }
 COLOR_NAMES = [
     ("Gray", "gray"),

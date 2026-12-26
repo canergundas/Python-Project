@@ -54,7 +54,8 @@ core/export.py       B    writing all pages to a Markdown folder
 core/backup.py       B    daily backup
 core/notes_file.py   B    where the notes file is kept
 core/history.py      A    old versions of a page
-core/page_look.py    A    cover, font, width
+core/page_look.py     A    cover, font, width
+core/password.py      -    opt-in per-page password locks
 core/emojis.py       A    the emojis in the icon picker and their names
 core/settings.py     A    theme, window and last page
 core/store.py        B    database, search
@@ -80,6 +81,7 @@ ui/properties.py     A    the properties below the name on a row page
 ui/options.py        A    the menu of select values
 ui/filter_bar.py     A    filter and sort menus and chips
 ui/history_dialog.py A    version history window
+ui/lock_view.py      -    password screen shown for locked pages
 ui/card_list.py      A    list that draws cards; used by the database and history
 ui/widgets.py        A    shared drawing and the borderless button
 ui/theme.py          A    light and dark colors; all windows take them from here
@@ -100,6 +102,7 @@ tests/test_document.py  test_styles.py  test_markdown.py  test_editor.py  test_h
 tests/test_database.py  test_database_view.py  test_menu.py  test_page_look.py  test_settings.py    A
 tests/test_table.py  test_images.py  test_csv_file.py  test_links.py  test_widgets.py    A
 tests/test_store.py  test_page_list.py  test_main_frame.py  test_backup.py  test_export.py  test_notes_file.py    B
+tests/test_password.py  test_password_ui.py    -
 ```
 
 **Rules:** the full list is in [rules.md](rules.md). No `import wx` in `core/`, no SQL in `ui/`. If the other person's file needs a change, ask its owner.

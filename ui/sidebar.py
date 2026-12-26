@@ -109,7 +109,8 @@ class Sidebar(wx.Panel):
     def refresh(self):
         pages = self.store.pages()
         databases = {row[0] for row in pages if self.frame.is_database(row[0])}
-        self.list.show_pages(pages, self.store.favorites(), databases, self.store.icons())
+        locked = {row[0] for row in pages if self.frame.locks.locked_ancestor(row[0]) is not None}
+        self.list.show_pages(pages, self.store.favorites(), databases, self.store.icons(), locked)
 
     def change(self, action, *values):
         """Saves the open page, performs the Store operation and refreshes the list.
@@ -132,23 +133,39 @@ class Sidebar(wx.Panel):
         self.frame.open_page(page_id)
 
     def add_page(self, parent_id=None):
+        if parent_id is not None and self.frame.locks.locked_ancestor(parent_id) is not None:
+            show_error(self, "Unlock this page before adding subpages.")
+            return
         page_id = self.change(self.store.add_page, parent_id, "")
         if page_id is not None:
             self.frame.open_page(page_id)
             self.frame.focus_title()
 
     def rename_page(self, page_id, title):
+        if self.frame.locks.locked_ancestor(page_id) is not None:
+            show_error(self, "Unlock this page before renaming it.")
+            return
         self.change(self.store.rename_page, page_id, title)
 
     def move_page(self, page_id, parent_id, *before):
+        locks = self.frame.locks
+        if locks.has_locked_in_subtree(page_id) or (
+            parent_id is not None and locks.locked_ancestor(parent_id) is not None
+        ):
+            show_error(self, "Unlock locked pages before moving them.")
+            return
         self.change(self.store.move_page, page_id, parent_id, *before)
 
     def duplicate_page(self, page_id):
+        if self.frame.locks.has_locked_in_subtree(page_id):
+            show_error(self, "Unlock this page and its locked subpages before duplicating.")
+            return
         copy = self.change(
             self.store.duplicate_page,
             page_id,
             self.frame.database_view.data.copy,
             self.frame.looks.copy,
+            self.frame.locks.copy,
         )
         if copy is not None:
             self.frame.open_page(copy)
@@ -161,43 +178,65 @@ class Sidebar(wx.Panel):
 
         The Delete key asks, as it can be hit by accident.
         """
+        if self.frame.locks.has_locked_in_subtree(page_id):
+            show_error(self, "Unlock this page and its locked subpages before moving to trash.")
+            return
         title = self.list.titles[page_id].strip() or "Untitled"
         message = f"Move '{title}' and any pages inside it to the trash?"
         if not confirm or ask(self, message, "Move to trash"):
             self.change(self.store.trash_page, page_id)
 
     def page_menu(self, page_id):
+        if self.frame.locks.locked_ancestor(page_id) is not None:
+            show_menu(self, [("Unlock…", lambda: self.open_page(page_id), "unlock")])
+            return
         favorite = page_id in self.list.favorites
-        show_menu(
-            self,
-            [
+        items = [
+            (
+                "Remove from favorites" if favorite else "Add to favorites",
+                lambda: self.toggle_favorite(page_id),
+                "star_on" if favorite else "star",
+            ),
+            None,
+            ("Add page inside", lambda: self.add_page(page_id), "add"),
+            ("Duplicate", lambda: self.duplicate_page(page_id), "copy"),
+            ("Rename\tF2", lambda: self.list.edit_title(page_id), "edit"),
+            None,
+        ]
+        if self.frame.locks.is_protected(page_id):
+            items += [
+                ("Lock now", lambda: self.frame.lock_page(page_id), "lock"),
                 (
-                    "Remove from favorites" if favorite else "Add to favorites",
-                    lambda: self.toggle_favorite(page_id),
-                    "star_on" if favorite else "star",
+                    "Change password…",
+                    lambda: self.frame.page_menu.change_password(page_id),
+                    "edit",
                 ),
-                None,
-                ("Add page inside", lambda: self.add_page(page_id), "add"),
-                ("Duplicate", lambda: self.duplicate_page(page_id), "copy"),
-                ("Rename\tF2", lambda: self.list.edit_title(page_id), "edit"),
-                None,
-                ("Move to trash\tDel", lambda: self.delete_page(page_id), "trash"),
-            ],
-        )
+                (
+                    "Remove password…",
+                    lambda: self.frame.page_menu.remove_password(page_id),
+                    "close",
+                ),
+            ]
+        else:
+            items.append(
+                ("Lock with password…", lambda: self.frame.page_menu.set_password(page_id), "lock")
+            )
+        items += [None, ("Move to trash\tDel", lambda: self.delete_page(page_id), "trash")]
+        show_menu(self, items)
 
     def open_settings(self):
         dark = self.frame.settings.get("theme", "dark") == "dark"
         change = self.frame.toggle_theme
-        show_menu(
-            self,
-            [
-                ("Appearance", None),
-                ("Dark" + "\t✓" * dark, (lambda: None) if dark else change, "theme"),
-                ("Light" + "\t✓" * (not dark), change if dark else (lambda: None), "sun"),
-                None,
-                ("Switch theme: Ctrl+Shift+L", None),
-            ],
-        )
+        items = [
+            ("Appearance", None),
+            ("Dark" + "\t✓" * dark, (lambda: None) if dark else change, "theme"),
+            ("Light" + "\t✓" * (not dark), change if dark else (lambda: None), "sun"),
+            None,
+            ("Switch theme: Ctrl+Shift+L", None),
+        ]
+        if self.frame.locks.unlocked_ids():
+            items += [None, ("Lock all locked pages", self.frame.lock_all, "lock")]
+        show_menu(self, items)
 
     def open_trash(self):
         if not self.frame.save_now():
