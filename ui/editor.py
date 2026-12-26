@@ -45,6 +45,7 @@ class Editor(ScrolledPanel):
         self.readonly = readonly
         self.document = Document()
         self.theme = THEME
+        self.room = 0              # sayfanın yayılabileceği genişlik
         self.rows = []             # her blok için bir satır, aynı sırada
         self.selected = None       # seçili blokların (ilk, son) sırası
         self.anchor = 0            # seçimin başladığı blok
@@ -87,8 +88,6 @@ class Editor(ScrolledPanel):
         sizer.AddSpacer(PAGE_TOP)
         self.SetSizer(sizer)
         self.SetupScrolling(scroll_x=False)
-        # Kaydırma çubuğu hep durur: sonradan belirse genişlik değişir, bütün satırları yeniden ölçmek gerekirdi.
-        self.ShowScrollbars(wx.SHOW_SB_NEVER, wx.SHOW_SB_ALWAYS)
         self.Bind(wx.EVT_SIZE, self.on_size)
         self.Bind(wx.EVT_SCROLLWIN, lambda event: (event.Skip(), self.bar.Hide()))
         if not readonly:
@@ -248,20 +247,26 @@ class Editor(ScrolledPanel):
         wx.CallAfter(row.Destroy)    # satır şu an kendi tuş olayının içinde olabilir
 
     def place_rows(self):
+        if not self:                 # pencere bu arada kapanmış olabilir
+            return
         self.Layout()
         self.FitInside()             # kaydırma alanını toplam boya göre ayarlar
 
     def on_size(self, event):
         event.Skip()
+        room = self.room
         self.place_sides()
-        wx.CallAfter(self.fit_all)
+        wx.CallAfter(self.place_rows if self.room == room else self.fit_all)    # genişlik aynıysa ölçmek gerekmez
 
     def place_sides(self):
-        """Sayfayı ortalar; tam genişlikte iki yanda sabit boşluk kalır."""
-        room = self.GetClientSize().width
+        """Sayfayı ortalar; tam genişlikte iki yanda sabit boşluk kalır.
+
+        Kaydırma çubuğunun yeri çubuk yokken de boş durur: sonradan belirince satırların genişliği değişmez.
+        """
+        self.room = room = self.GetSize().width - wx.SystemSettings.GetMetric(wx.SYS_VSCROLL_X, self)
         side = max(HANDLES_WIDTH, min(WIDE_SIDE, room // 10) if self.look.wide else (room - PAGE_WIDTH) // 2)
         self.left_space.AssignSpacer(side - HANDLES_WIDTH, 0)    # tutamaklar yazının solundaki boşlukta durur
-        self.right_space.AssignSpacer(side, 0)
+        self.right_space.AssignSpacer(side + self.GetClientSize().width - room, 0)
         if self.head:
             self.head.set_left(side + EDGE)
 

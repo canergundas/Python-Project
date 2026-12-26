@@ -33,6 +33,9 @@ class EditorCase(unittest.TestCase):
     def set_clipboard(self, text):
         self.clipboard = text
 
+    def on_box_copy(self, event):
+        self.clipboard = event.GetEventObject().GetStringSelection() or self.clipboard
+
     pages = None
 
     def open(self, *blocks):
@@ -41,6 +44,8 @@ class EditorCase(unittest.TestCase):
         self.frame = wx.Frame(None, size=(700, 600), pos=(-3000, 0))
         self.editor = Editor(self.frame, self.count_change, self.pages)
         self.editor.show(Document([b if isinstance(b, Block) else Block(*b) for b in blocks]))
+        for kind in (wx.EVT_TEXT_COPY, wx.EVT_TEXT_CUT):    # kutunun kendi kopyalaması da gerçek panoya gitmesin
+            self.frame.Bind(kind, self.on_box_copy)
         self.frame.ShowWithoutActivating()
         self.editor.fit_all()
         self.addCleanup(self.frame.Destroy)
@@ -202,7 +207,7 @@ class TextStyleTest(EditorCase):
         self.open(Block("text", "abc", styles="011"), Block())
         self.editor.rows[0].box.SetSelection(1, 3)
         self.press("C", 0, ctrl=True)
-        self.clipboard = "bc"    # yazıyı metin kutusu kendisi kopyalar
+        self.assertEqual(self.clipboard, "bc")    # yazıyı metin kutusu kendisi kopyalar
         self.press("V", 1, ctrl=True)
         self.assertEqual(self.editor.document.blocks[1], Block(text="bc", styles="11"))
         self.check_screen()
@@ -211,7 +216,6 @@ class TextStyleTest(EditorCase):
         self.open(Block("text", "abc", styles="111"), Block())
         self.editor.rows[0].box.SetSelection(0, 3)
         self.press(wx.WXK_INSERT, 0, ctrl=True)
-        self.clipboard = "abc"
         self.press("C", 1, ctrl=True)
         self.press(wx.WXK_INSERT, 1, shift=True)
         self.assertEqual(self.editor.document.blocks[1], Block(text="abc", styles="111"))
@@ -1151,7 +1155,7 @@ class ScreenTest(EditorCase):
             left, row_width = self.editor.rows[0].GetPosition().x, self.editor.rows[0].GetSize().width
             text_left = left + HANDLES_WIDTH
             self.assertLessEqual(row_width - HANDLES_WIDTH, PAGE_WIDTH + 1)
-            self.assertAlmostEqual(text_left, self.editor.GetClientSize().width - left - row_width, delta=1)
+            self.assertAlmostEqual(text_left, self.editor.room - left - row_width, delta=1)
 
     def test_title(self):
         self.pages = FakePages()
@@ -1196,6 +1200,16 @@ class ScreenTest(EditorCase):
         self.assertTrue(self.editor.rows[0].box.HasFocus())
         self.mouse(wx.wxEVT_LEFT_DOWN, self.editor, y=500)
         self.assertTrue(self.editor.rows[1].box.HasFocus())
+
+    def test_scrollbar_only_for_long_page(self):
+        self.open(("text", "a"))
+        wx.Yield()
+        width, place = self.editor.rows[0].GetSize().width, self.editor.rows[0].GetPosition().x
+        self.assertEqual(self.editor.GetClientSize().width, self.editor.GetSize().width)    # çubuk yok
+        self.editor.apply(self.editor.document.insert_after(0, [Block(text="b") for _ in range(40)]))
+        wx.Yield()
+        self.assertLess(self.editor.GetClientSize().width, self.editor.GetSize().width)
+        self.assertEqual((self.editor.rows[0].GetSize().width, self.editor.rows[0].GetPosition().x), (width, place))
 
     def test_missing_font_uses_next(self):
         self.assertEqual(face(("Olmayan Yazı Tipi", "Arial")), "Arial")
