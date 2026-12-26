@@ -1,3 +1,4 @@
+import argparse
 import ctypes
 import sqlite3
 import sys
@@ -21,8 +22,10 @@ def default_db_path():
 
 
 def main():
-    if len(sys.argv) > 1:
-        db_path = Path(sys.argv[1])
+    parser = argparse.ArgumentParser(description="Notion Klon")
+    parser.add_argument("file", nargs="?", type=Path, help="notes file (.db) to open; made if it does not exist")
+    db_path = parser.parse_args().file
+    if db_path:
         db_path.parent.mkdir(parents=True, exist_ok=True)
     else:
         db_path = default_db_path()
