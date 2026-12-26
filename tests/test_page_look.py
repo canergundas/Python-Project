@@ -17,6 +17,7 @@ from ui.date_picker import CELL, DatePicker
 from ui.emoji_picker import EmojiPicker
 from ui.main_frame import MainFrame
 from ui.pictures import fill_area, read_image
+from ui.theme import CODE_FONT, face
 
 app = wx.GetApp() or wx.App()
 
@@ -131,7 +132,7 @@ class PageLookTest(unittest.TestCase):
         choose(self.frame.page_menu.items(), "Tam genişlik")
         wx.Yield()
         self.assertEqual(self.frame.looks.load(self.other), Look(font="mono", small=True, wide=True))
-        self.assertEqual({row.box.GetFont().GetFaceName() for row in editor.rows}, {"Consolas"})
+        self.assertEqual({row.box.GetFont().GetFaceName() for row in editor.rows}, {face(CODE_FONT)})
         self.assertLess(box.GetFont().GetFractionalPointSize(), size)
         self.assertGreater(box.GetSize().width, width)
         self.frame.open_page(self.page)
