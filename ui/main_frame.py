@@ -264,6 +264,7 @@ class MainFrame(wx.Frame):
         if page_id is not None and self.visited[self.place:self.place + 1] != [page_id]:
             self.place += 1
             self.visited[self.place:] = [page_id]
+        if page_id is not None:    # also when going back or forward
             self.settings.set("page", page_id)
             self.store.mark_opened(page_id)
         self.sidebar.list.show_current(page_id)

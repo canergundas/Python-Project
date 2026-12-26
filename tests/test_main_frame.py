@@ -170,6 +170,14 @@ class PageTest(FrameCase):
         self.frame.go(1)
         self.assertEqual(self.frame.current_page_id, self.ic)
 
+    def test_page_after_going_back_is_remembered(self):
+        self.frame.open_page(self.beta)
+        self.frame.go(-1)
+        self.frame.Destroy()
+        self.open_frame()
+        self.assertEqual(self.frame.current_page_id, self.alfa)
+        self.assertEqual(self.store.recent()[0][0], self.alfa)
+
     def test_back_button_state(self):
         bar = self.frame.top_bar
         self.assertEqual((bar.back.IsEnabled(), bar.forward.IsEnabled()), (False, False))

@@ -36,11 +36,14 @@ class Marker(wx.Panel):
         self.Bind(wx.EVT_PAINT, self.on_paint)
 
     def on_paint(self, event):
+        width, height = self.GetClientSize()
+        if not width:    # an empty buffer makes GTK stop drawing the rest of the window
+            wx.PaintDC(self)
+            return
         dc = wx.BufferedPaintDC(self)
         dc.SetBackground(wx.Brush(self.GetBackgroundColour()))
         dc.Clear()
         label, color = self.GetLabel(), self.GetForegroundColour()
-        width, height = self.GetClientSize()
         if label and label not in SHAPES and not label[0].isdigit():    # emoji: bilgi kutusunun ya da bağlı sayfanın simgesi
             dc.SetTextForeground(color)
             draw_emoji(dc, label, wx.Rect(0, 0, width - px(4), height), FONT_SIZE)

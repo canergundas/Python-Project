@@ -22,7 +22,7 @@ from ui.page_head import PageHead
 from ui.pictures import pick_image
 from ui.properties import PropertyPanel
 from ui.slash_menu import ITEMS, PAGE_ITEMS, SlashMenu, find_items
-from ui.text_box import TextBox, is_altgr
+from ui.text_box import GTK, TextBox, is_altgr
 from ui.theme import BODY_FONT, HANDLES_WIDTH, PAGE_FONTS, PAGE_TOP, PAGE_WIDTH, SMALL, THEME, TITLE_SIZE, color_scrollbar, face, px
 from ui.widgets import FlatButton
 
@@ -189,7 +189,8 @@ class Editor(ScrolledPanel):
         while end < shorter - start and old[-1 - end] == new[-1 - end]:
             end += 1
 
-        self.Freeze()
+        if not GTK:    # a frozen GTK text box cannot be measured
+            self.Freeze()
         while len(self.rows) < len(new):
             self.add_row(len(self.rows) - end)
         while len(self.rows) > len(new):
@@ -209,7 +210,10 @@ class Editor(ScrolledPanel):
             self.rows[i].Layout()
             self.rows[i].fit_height()                # satır sayısı genişliğe bağlı
         self.place_rows()
-        self.Thaw()
+        if self.IsFrozen():
+            self.Thaw()
+        if GTK and changed:    # new text boxes know their width only after this event
+            wx.CallAfter(self.fit_all)
         return min(start, len(new) - 1)
 
     def show_blocks(self, numbers):
@@ -262,7 +266,10 @@ class Editor(ScrolledPanel):
         Kaydırma çubuğunun yeri çubuk yokken de boş durur: sonradan belirince satırların genişliği değişmez.
         """
         self.room = room = self.GetSize().width - wx.SystemSettings.GetMetric(wx.SYS_VSCROLL_X, self)
-        side = max(HANDLES_WIDTH, min(WIDE_SIDE, room // 10) if self.look.wide else (room - PAGE_WIDTH) // 2)
+        side = (room - PAGE_WIDTH) // 2
+        if self.look.wide:
+            side = min(side, WIDE_SIDE, room // 10)    # never wider than the normal margin
+        side = max(HANDLES_WIDTH, side)
         self.left_space.AssignSpacer(side - HANDLES_WIDTH, 0)    # tutamaklar yazının solundaki boşlukta durur
         self.right_space.AssignSpacer(side + self.GetClientSize().width - room, 0)
         if self.head:
@@ -308,7 +315,7 @@ class Editor(ScrolledPanel):
         self.anchor = anchor
         self.selected = (min(anchor, head), max(anchor, head))
         self.show_blocks(range(len(self.rows)))
-        self.SetFocusIgnoringChildren()
+        self.take_focus()
         self.ScrollChildIntoView(self.rows[head])
 
     def clear_selection(self):
@@ -325,7 +332,12 @@ class Editor(ScrolledPanel):
 
     def keep_selection(self):
         if self and self.selected and self.GetTopLevelParent().IsActive():    # etkin değilken sonsuz döngü olurdu
-            self.SetFocusIgnoringChildren()
+            self.take_focus()
+
+    def take_focus(self):
+        """Gives the keyboard to the editor itself instead of one of its text boxes."""
+        self.SetCanFocus(True)    # GTK does not let a window that has text boxes in it take the focus
+        self.SetFocusIgnoringChildren()
 
     def on_focus_lost(self, event):
         event.Skip()

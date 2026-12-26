@@ -17,6 +17,7 @@ from ui.date_picker import CELL, DatePicker
 from ui.emoji_picker import EmojiPicker
 from ui.main_frame import MainFrame
 from ui.pictures import fill_area, read_image
+from ui.theme import CODE_FONT, face
 
 app = wx.GetApp() or wx.App()
 
@@ -121,6 +122,17 @@ class PageLookTest(unittest.TestCase):
             head.pick_cover()
         self.assertEqual(self.frame.look.cover, "blue")
 
+    def test_full_width_in_narrow_window(self):
+        """The page has no spare margin here, so full width must not make it narrower."""
+        self.frame.SetSize((900, 600))
+        self.frame.open_page(self.other)
+        wx.Yield()
+        width = self.frame.editor.rows[2].box.GetSize().width
+        choose(self.frame.page_menu.items(), "Tam genişlik")
+        wx.Yield()
+        self.assertGreaterEqual(self.frame.editor.rows[2].box.GetSize().width, width)
+
+    @patch("ui.editor.PAGE_WIDTH", 400)    # leaves wide margins, also on a small screen
     def test_font_size_and_width(self):
         self.frame.open_page(self.other)
         editor = self.frame.editor
@@ -131,7 +143,7 @@ class PageLookTest(unittest.TestCase):
         choose(self.frame.page_menu.items(), "Tam genişlik")
         wx.Yield()
         self.assertEqual(self.frame.looks.load(self.other), Look(font="mono", small=True, wide=True))
-        self.assertEqual({row.box.GetFont().GetFaceName() for row in editor.rows}, {"Consolas"})
+        self.assertEqual({row.box.GetFont().GetFaceName() for row in editor.rows}, {face(CODE_FONT)})
         self.assertLess(box.GetFont().GetFractionalPointSize(), size)
         self.assertGreater(box.GetSize().width, width)
         self.frame.open_page(self.page)

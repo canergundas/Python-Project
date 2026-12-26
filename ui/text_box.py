@@ -2,9 +2,13 @@
 from functools import cached_property
 
 import wx
+from wx.lib.stattext import GenStaticText
 
 from core.styles import ALL, BOLD, CODE, COLORS, ITALIC, STRIKE, UNDERLINE, runs
 from ui.theme import CODE_FONT, face
+
+GTK = wx.Platform == "__WXGTK__"
+HINT_PLACE = wx.Point(3, 0)    # where the hint starts inside the box
 
 
 class TextBox(wx.TextCtrl):
@@ -16,11 +20,28 @@ class TextBox(wx.TextCtrl):
         self.hint_text = ""
         self.hint_always = False    # False: yalnızca imleç kutudayken görünür
         self.hint_color = None
+        if GTK:
+            self.Bind(wx.EVT_SIZE, self.on_grow)
+
+    def on_grow(self, event):
+        """GTK scrolls to a new line before the box grows, which hides the first line. Scrolls back once it has grown."""
+        event.Skip()
+        wx.CallLater(50, lambda: self and self.ShowPosition(0))
+
+    def SetFont(self, font):
+        """GTK empties and refills the box to change its font. That must not look like typing, or redo is lost."""
+        with wx.EventBlocker(self, wx.wxEVT_TEXT):
+            return super().SetFont(font)
 
     @cached_property
     def hint(self):
         """Soluk yazı. İlk kullanıldığında kurulur: kutuların çoğu dolu, 200 kutuya 200 pencere daha eklenmesin."""
-        hint = wx.StaticText(self, pos=(3, 0))
+        if GTK:    # a GTK text box cannot hold a child: the hint lies on top of it instead
+            hint = GenStaticText(self.GetParent())
+            for kind in (wx.EVT_MOVE, wx.EVT_SIZE):
+                self.Bind(kind, self.on_move)
+        else:
+            hint = wx.StaticText(self, pos=HINT_PLACE)
         hint.SetCursor(wx.Cursor(wx.CURSOR_IBEAM))
         hint.Bind(wx.EVT_LEFT_DOWN, lambda event: self.SetFocus())
         hint.Hide()
@@ -32,14 +53,26 @@ class TextBox(wx.TextCtrl):
 
     def show_hint(self, focused):
         """Boş kutuda ne yazılacağını söyleyen soluk yazı."""
-        if self.hint_text and self.IsEmpty() and (focused or self.hint_always):
+        visible = not GTK or self.IsShown()    # elsewhere a child hides together with the box
+        if visible and self.hint_text and self.IsEmpty() and (focused or self.hint_always):
             self.hint.SetFont(self.GetFont())
             self.hint.SetForegroundColour(self.hint_color)
             self.hint.SetBackgroundColour(self.GetBackgroundColour())
             self.hint.SetLabel(self.hint_text)
             self.hint.Show()
+            self.place_hint()
         elif "hint" in vars(self):    # kurulmuşsa
             self.hint.Hide()
+
+    def on_move(self, event):
+        event.Skip()
+        self.place_hint()
+
+    def place_hint(self):
+        """Keeps a hint that is not a child of the box on top of it."""
+        if self.hint.GetParent() != self:
+            self.hint.SetPosition(self.GetPosition() + HINT_PLACE)
+            self.hint.Raise()
 
     def fit_height(self):
         """Gereken boyu ayarlar; boy değiştiyse True döndürür."""
@@ -56,6 +89,8 @@ class TextBox(wx.TextCtrl):
         return len(self.GetRange(0, start)), len(self.GetRange(0, end))
 
     def to_position(self, cursor):
+        if GTK:    # counts emojis like Python
+            return cursor
         return len(self.GetValue()[:cursor].encode("utf-16-le")) // 2
 
     def set_cursor(self, cursor):
