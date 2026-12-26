@@ -18,13 +18,15 @@ A desktop note-taking app with nested pages and block-based content, written in 
 
 | Shortcut | Action |
 |---|---|
-| `Ctrl/⌘+N` | New page |
-| `Ctrl/⌘+Shift+N` | New subpage |
-| `Ctrl/⌘+K` | Search |
-| `Ctrl/⌘+Z`, `Ctrl/⌘+Shift+Z` | Undo, redo |
-| `Alt+←`, `Alt+→` | Back, forward |
-| `Ctrl/⌘+\` | Show or hide the sidebar |
-| `Ctrl/⌘+Shift+L` | Light or dark theme |
+| `Ctrl+N` | New page |
+| `Ctrl+Shift+N` | New subpage |
+| `Ctrl+K` | Search |
+| `Ctrl+Z`, `Ctrl+Shift+Z` | Undo, redo |
+| `Alt+Left`, `Alt+Right` | Back, forward |
+| `Ctrl+\` | Show or hide the sidebar |
+| `Ctrl+Shift+L` | Light or dark theme |
+
+On a Mac, press `Cmd` instead of `Ctrl`.
 
 ## Installation
 
