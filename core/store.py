@@ -1,6 +1,7 @@
 import json
 import sqlite3
 from collections import deque
+from collections.abc import Callable
 from datetime import datetime
 
 from core.document import Block
@@ -140,15 +141,7 @@ class Store:
                 )
             return
 
-        siblings = [
-            row[0]
-            for row in self.db.execute(
-                "SELECT id FROM page "
-                "WHERE parent_id IS ? AND deleted = 0 AND id != ? "
-                "ORDER BY pos, id",
-                (parent_id, page_id),
-            ).fetchall()
-        ]
+        siblings = [sibling for sibling in self._subpages(parent_id) if sibling != page_id]
         if before_id in siblings:
             siblings.insert(siblings.index(before_id), page_id)
         else:
@@ -159,13 +152,25 @@ class Store:
                 "UPDATE page SET parent_id = ? WHERE id = ?",
                 (parent_id, page_id),
             )
-            for pos, pid in enumerate(siblings):
-                self.db.execute(
-                    "UPDATE page SET pos = ? WHERE id = ?",
-                    (pos, pid),
-                )
+            self._set_order(siblings)
 
-    def duplicate_page(self, page_id: int) -> int:
+    def _subpages(self, parent_id: int | None) -> list[int]:
+        rows = self.db.execute(
+            "SELECT id FROM page WHERE parent_id IS ? AND deleted = 0 ORDER BY pos, id",
+            (parent_id,),
+        )
+        return [page_id for (page_id,) in rows]
+
+    def _set_order(self, page_ids: list[int]) -> None:
+        self.db.executemany("UPDATE page SET pos = ? WHERE id = ?", enumerate(page_ids))
+
+    def duplicate_page(self, page_id: int, *copy_more: Callable[[dict[int, int]], None]) -> int:
+        """Copies the page and its subpages, and puts the copy right below the original.
+
+        copy_more: functions that copy what other classes keep about the pages. They get
+        {old page id: id of its copy} and run in the same transaction, so that a failure leaves
+        no half copy.
+        """
         row = self.db.execute(
             "SELECT parent_id, title, status FROM page WHERE id = ? AND deleted = 0",
             (page_id,),
@@ -175,12 +180,16 @@ class Store:
 
         parent_id, title, status = row
         copy_title = f"{title} (copy)" if title.strip() else ""
-        root_pos = self._next_pos(parent_id)
+        siblings = self._subpages(parent_id)
 
         copies: dict[int, int] = {}  # old page id -> id of its copy
         with self.db:
-            self._copy_subtree(page_id, parent_id, copy_title, status, root_pos, copies)
+            self._copy_subtree(page_id, parent_id, copy_title, status, 0, copies)
             self._relink(copies)
+            siblings.insert(siblings.index(page_id) + 1, copies[page_id])
+            self._set_order(siblings)
+            for copy in copy_more:
+                copy(copies)
         return copies[page_id]
 
     def _relink(self, copies: dict[int, int]) -> None:

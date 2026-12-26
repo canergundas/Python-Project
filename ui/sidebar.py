@@ -144,21 +144,14 @@ class Sidebar(wx.Panel):
         self.change(self.store.move_page, page_id, parent_id, *before)
 
     def duplicate_page(self, page_id):
-        copy = self.change(self.copy_page, page_id)
+        copy = self.change(
+            self.store.duplicate_page,
+            page_id,
+            self.frame.database_view.data.copy,
+            self.frame.looks.copy,
+        )
         if copy is not None:
             self.frame.open_page(copy)
-
-    def copy_page(self, page_id):
-        """Puts the copy right below the original."""
-        parent = self.list.parents[page_id]
-        siblings = self.list.children[parent]
-        copy = self.store.duplicate_page(page_id)
-        self.frame.database_view.data.copy(page_id, copy)
-        self.frame.looks.copy(page_id, copy)
-        below = siblings[siblings.index(page_id) + 1 :]
-        if below:
-            self.store.move_page(copy, parent, below[0])
-        return copy
 
     def toggle_favorite(self, page_id):
         self.change(self.store.set_favorite, page_id, page_id not in self.list.favorites)

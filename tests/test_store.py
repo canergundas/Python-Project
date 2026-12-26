@@ -297,6 +297,23 @@ class TestStore(unittest.TestCase):
         self.store.move_page(p3, None)
         self.assertEqual([pid for pid, _, _, _ in self.store.pages()], [p1, p2, p3])
 
+    def test_duplicate_goes_below_the_original(self):
+        first, second = self.store.add_page(None, "A"), self.store.add_page(None, "B")
+        copy = self.store.duplicate_page(first)
+        self.assertEqual([row[0] for row in self.store.pages()], [first, copy, second])
+
+    def test_failed_duplicate_leaves_nothing(self):
+        page = self.store.add_page(None, "A")
+        self.store.add_page(page, "inner")
+        before = self.store.pages()
+
+        def fail(copies):
+            raise sqlite3.OperationalError("disk full")
+
+        with self.assertRaises(sqlite3.OperationalError):
+            self.store.duplicate_page(page, fail)
+        self.assertEqual(self.store.pages(), before)
+
     def test_duplicate_links_go_to_copies(self):
         root = self.store.add_page(None, "Lesson")
         child = self.store.add_page(root, "Week 1")

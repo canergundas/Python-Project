@@ -50,15 +50,13 @@ class LookStore:
             if cover.startswith("image:")
         ]
 
-    def copy(self, source: int, target: int) -> None:
-        """The look of a duplicated page and its subpages.
+    def copy(self, copies: dict[int, int]) -> None:
+        """Gives duplicated pages the look of the originals; Store copies the icons.
 
-        The subpages of both are in the same order.
+        For Store.duplicate_page, which starts and ends the transaction.
         """
-        self.save(target, self.load(source))
-        children = "SELECT id FROM page WHERE parent_id = ? AND deleted = 0 ORDER BY pos, id"
-        for old, new in zip(
-            self.db.execute(children, (source,)).fetchall(),
-            self.db.execute(children, (target,)).fetchall(),
-        ):
-            self.copy(old[0], new[0])
+        self.db.executemany(
+            "INSERT INTO page_look (page_id, cover, font, small, wide) "
+            "SELECT ?, cover, font, small, wide FROM page_look WHERE page_id = ?",
+            [(new, old) for old, new in copies.items()],
+        )

@@ -301,18 +301,28 @@ class DatabaseStore:
             self.db.execute("DELETE FROM value WHERE database_id = ?", (page_id,))
             self.db.execute("DELETE FROM database WHERE page_id = ?", (page_id,))
 
-    def copy(self, source: int, target: int) -> None:
-        """Gives a duplicated page the database settings and values too.
+    def copy(self, copies: dict[int, int]) -> None:
+        """Gives duplicated pages the database settings and values too.
 
-        The subpages of both are in the same order.
+        For Store.duplicate_page, which starts and ends the transaction.
         """
-        database = self.load(source)
-        if database:
-            self.save(target, database)
-        for old, new in zip(self.rows(source), self.rows(target)):
-            for property_id, value in old.values.items():
-                self.set_value(target, new.id, property_id, value)
-            self.copy(old.id, new.id)
+        for old, new in copies.items():
+            self.db.execute(
+                "INSERT INTO database (page_id, config) "
+                "SELECT ?, config FROM database WHERE page_id = ?",
+                (new, old),
+            )
+            values = self.db.execute(
+                "SELECT database_id, property_id, value FROM value WHERE page_id = ?", (old,)
+            ).fetchall()
+            self.db.executemany(
+                "INSERT INTO value (page_id, database_id, property_id, value) VALUES (?, ?, ?, ?)",
+                [
+                    (new, copies[database_id], property_id, value)
+                    for database_id, property_id, value in values
+                    if database_id in copies
+                ],
+            )
 
     def rows(self, page_id: int) -> list[Row]:
         found: dict[int, Row] = {}
