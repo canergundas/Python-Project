@@ -1,4 +1,8 @@
-"""Veritabanının takvim görünümü: her günün kutusunda o tarihli sayfalar durur, sürüklenince tarihleri değişir."""
+"""The calendar view of a database: each day holds the pages with that date.
+
+Dragging one changes its date.
+"""
+
 from datetime import date
 
 import wx
@@ -7,34 +11,34 @@ from core.database import MONTHS
 from ui.theme import THEME, px
 from ui.widgets import FlatButton, draw_icon, draw_round, draw_text, ui_font
 
-DAYS = ("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz")
-TOP, NAMES = px(40), px(26)            # ay adının ve gün adlarının satırı
+DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+TOP, NAMES = px(40), px(26)  # the rows with the month and the names of the days
 CARD = px(26)
 DRAG_START = 5
 
 
 def other_month(day, amount):
-    """amount ay sonrasının (eksiyse öncesinin) ilk günü."""
+    """The first day of the month that is amount months later (or earlier, if negative)."""
     months = day.year * 12 + day.month - 1 + amount
     return date(months // 12, months % 12 + 1, 1)
 
 
 class CalendarView(wx.Panel):
     def __init__(self, parent, on_open, on_new, on_move, on_menu):
-        """on_open(satır), on_new(gün), on_move(satır, gün), on_menu(satır). Günler date nesnesidir."""
+        """on_open(row), on_new(day), on_move(row, day), on_menu(row). Days are date objects."""
         super().__init__(parent, style=wx.FULL_REPAINT_ON_RESIZE)
         self.on_open, self.on_new, self.on_move, self.on_menu = on_open, on_new, on_move, on_menu
         self.theme = THEME
         self.month = date.today().replace(day=1)
-        self.find = None           # find(yıl, ay) -> haftalar
+        self.find = None  # find(year, month) -> weeks
         self.icons = {}
         self.weeks = []
-        self.hovered = None        # farenin altındaki (hafta, gün)
-        self.pressed = None        # basılan (satır, nokta)
+        self.hovered = None  # the (week, day) under the mouse
+        self.pressed = None  # the pressed (row, point)
         self.dragging = False
         self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
         self.previous = self.button("", "left", lambda: self.step(-1))
-        self.today = self.button("Bugün", "", lambda: self.go(date.today()))
+        self.today = self.button("Today", "", lambda: self.go(date.today()))
         self.next = self.button("", "right", lambda: self.step(1))
         self.Bind(wx.EVT_SIZE, self.on_size)
         self.Bind(wx.EVT_PAINT, self.on_paint)
@@ -68,7 +72,7 @@ class CalendarView(wx.Panel):
     def step(self, amount):
         self.go(other_month(self.month, amount))
 
-    # --- Yerler ---
+    # --- Places ---
 
     def on_size(self, event):
         event.Skip()
@@ -85,26 +89,43 @@ class CalendarView(wx.Panel):
         return wx.Rect(left, TOP + NAMES + top, right - left, bottom - top)
 
     def cards(self, week, day):
-        """Günün kutusuna sığan (yer, satır) çiftleri. Sığmayan varsa son yerde satır yerine kalan sayı olur."""
+        """The (place, row) pairs that fit in the day.
+
+        If some do not fit, the last place has their number instead of a row.
+        """
         cell, rows = self.cell(week, day), self.weeks[week][day][1]
         room = max((cell.height - px(32)) // CARD, 1)
-        shown = rows if len(rows) <= room else [*rows[:room - 1], len(rows) - room + 1]
-        return [(wx.Rect(cell.x + px(5), cell.y + px(30) + n * CARD, cell.width - px(9), CARD - 3), row) for n, row in enumerate(shown)]
+        shown = rows if len(rows) <= room else [*rows[: room - 1], len(rows) - room + 1]
+        return [
+            (
+                wx.Rect(cell.x + px(5), cell.y + px(30) + n * CARD, cell.width - px(9), CARD - 3),
+                row,
+            )
+            for n, row in enumerate(shown)
+        ]
 
     def add_box(self, week, day):
-        """Fare gündeyken sol üstte çıkan "+"."""
+        """The "+" at the top left while the mouse is over the day."""
         cell = self.cell(week, day)
         return wx.Rect(cell.x + px(5), cell.y + px(4), px(24), px(22))
 
     def day_at(self, point):
-        return next(((w, d) for w in range(len(self.weeks)) for d in range(7) if self.cell(w, d).Contains(point)), None)
+        return next(
+            (
+                (w, d)
+                for w in range(len(self.weeks))
+                for d in range(7)
+                if self.cell(w, d).Contains(point)
+            ),
+            None,
+        )
 
     def row_at(self, point):
         place = self.day_at(point)
         found = [row for box, row in self.cards(*place) if box.Contains(point)] if place else []
         return found[0] if found and not isinstance(found[0], int) else None
 
-    # --- Fare ---
+    # --- Mouse ---
 
     def set_hovered(self, place):
         if place != self.hovered:
@@ -118,8 +139,10 @@ class CalendarView(wx.Panel):
             start = self.pressed[1]
             self.dragging = max(abs(point.x - start.x), abs(point.y - start.y)) >= DRAG_START
             if self.dragging:
-                self.CaptureMouse()    # bırakma olayı pencerenin dışında da gelsin
-        self.SetCursor(wx.Cursor(wx.CURSOR_HAND if self.dragging or self.row_at(point) else wx.CURSOR_ARROW))
+                self.CaptureMouse()  # so that the release also arrives outside the window
+        self.SetCursor(
+            wx.Cursor(wx.CURSOR_HAND if self.dragging or self.row_at(point) else wx.CURSOR_ARROW)
+        )
 
     def on_press(self, event):
         point = event.GetPosition()
@@ -149,7 +172,7 @@ class CalendarView(wx.Panel):
         if row:
             self.on_menu(row)
 
-    # --- Çizim ---
+    # --- Drawing ---
 
     def on_paint(self, event):
         theme = self.theme
@@ -159,11 +182,18 @@ class CalendarView(wx.Panel):
         width = self.GetClientSize().width
         dc.SetFont(ui_font(12, 600))
         dc.SetTextForeground(theme["text"])
-        draw_text(dc, f"{MONTHS[self.month.month - 1]} {self.month.year}", wx.Rect(2, 0, width // 2, TOP))
+        draw_text(
+            dc, f"{MONTHS[self.month.month - 1]} {self.month.year}", wx.Rect(2, 0, width // 2, TOP)
+        )
         dc.SetFont(ui_font(9))
         dc.SetTextForeground(theme["faint"])
         for d, name in enumerate(DAYS):
-            draw_text(dc, name, wx.Rect(d * width // 7, TOP, width // 7, NAMES), wx.ALIGN_CENTRE_HORIZONTAL)
+            draw_text(
+                dc,
+                name,
+                wx.Rect(d * width // 7, TOP, width // 7, NAMES),
+                wx.ALIGN_CENTRE_HORIZONTAL,
+            )
         for w, week in enumerate(self.weeks):
             for d, (day, rows) in enumerate(week):
                 self.draw_day(dc, w, d, day)
@@ -172,14 +202,19 @@ class CalendarView(wx.Panel):
         theme, cell = self.theme, self.cell(w, d)
         target = self.dragging and self.hovered == (w, d)
         dc.SetPen(wx.Pen(theme["line"]))
-        dc.SetBrush(wx.Brush(theme["drop"] if target else theme["code"] if d > 4 else theme["back"]))    # hafta sonu koyu
+        # The weekend is darker
+        dc.SetBrush(
+            wx.Brush(theme["drop"] if target else theme["code"] if d > 4 else theme["back"])
+        )
         dc.DrawRectangle(cell.x, cell.y, cell.width + 1, cell.height + 1)
         number = wx.Rect(cell.x + cell.width - px(28), cell.y + px(4), px(23), px(22))
         today = day == date.today()
         if today:
             draw_round(dc, number, px(11), theme["red"])
         dc.SetFont(ui_font(9.5))
-        dc.SetTextForeground(wx.WHITE if today else theme["text" if day.month == self.month.month else "faint"])
+        dc.SetTextForeground(
+            wx.WHITE if today else theme["text" if day.month == self.month.month else "faint"]
+        )
         dc.DrawLabel(str(day.day), number, wx.ALIGN_CENTRE)
         if self.hovered == (w, d) and not self.dragging:
             draw_icon(dc, "add", self.add_box(w, d), theme["faint"], 9)
@@ -187,13 +222,23 @@ class CalendarView(wx.Panel):
             dc.SetFont(ui_font(9, 500))
             if isinstance(row, int):
                 dc.SetTextForeground(theme["faint"])
-                draw_text(dc, f"{row} sayfa daha", wx.Rect(box.x + px(4), box.y, box.width - px(4), box.height))
+                draw_text(
+                    dc,
+                    f"{row} more pages",
+                    wx.Rect(box.x + px(4), box.y, box.width - px(4), box.height),
+                )
                 continue
             draw_round(dc, box, px(4), theme["popup"], theme["line"])
             icon = self.icons.get(row.id)
             if icon:
-                draw_icon(dc, icon, wx.Rect(box.x + px(4), box.y, px(18), box.height), theme["text"], 9)
+                draw_icon(
+                    dc, icon, wx.Rect(box.x + px(4), box.y, px(18), box.height), theme["text"], 9
+                )
                 dc.SetFont(ui_font(9, 500))
             dc.SetTextForeground(theme["text"])
             left = px(24) if icon else px(7)
-            draw_text(dc, row.title or "Adsız", wx.Rect(box.x + left, box.y, box.width - left - px(4), box.height))
+            draw_text(
+                dc,
+                row.title or "Untitled",
+                wx.Rect(box.x + left, box.y, box.width - left - px(4), box.height),
+            )

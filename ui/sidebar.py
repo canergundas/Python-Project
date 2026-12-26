@@ -4,17 +4,17 @@ from core.store import StoreError
 from ui.dialogs import ask, show_error
 from ui.menu import show_menu
 from ui.page_list import PageList
-from ui.theme import THEME as theme
 from ui.theme import GAP, ROW_HEIGHT, SIDEBAR_WIDTH, px
+from ui.theme import THEME as theme
 from ui.trash_dialog import TrashDialog
 from ui.widgets import FlatButton, draw_round, draw_text, ui_font
 
-NAME = "Notion Klon"
-NARROWEST, WIDEST = px(200), px(480)    # sürüklerken genişliğin sınırları
+NAME = "Notion Clone"
+NARROWEST, WIDEST = px(200), px(480)  # limits of the width while dragging
 
 
 class Workspace(wx.Panel):
-    """En üstteki satırın solu: harf kutusu ve programın adı."""
+    """The left of the top row: the letter box and the name of the program."""
 
     def __init__(self, parent):
         super().__init__(parent, size=(-1, ROW_HEIGHT))
@@ -37,7 +37,7 @@ class Workspace(wx.Panel):
 
 
 class Edge(wx.Panel):
-    """Kenar çubuğunun sağ kenarı; sürüklenince genişlik değişir."""
+    """The right edge of the sidebar; dragging it changes the width."""
 
     def __init__(self, parent):
         super().__init__(parent, size=(px(4), -1))
@@ -66,7 +66,7 @@ class Edge(wx.Panel):
 
 class Sidebar(wx.Panel):
     def __init__(self, parent, store, frame):
-        """frame: ana pencere; sayfa açma, kaydetme ve yenileme işlevleri kullanılır."""
+        """frame: the main window; its functions to open, save and refresh pages are used."""
         super().__init__(parent)
         self.set_width(frame.settings.get("sidebar", SIDEBAR_WIDTH))
         self.SetBackgroundColour(theme["side"])
@@ -75,11 +75,11 @@ class Sidebar(wx.Panel):
 
         top = wx.BoxSizer(wx.HORIZONTAL)
         top.Add(Workspace(self), 1, wx.ALIGN_CENTRE_VERTICAL)
-        top.Add(self.button("", "hide", frame.toggle_sidebar, "Kenar çubuğunu gizle (Ctrl+\\)"))
-        top.Add(self.button("", "edit", self.add_page, "Yeni sayfa (Ctrl+N)"))
-        search = self.button("Ara", "search", frame.open_search, "Sayfalarda ara (Ctrl+K)")
-        settings = self.button("Ayarlar", "settings", self.open_settings)
-        trash = self.button("Çöp kutusu", "trash", self.open_trash)
+        top.Add(self.button("", "hide", frame.toggle_sidebar, "Hide sidebar (Ctrl+\\)"))
+        top.Add(self.button("", "edit", self.add_page, "New page (Ctrl+N)"))
+        search = self.button("Search", "search", frame.open_search, "Search pages (Ctrl+K)")
+        settings = self.button("Settings", "settings", self.open_settings)
+        trash = self.button("Trash", "trash", self.open_trash)
         self.list = PageList(self, self)
 
         sizer = wx.BoxSizer(wx.VERTICAL)
@@ -112,18 +112,21 @@ class Sidebar(wx.Panel):
         self.list.show_pages(pages, self.store.favorites(), databases, self.store.icons())
 
     def change(self, action, *values):
-        """Açık sayfayı kaydeder, Store işlemini yapar ve listeyi yeniler. Hata olursa söyler ve None döndürür."""
+        """Saves the open page, performs the Store operation and refreshes the list.
+
+        Reports an error and returns None.
+        """
         if not self.frame.save_now():
             return None
         try:
             result = action(*values)
         except (StoreError, ValueError) as err:
-            show_error(self, f"İşlem yapılamadı: {err}")
+            show_error(self, f"The operation failed: {err}")
             return None
         self.frame.pages_changed()
         return result
 
-    # --- Sayfa işlemleri; PageList, üst çubuk ve kısayollar bunları çağırır ---
+    # --- Page operations; called by PageList, the top bar and shortcuts ---
 
     def open_page(self, page_id):
         self.frame.open_page(page_id)
@@ -146,13 +149,13 @@ class Sidebar(wx.Panel):
             self.frame.open_page(copy)
 
     def copy_page(self, page_id):
-        """Kopyayı aslının hemen altına koyar."""
+        """Puts the copy right below the original."""
         parent = self.list.parents[page_id]
         siblings = self.list.children[parent]
         copy = self.store.duplicate_page(page_id)
         self.frame.database_view.data.copy(page_id, copy)
         self.frame.looks.copy(page_id, copy)
-        below = siblings[siblings.index(page_id) + 1:]
+        below = siblings[siblings.index(page_id) + 1 :]
         if below:
             self.store.move_page(copy, parent, below[0])
         return copy
@@ -161,35 +164,47 @@ class Sidebar(wx.Panel):
         self.change(self.store.set_favorite, page_id, page_id not in self.list.favorites)
 
     def delete_page(self, page_id, confirm=False):
-        """Menüden silerken sorulmaz, sayfa çöp kutusundan döner; Delete tuşuna yanlışlıkla basılabildiği için sorulur."""
-        title = self.list.titles[page_id].strip() or "Adsız"
-        message = f"'{title}' ve varsa iç sayfaları çöp kutusuna taşınsın mı?"
-        if not confirm or ask(self, message, "Çöp kutusuna taşı"):
+        """The menu does not ask, because the trash can restore the page.
+
+        The Delete key asks, as it can be hit by accident.
+        """
+        title = self.list.titles[page_id].strip() or "Untitled"
+        message = f"Move '{title}' and any pages inside it to the trash?"
+        if not confirm or ask(self, message, "Move to trash"):
             self.change(self.store.trash_page, page_id)
 
     def page_menu(self, page_id):
         favorite = page_id in self.list.favorites
-        show_menu(self, [
-            ("Favorilerden çıkar" if favorite else "Favorilere ekle", lambda: self.toggle_favorite(page_id),
-             "star_on" if favorite else "star"),
-            None,
-            ("İç sayfa ekle", lambda: self.add_page(page_id), "add"),
-            ("Çoğalt", lambda: self.duplicate_page(page_id), "copy"),
-            ("Yeniden adlandır\tF2", lambda: self.list.edit_title(page_id), "edit"),
-            None,
-            ("Çöp kutusuna taşı\tDel", lambda: self.delete_page(page_id), "trash"),
-        ])
+        show_menu(
+            self,
+            [
+                (
+                    "Remove from favorites" if favorite else "Add to favorites",
+                    lambda: self.toggle_favorite(page_id),
+                    "star_on" if favorite else "star",
+                ),
+                None,
+                ("Add page inside", lambda: self.add_page(page_id), "add"),
+                ("Duplicate", lambda: self.duplicate_page(page_id), "copy"),
+                ("Rename\tF2", lambda: self.list.edit_title(page_id), "edit"),
+                None,
+                ("Move to trash\tDel", lambda: self.delete_page(page_id), "trash"),
+            ],
+        )
 
     def open_settings(self):
         dark = self.frame.settings.get("theme", "dark") == "dark"
         change = self.frame.toggle_theme
-        show_menu(self, [
-            ("Görünüm", None),
-            ("Koyu" + "\t✓" * dark, (lambda: None) if dark else change, "theme"),
-            ("Açık" + "\t✓" * (not dark), change if dark else (lambda: None), "sun"),
-            None,
-            ("Temayı değiştir: Ctrl+Shift+L", None),
-        ])
+        show_menu(
+            self,
+            [
+                ("Appearance", None),
+                ("Dark" + "\t✓" * dark, (lambda: None) if dark else change, "theme"),
+                ("Light" + "\t✓" * (not dark), change if dark else (lambda: None), "sun"),
+                None,
+                ("Switch theme: Ctrl+Shift+L", None),
+            ],
+        )
 
     def open_trash(self):
         if not self.frame.save_now():

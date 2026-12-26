@@ -1,0 +1,20 @@
+# Settings of the development tools. The program itself needs only requirements.txt.
+# Check: ruff check .    Format: ruff format .
+
+[tool.ruff]
+line-length = 99
+target-version = "py311"
+extend-exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["A", "B", "C4", "E", "F", "I", "N", "PTH", "SIM", "UP", "W"]
+ignore = [
+    "B007",    # unused loop variables: their names explain the tuple that is unpacked
+    "B905",    # zip() is used on purpose with lists of different lengths
+    "SIM108",  # an if statement is easier to read than a long conditional expression
+    "N811",    # wx.lib names
+]
+
+[tool.ruff.lint.per-file-ignores]
+"main.py" = ["E402"]    # the screen setting comes before the imports that read it
+"ui/*" = ["N802"]       # methods that override wxPython keep its spelling

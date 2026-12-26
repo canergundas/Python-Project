@@ -1,4 +1,5 @@
-"""Ana pencereyi ekran dışında, bellekteki veritabanıyla sınar."""
+"""Tests the main window outside the screen with an in-memory database."""
+
 import tempfile
 import unittest
 from pathlib import Path
@@ -23,13 +24,15 @@ class FrameCase(unittest.TestCase):
     def setUp(self):
         self.errors, self.questions, self.yes = [], [], True
         for module in ("sidebar", "main_frame", "page_menu", "trash_dialog"):
-            self.patch(f"ui.{module}.show_error", lambda parent, message: self.errors.append(message))
+            self.patch(
+                f"ui.{module}.show_error", lambda parent, message: self.errors.append(message)
+            )
             self.patch(f"ui.{module}.ask", self.ask)
         self.store = Store(":memory:")
         self.addCleanup(self.store.close)
-        self.alfa = self.add("Alfa", Block(text="alfa yazısı"))
-        self.beta = self.add("Beta", Block(text="beta yazısı"))
-        self.ic = self.add("İç", Block(text="iç yazı"), parent=self.alfa)
+        self.alpha = self.add("Alpha", Block(text="alpha text"))
+        self.beta = self.add("Beta", Block(text="beta text"))
+        self.inner = self.add("Inner", Block(text="inner text"), parent=self.alpha)
         self.open_frame()
 
     def patch(self, name, value):
@@ -74,65 +77,68 @@ class FrameCase(unittest.TestCase):
 
 class PageTest(FrameCase):
     def test_open_and_save(self):
-        self.assertEqual(self.frame.current_page_id, self.alfa)
-        self.write("değişti")
+        self.assertEqual(self.frame.current_page_id, self.alpha)
+        self.write("changed")
         self.assertTrue(self.frame.timer.IsRunning())
         self.assertTrue(self.frame.open_page(self.beta))
-        self.assertEqual(self.text(self.alfa), "değişti")
-        self.assertEqual(self.text(self.beta), "beta yazısı")
+        self.assertEqual(self.text(self.alpha), "changed")
+        self.assertEqual(self.text(self.beta), "beta text")
 
     def test_unreadable_page(self):
-        """Okunamayan sayfanın üstüne eski sayfanın yazısı kaydedilmez."""
-        with patch.object(self.store, "load_blocks", side_effect=StoreError("bozuk")):
+        """The text of the old page is not saved over a page that cannot be read."""
+        with patch.object(self.store, "load_blocks", side_effect=StoreError("damaged")):
             self.assertFalse(self.frame.open_page(self.beta))
         self.assertEqual(len(self.errors), 1)
-        self.assertEqual(self.frame.current_page_id, self.alfa)
-        self.write("yeni yazı")
+        self.assertEqual(self.frame.current_page_id, self.alpha)
+        self.write("new text")
         self.frame.save_now()
-        self.assertEqual((self.text(self.alfa), self.text(self.beta)), ("yeni yazı", "beta yazısı"))
+        self.assertEqual((self.text(self.alpha), self.text(self.beta)), ("new text", "beta text"))
 
     def test_save_error(self):
-        with patch.object(self.store, "save_blocks", side_effect=StoreError("kilitli")):
-            self.write("önemli")
+        with patch.object(self.store, "save_blocks", side_effect=StoreError("locked")):
+            self.write("urgent")
             self.assertFalse(self.frame.save_now())
             self.assertFalse(self.frame.save_now())
             self.assertFalse(self.frame.open_page(self.beta))
-        self.assertEqual(len(self.errors), 1)    # kutu bir kez, çubuktaki yazı kayıt düzelene kadar
-        self.assertIn("Kaydedilemedi", self.frame.top_bar.error.GetLabel())
-        self.assertEqual(self.frame.current_page_id, self.alfa)
+        # The dialog once, the text in the bar until saving works again
+        self.assertEqual(len(self.errors), 1)
+        self.assertIn("Could not save", self.frame.top_bar.error.GetLabel())
+        self.assertEqual(self.frame.current_page_id, self.alpha)
         self.assertTrue(self.frame.save_now())
         self.assertEqual(self.frame.top_bar.error.GetLabel(), "")
-        self.assertEqual(self.text(self.alfa), "önemli")
+        self.assertEqual(self.text(self.alpha), "urgent")
 
     def test_title(self):
-        self.frame.editor.title.SetValue("Yeni ad")
-        self.assertIn("Yeni ad", [row.title for row in self.frame.sidebar.list.rows])
-        self.frame.pages_changed()    # kaydedilmemiş ad eskisiyle ezilmez
-        self.assertEqual(self.title(self.alfa), "Yeni ad")
-        self.assertEqual(self.frame.editor.title.GetValue(), "Yeni ad")
+        self.frame.editor.title.SetValue("New name")
+        self.assertIn("New name", [row.title for row in self.frame.sidebar.list.rows])
+        self.frame.pages_changed()  # an unsaved title is not overwritten by the old one
+        self.assertEqual(self.title(self.alpha), "New name")
+        self.assertEqual(self.frame.editor.title.GetValue(), "New name")
 
     def test_rename_and_move_keep_undo(self):
-        self.write("değişti")
-        self.frame.sidebar.rename_page(self.alfa, "Başka ad")
-        self.frame.sidebar.move_page(self.beta, self.alfa)
-        self.assertEqual(self.frame.editor.title.GetValue(), "Başka ad")
-        self.assertEqual(self.frame.current_page_id, self.alfa)    # taşınan sayfa açılmaz
+        self.write("changed")
+        self.frame.sidebar.rename_page(self.alpha, "Other name")
+        self.frame.sidebar.move_page(self.beta, self.alpha)
+        self.assertEqual(self.frame.editor.title.GetValue(), "Other name")
+        self.assertEqual(self.frame.current_page_id, self.alpha)  # a moved page is not opened
         self.frame.editor.undo()
         self.frame.save_now()
-        self.assertEqual(self.text(self.alfa), "alfa yazısı")
+        self.assertEqual(self.text(self.alpha), "alpha text")
 
     def test_add_page(self):
         self.frame.sidebar.add_page(self.beta)
         new = self.frame.current_page_id
         self.assertEqual(self.title(new), "")
         self.assertEqual(self.frame.sidebar.list.path(new), [self.beta, new])
-        linked = self.frame.create_page("Bağlantılı")    # editör çağırır, açık sayfa değişmez
+        # Called by the editor, the open page does not change
+        linked = self.frame.create_page("Linked")
         self.assertEqual(self.frame.current_page_id, new)
         self.assertEqual(self.frame.sidebar.list.parents[linked], new)
 
     def test_delete(self):
-        self.frame.open_page(self.ic)
-        self.frame.sidebar.delete_page(self.alfa)    # üst sayfasıyla birlikte açık sayfa da gider
+        self.frame.open_page(self.inner)
+        # The open page goes away together with its parent
+        self.frame.sidebar.delete_page(self.alpha)
         self.assertEqual(self.frame.current_page_id, self.beta)
         self.yes = False
         self.frame.sidebar.delete_page(self.beta, confirm=True)
@@ -141,16 +147,18 @@ class PageTest(FrameCase):
 
     def test_duplicate(self):
         data = self.frame.database_view.data
-        data.save(self.alfa, Database.new())
-        data.set_value(self.alfa, self.ic, 1, "Bitti")
-        self.frame.sidebar.duplicate_page(self.alfa)
+        data.save(self.alpha, Database.new())
+        data.set_value(self.alpha, self.inner, 1, "Done")
+        self.frame.sidebar.duplicate_page(self.alpha)
         copy = self.frame.current_page_id
-        self.assertEqual(self.title(copy), "Alfa (kopya)")
-        self.assertEqual(self.frame.sidebar.list.children[None], [self.alfa, copy, self.beta])
-        self.assertEqual([(row.title, row.values) for row in data.rows(copy)], [("İç", {1: "Bitti"})])
+        self.assertEqual(self.title(copy), "Alpha (copy)")
+        self.assertEqual(self.frame.sidebar.list.children[None], [self.alpha, copy, self.beta])
+        self.assertEqual(
+            [(row.title, row.values) for row in data.rows(copy)], [("Inner", {1: "Done"})]
+        )
 
     def test_empty(self):
-        for page_id in (self.alfa, self.beta):
+        for page_id in (self.alpha, self.beta):
             self.frame.sidebar.delete_page(page_id)
         self.assertIsNone(self.frame.current_page_id)
         self.assertTrue(self.frame.empty.IsShown())
@@ -160,23 +168,23 @@ class PageTest(FrameCase):
         self.assertTrue(self.frame.editor.IsShown())
 
     def test_back_and_forward(self):
-        for page_id in (self.beta, self.ic):
+        for page_id in (self.beta, self.inner):
             self.frame.open_page(page_id)
         self.frame.sidebar.delete_page(self.beta)
-        self.frame.go(-1)    # silinen Beta atlanır
-        self.assertEqual(self.frame.current_page_id, self.alfa)
+        self.frame.go(-1)  # the deleted Beta is skipped
+        self.assertEqual(self.frame.current_page_id, self.alpha)
         self.frame.go(-1)
-        self.assertEqual(self.frame.current_page_id, self.alfa)
+        self.assertEqual(self.frame.current_page_id, self.alpha)
         self.frame.go(1)
-        self.assertEqual(self.frame.current_page_id, self.ic)
+        self.assertEqual(self.frame.current_page_id, self.inner)
 
     def test_page_after_going_back_is_remembered(self):
         self.frame.open_page(self.beta)
         self.frame.go(-1)
         self.frame.Destroy()
         self.open_frame()
-        self.assertEqual(self.frame.current_page_id, self.alfa)
-        self.assertEqual(self.store.recent()[0][0], self.alfa)
+        self.assertEqual(self.frame.current_page_id, self.alpha)
+        self.assertEqual(self.store.recent()[0][0], self.alpha)
 
     def test_back_button_state(self):
         bar = self.frame.top_bar
@@ -187,41 +195,43 @@ class PageTest(FrameCase):
         self.assertEqual((bar.back.IsEnabled(), bar.forward.IsEnabled()), (False, True))
 
     def test_remembered_state(self):
-        self.frame.open_page(self.ic)
+        self.frame.open_page(self.inner)
         self.frame.sidebar.set_width(320)
         self.frame._remember()
         self.frame.Destroy()
         self.open_frame()
-        self.assertEqual(self.frame.current_page_id, self.ic)
+        self.assertEqual(self.frame.current_page_id, self.inner)
         self.assertEqual(self.frame.sidebar.GetSize().width, 320)
-        self.assertIn("İç", [row.title for row in self.frame.sidebar.list.rows])
+        self.assertIn("Inner", [row.title for row in self.frame.sidebar.list.rows])
 
     def test_theme(self):
-        self.write("kaydedilmemiş")
+        self.write("unsaved")
         self.addCleanup(use_theme, "dark")
         with patch("ui.main_frame.MainFrame.Show"):
             self.frame.toggle_theme()
-        self.assertEqual(self.text(self.alfa), "kaydedilmemiş")
+        self.assertEqual(self.text(self.alpha), "unsaved")
         self.open_frame()
         self.assertEqual(self.frame.editor.GetBackgroundColour(), wx.Colour(LIGHT["back"]))
         self.assertEqual(self.frame.sidebar.GetBackgroundColour(), wx.Colour(LIGHT["side"]))
 
     def test_favorite_and_path(self):
-        self.frame.open_page(self.ic)
+        self.frame.open_page(self.inner)
         self.frame.toggle_favorite()
-        self.assertEqual(self.store.favorites(), [(self.ic, "İç")])
+        self.assertEqual(self.store.favorites(), [(self.inner, "Inner")])
         self.assertEqual(self.frame.top_bar.star.icon, "star_on")
         labels = [item.GetWindow().GetLabel() for item in self.frame.top_bar.path.GetChildren()]
-        self.assertEqual(labels, ["Alfa", "/", "İç"])
+        self.assertEqual(labels, ["Alpha", "/", "Inner"])
 
     def test_narrow_bar(self):
-        """Uzun yol, dar pencerede hata yazısını ve düğmeleri dışarı itmez."""
+        """In a narrow window, a long path does not push out the error text and the buttons."""
         for _ in range(4):
-            self.frame.sidebar.change(self.store.rename_page, self.frame.current_page_id, "uzun ad " * 5)
+            self.frame.sidebar.change(
+                self.store.rename_page, self.frame.current_page_id, "long name " * 5
+            )
             self.frame.sidebar.add_page(self.frame.current_page_id)
         self.frame.SetSize(self.frame.GetMinSize())
         bar = self.frame.top_bar
-        bar.set_error("Kaydedilemedi, yeniden deneniyor")
+        bar.set_error("Could not save, trying again")
         self.assertGreaterEqual(bar.error.GetSize().width, bar.error.GetBestSize().width)
         self.assertLessEqual(bar.more.GetRect().right, bar.GetClientSize().width)
 
@@ -239,63 +249,66 @@ class DatabaseTest(FrameCase):
         menu.to_database()
         self.assertTrue(self.frame.database_view.IsShown())
         self.assertFalse(self.frame.editor.IsShown())
-        self.assertIn(self.alfa, self.frame.sidebar.list.databases)
+        self.assertIn(self.alpha, self.frame.sidebar.list.databases)
         self.yes = False
         menu.to_page()
-        self.assertTrue(self.frame.is_database(self.alfa))
+        self.assertTrue(self.frame.is_database(self.alpha))
         self.yes = True
         menu.to_page()
-        self.assertFalse(self.frame.is_database(self.alfa))
-        self.assertEqual(self.frame.document.blocks[0].text, "alfa yazısı")
+        self.assertFalse(self.frame.is_database(self.alpha))
+        self.assertEqual(self.frame.document.blocks[0].text, "alpha text")
 
     def test_undo_hidden_editor(self):
-        """Veritabanı görünürken Ctrl+Z, arkadaki sayfayı değiştirmez."""
-        self.write("değişti")
+        """While a database is visible, Ctrl+Z does not change the page behind it."""
+        self.write("changed")
         self.frame.database_view.data.save(self.beta, Database.new())
         self.frame.open_page(self.beta)
         self.frame.undo("Undo")
         self.assertFalse(self.frame.dirty)
-        self.assertEqual((self.text(self.alfa), self.text(self.beta)), ("değişti", "beta yazısı"))
+        self.assertEqual((self.text(self.alpha), self.text(self.beta)), ("changed", "beta text"))
 
     def test_title(self):
         self.frame.page_menu.to_database()
-        self.frame.database_title.SetValue("Ödevler")
-        self.frame.database_view.new_row()    # listeyi yeniler; yazılan ad kaybolmamalı
-        self.assertEqual(self.title(self.alfa), "Ödevler")
-        self.assertEqual(self.frame.database_title.GetValue(), "Ödevler")
-        self.assertEqual(self.text(self.alfa), "alfa yazısı")
+        self.frame.database_title.SetValue("Homework")
+        # Refreshes the list; the typed title must not be lost
+        self.frame.database_view.new_row()
+        self.assertEqual(self.title(self.alpha), "Homework")
+        self.assertEqual(self.frame.database_title.GetValue(), "Homework")
+        self.assertEqual(self.text(self.alpha), "alpha text")
 
 
 class MenuTest(FrameCase):
     def test_items(self):
         labels = test_menu.labels(self.frame.page_menu.items())
-        self.assertIn("Sürüm geçmişi", labels)
-        self.assertIn("2 kelime, 11 karakter", labels)
+        self.assertIn("Version history", labels)
+        self.assertIn("2 words, 10 characters", labels)
 
     def test_backlinks(self):
-        self.store.save_blocks(self.beta, [Block("page", "Alfa", page=self.alfa)])
+        self.store.save_blocks(self.beta, [Block("page", "Alpha", page=self.alpha)])
         self.assertFalse(self.frame.editor.links.IsShown())
-        self.frame.open_page(self.alfa)
-        self.assertEqual(self.frame.editor.links.GetLabel(), "1 geri bağlantı")
-        with patch("ui.editor.show_menu", lambda window, items, point: test_menu.choose(items, "Beta")):
+        self.frame.open_page(self.alpha)
+        self.assertEqual(self.frame.editor.links.GetLabel(), "1 backlink")
+        with patch(
+            "ui.editor.show_menu", lambda window, items, point: test_menu.choose(items, "Beta")
+        ):
             self.frame.editor.open_backlinks()
         self.assertEqual(self.frame.current_page_id, self.beta)
 
     def test_history(self):
         self.write("")
         self.frame.save_now()
-        version = self.frame.history.versions(self.alfa)[-1][0]
+        version = self.frame.history.versions(self.alpha)[-1][0]
         self.frame.editor.restore(self.frame.history.load(version))
         self.frame.save_now()
-        self.assertEqual(self.text(self.alfa), "alfa yazısı")
+        self.assertEqual(self.text(self.alpha), "alpha text")
 
     def test_markdown(self):
         with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "sayfa.md"
-            self.frame.page_menu.write_file(path, "# Ğüzel\n\n- madde\n")
+            path = Path(folder) / "page.md"
+            self.frame.page_menu.write_file(path, "# Ğüzel\n\n- point\n")
             self.frame.page_menu.read_file(path)
             self.assertEqual(self.frame.title, "Ğüzel")
-            self.assertEqual(self.frame.document.blocks, [Block("bullet", "madde")])
+            self.assertEqual(self.frame.document.blocks, [Block("bullet", "point")])
             path.write_bytes(b"\xff\xfe\xfa")
             count = len(self.frame.page_titles())
             self.frame.page_menu.read_file(path)
@@ -307,12 +320,18 @@ class PropertyTest(FrameCase):
     def setUp(self):
         super().setUp()
         data = self.frame.database_view.data
-        self.base = self.add("Ödevler")
+        self.base = self.add("Homework")
         database = Database.new()
-        for name, type in (("Puan", "number"), ("Tamam", "checkbox"), ("Etiket", "multi_select")):
-            database.add_property(name, type, ["a", "b"] if type == "multi_select" else None)
+        for name, property_type in (
+            ("Points", "number"),
+            ("OK", "checkbox"),
+            ("Tags", "multi_select"),
+        ):
+            database.add_property(
+                name, property_type, ["a", "b"] if property_type == "multi_select" else None
+            )
         data.save(self.base, database)
-        self.row = self.add("Rapor", Block(text="içerik"), parent=self.base)
+        self.row = self.add("Report", Block(text="inside"), parent=self.base)
         self.frame.pages_changed()
         self.frame.open_page(self.row)
         self.panel = self.frame.editor.properties
@@ -330,7 +349,7 @@ class PropertyTest(FrameCase):
     def test_change_values(self):
         self.assertTrue(self.panel.IsShown())
         self.panel.edit(0)
-        test_menu.choose(self.menu, "Bitti")
+        test_menu.choose(self.menu, "Done")
         self.panel.edit(1)
         self.write(2, "7,5")
         self.panel.commit()
@@ -339,8 +358,8 @@ class PropertyTest(FrameCase):
         test_menu.choose(self.menu, "b")
         self.panel.ask_text = lambda title: "c"
         self.panel.edit(4)
-        test_menu.choose(self.menu, "Yeni seçenek…")
-        self.assertEqual(self.values(), {1: "Bitti", 2: "2027-01-05", 3: "7.5", 4: "1", 5: "b\nc"})
+        test_menu.choose(self.menu, "New option…")
+        self.assertEqual(self.values(), {1: "Done", 2: "2027-01-05", 3: "7.5", 4: "1", 5: "b\nc"})
         self.panel.edit(3)
         self.assertNotIn(4, self.values())
 
@@ -349,7 +368,7 @@ class PropertyTest(FrameCase):
         self.frame.open_page(self.base)
         self.assertEqual(self.values(), {3: "12"})
         self.assertEqual(self.frame.database_view.rows[0].values, {3: "12"})
-        self.frame.open_page(self.alfa)
+        self.frame.open_page(self.alpha)
         self.assertFalse(self.panel.IsShown())
 
     def test_wrong_value(self):
@@ -360,43 +379,45 @@ class PropertyTest(FrameCase):
 
     def test_late_menu_does_not_touch_other_page(self):
         self.panel.edit(0)
-        self.frame.open_page(self.alfa)
-        test_menu.choose(self.menu, "Bitti")
+        self.frame.open_page(self.alpha)
+        test_menu.choose(self.menu, "Done")
         self.assertEqual(self.values(), {})
 
 
 class DatabaseChangesTest(FrameCase):
     def test_row_renamed_or_deleted_in_sidebar(self):
-        base = self.add("Ödevler")
+        base = self.add("Homework")
         self.frame.database_view.data.save(base, Database.new())
         first, second = self.add("a", parent=base), self.add("b", parent=base)
         self.frame.pages_changed()
         self.frame.open_page(base)
-        self.frame.sidebar.rename_page(first, "yeni")
+        self.frame.sidebar.rename_page(first, "new")
         wx.Yield()
-        self.assertEqual([row.title for row in self.frame.database_view.rows], ["yeni", "b"])
+        self.assertEqual([row.title for row in self.frame.database_view.rows], ["new", "b"])
         self.frame.sidebar.change(self.store.trash_page, second)
         wx.Yield()
-        self.assertEqual([row.title for row in self.frame.database_view.rows], ["yeni"])
+        self.assertEqual([row.title for row in self.frame.database_view.rows], ["new"])
 
 
 class CsvTest(FrameCase):
     def test_round_trip(self):
         with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "Dersler.csv"
-            path.write_text("Ad;Puan;Tarih\nPython;10;5 Ocak 2027\nİngilizce;7,5;\n", encoding="utf-8-sig")
+            path = Path(folder) / "Lessons.csv"
+            path.write_text(
+                "Name;Points;Date\nPython;10;5 January 2027\nEnglish;7,5;\n", encoding="utf-8-sig"
+            )
             self.frame.page_menu.read_csv(path)
-            self.assertEqual(self.frame.title, "Dersler")
+            self.assertEqual(self.frame.title, "Lessons")
             view = self.frame.database_view
             self.assertTrue(view.IsShown())
             self.assertEqual([p.type for p in view.database.properties], ["number", "date"])
             self.frame.page_menu.write_csv(path, to_csv(view.database, view.rows))
             self.assertEqual(path.read_bytes()[:3], b"\xef\xbb\xbf")
-            self.assertEqual(path.read_text(encoding="utf-8-sig").split("\n")[2], 'İngilizce,"7,5",')
+            self.assertEqual(path.read_text(encoding="utf-8-sig").split("\n")[2], "English,7.5,")
             path.write_text("", encoding="utf-8")
             self.frame.page_menu.read_csv(path)
             self.assertEqual(len(self.errors), 1)
-        self.assertIn("CSV dışa aktar…", test_menu.labels(self.frame.page_menu.items()))
+        self.assertIn("Export CSV…", test_menu.labels(self.frame.page_menu.items()))
 
 
 class PopupTest(FrameCase):
@@ -408,26 +429,31 @@ class PopupTest(FrameCase):
     def test_quick_find(self):
         dialog = QuickFind(self.frame, self.store, self.frame.sidebar.list)
         self.addCleanup(dialog.Destroy)
-        dialog.EndModal = lambda code: None    # pencere testte modal açılmaz
-        self.assertEqual([page[0] for page in dialog.list.pages], [self.alfa])
-        dialog.box.SetValue("YAZI")
-        self.assertEqual({page[1:3] for page in dialog.list.pages},
-                         {("Alfa", "alfa yazısı"), ("İç", "iç yazı"), ("Beta", "beta yazısı")})
+        dialog.EndModal = lambda code: None  # the window is not opened as a modal in the test
+        self.assertEqual([page[0] for page in dialog.list.pages], [self.alpha])
+        dialog.box.SetValue("TEXT")
+        self.assertEqual(
+            {page[1:3] for page in dialog.list.pages},
+            {("Alpha", "alpha text"), ("Inner", "inner text"), ("Beta", "beta text")},
+        )
         self.press(dialog, wx.WXK_DOWN)
         self.press(dialog, wx.WXK_RETURN)
         self.assertEqual(dialog.page_id, dialog.list.pages[1][0])
-        dialog.box.SetValue("olmayan")
-        self.assertEqual(dialog.message.GetLabel(), "Sonuç yok")
+        dialog.box.SetValue("missing")
+        self.assertEqual(dialog.message.GetLabel(), "No results")
 
     def test_delete_after_search(self):
-        """Aramadan açılan sayfa listede de seçilidir; Delete başka sayfayı silmez."""
+        """A page opened from the search is also selected in the list.
+
+        Delete does not delete another page.
+        """
         self.frame.open_page(self.beta)
         pages = self.frame.sidebar.list
         self.assertEqual(pages.rows[pages.GetSelection()].id, self.beta)
         event = wx.KeyEvent(wx.wxEVT_KEY_DOWN)
         event.SetKeyCode(wx.WXK_DELETE)
         pages.GetEventHandler().ProcessEvent(event)
-        self.assertEqual(list(self.frame.page_titles()), [self.alfa, self.ic])
+        self.assertEqual(list(self.frame.page_titles()), [self.alpha, self.inner])
 
     def test_question_keeps_popup_open(self):
         dialog = TrashDialog(self.frame, self.store)
@@ -435,7 +461,7 @@ class PopupTest(FrameCase):
         closed = []
         dialog.close = lambda: closed.append(True)
         dialog.IsActive = lambda: False
-        dialog.Disable()    # soru kutusu açıkken wx böyle yapar
+        dialog.Disable()  # wx does this while a question box is open
         dialog.close_if_left()
         self.assertEqual(closed, [])
         dialog.Enable()
@@ -444,15 +470,16 @@ class PopupTest(FrameCase):
 
     def test_trash(self):
         self.frame.sidebar.delete_page(self.beta)
-        self.frame.sidebar.delete_page(self.alfa)
+        self.frame.sidebar.delete_page(self.alpha)
         dialog = TrashDialog(self.frame, self.store)
         self.addCleanup(dialog.Destroy)
         dialog.box.SetValue("beta")
         self.assertEqual([page[0] for page in dialog.list.pages], [self.beta])
         self.press(dialog, wx.WXK_RETURN)
         self.assertIn(self.beta, self.frame.page_titles())
-        dialog.box.SetValue("alfa")
-        dialog.box.SetInsertionPointEnd()    # imleç yazının içindeyken Delete harf siler
+        dialog.box.SetValue("alpha")
+        # Delete removes a letter while the cursor is in the text
+        dialog.box.SetInsertionPointEnd()
         self.yes = False
         self.press(dialog, wx.WXK_DELETE)
         self.assertEqual(len(self.store.trashed_pages()), 2)

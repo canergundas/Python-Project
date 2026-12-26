@@ -11,10 +11,13 @@ class SettingsTest(unittest.TestCase):
         settings = Settings(db)
         self.assertEqual(settings.get("theme", "dark"), "dark")
         settings.set("theme", "light")
-        settings.set("open", [["Özel", None], ["Özel", 3]])
+        settings.set("open", [["Private", None], ["Private", 3]])
         settings.set("theme", "dark")
-        again = Settings(db)    # ikinci açılışta değerler durur
-        self.assertEqual((again.get("theme", ""), again.get("open", [])), ("dark", [["Özel", None], ["Özel", 3]]))
+        again = Settings(db)  # the values are still there when opened again
+        self.assertEqual(
+            (again.get("theme", ""), again.get("open", [])),
+            ("dark", [["Private", None], ["Private", 3]]),
+        )
 
 
 if __name__ == "__main__":

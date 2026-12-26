@@ -1,4 +1,10 @@
-"""Veritabanı satırı sayfa olarak açılınca adının altında duran özellikler. Değere tıklayınca değişir."""
+"""The properties below the title when a database row is open as a page.
+
+Clicking a value changes it.
+"""
+
+from functools import partial
+
 import wx
 
 from core.database import parse_value, show_value
@@ -11,19 +17,19 @@ from ui.theme import THEME, px
 from ui.widgets import draw_check, draw_icon, draw_round, draw_text, ui_font
 
 LINE = px(34)
-NAMES = px(170)    # özellik adlarının genişliği
+NAMES = px(170)  # width of the property names
 ENTER = (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
 
 
 class PropertyPanel(wx.Panel):
     def __init__(self, parent, frame):
-        """frame: property_row() -> (veritabanının id'si, ayarları, satır) ya da None, ve database_view.data."""
+        """frame: the main window, with property_row() and database_view.data."""
         super().__init__(parent, style=wx.FULL_REPAINT_ON_RESIZE)
         self.frame = frame
         self.theme = THEME
         self.database_id = self.database = self.row = None
         self.hovered = -1
-        self.editing = None    # kutuda yazılan özellik
+        self.editing = None  # the property being typed in the box
         self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
         self.box = wx.TextCtrl(self, style=wx.BORDER_NONE | wx.TE_PROCESS_ENTER)
         self.box.SetFont(ui_font())
@@ -35,7 +41,7 @@ class PropertyPanel(wx.Panel):
         self.Bind(wx.EVT_LEAVE_WINDOW, lambda event: self.set_hovered(-1))
         self.Bind(wx.EVT_LEFT_DOWN, lambda event: self.edit(self.hovered))
 
-    # --- Testlerin yerine geçtiği pencereler ---
+    # --- Dialogs that tests replace ---
 
     def ask_text(self, title, value=""):
         return ask_text(self, title, value)
@@ -49,10 +55,10 @@ class PropertyPanel(wx.Panel):
     def pick_date(self, stored, on_pick, point):
         pick_date(self, stored, on_pick, point)
 
-    # --- Gösterme ---
+    # --- Showing ---
 
     def show(self):
-        """Açık sayfanın özelliklerini okur; sayfa bir veritabanının satırı değilse gizlenir."""
+        """Reads the properties of the open page; hides if the page is not a row of a database."""
         self.commit()
         found = self.frame.property_row()
         self.database_id, self.database, self.row = found or (None, None, None)
@@ -70,55 +76,59 @@ class PropertyPanel(wx.Panel):
     def value_rect(self, n):
         return wx.Rect(NAMES, n * LINE, max(self.GetClientSize().width - NAMES, px(40)), LINE)
 
-    # --- Değiştirme ---
+    # --- Changing ---
 
-    def set_value(self, property, stored):
-        self.frame.database_view.data.set_value(self.database_id, self.row.id, property.id, stored)
+    def set_value(self, prop, stored):
+        self.frame.database_view.data.set_value(self.database_id, self.row.id, prop.id, stored)
         self.show()
 
     def edit(self, n):
         if n < 0:
             return
         self.commit()
-        property = self.database.properties[n]
-        stored = self.row.value(property.id)
+        prop = self.database.properties[n]
+        stored = self.row.value(prop.id)
         row = self.row
 
         def on_set(value):
-            if self.row and self.row.id == row.id:    # menü açıkken başka sayfaya geçilmiş olabilir
-                self.set_value(property, value)
+            # Another page may have been opened while the menu was open
+            if self.row and self.row.id == row.id:
+                self.set_value(prop, value)
 
         point = self.ClientToScreen(self.value_rect(n).GetBottomLeft())
-        if property.type == "checkbox":
+        if prop.type == "checkbox":
             on_set("" if stored else "1")
-        elif property.type == "date":
+        elif prop.type == "date":
             self.pick_date(stored, on_set, point)
-        elif property.type in ("select", "multi_select"):
-            save = lambda: self.frame.database_view.data.save(self.database_id, self.database)
-            self.popup(option_items(self, property, stored, on_set, save), point)
+        elif prop.type in ("select", "multi_select"):
+            save = partial(self.frame.database_view.data.save, self.database_id, self.database)
+            self.popup(option_items(self, prop, stored, on_set, save), point)
         else:
-            self.editing = property
+            self.editing = prop
             rect = self.value_rect(n)
             height = self.box.GetCharHeight() + px(4)
-            self.box.SetSize(rect.x + px(8), rect.y + (LINE - height) // 2, rect.width - px(16), height)
-            self.box.ChangeValue(show_value(property, stored))
+            self.box.SetSize(
+                rect.x + px(8), rect.y + (LINE - height) // 2, rect.width - px(16), height
+            )
+            self.box.ChangeValue(show_value(prop, stored))
             self.box.Show()
             self.box.SetFocus()
             self.box.SelectAll()
 
     def commit(self):
-        """Kutudaki yazıyı saklar; geçersizse eski değer kalır."""
-        property, self.editing = self.editing, None
-        if not property:
+        """Stores the text in the box; if it is not valid, the old value stays."""
+        prop, self.editing = self.editing, None
+        if not prop:
             return
         self.box.Hide()
         try:
-            stored = parse_value(property, self.box.GetValue())
+            stored = parse_value(prop, self.box.GetValue())
         except ValueError as error:
-            wx.CallAfter(self.show_error, str(error))    # odak olayının içinde pencere açılmaz
+            # A dialog cannot open inside a focus event
+            wx.CallAfter(self.show_error, str(error))
             return
-        self.frame.database_view.data.set_value(self.database_id, self.row.id, property.id, stored)
-        self.row.values[property.id] = stored
+        self.frame.database_view.data.set_value(self.database_id, self.row.id, prop.id, stored)
+        self.row.values[prop.id] = stored
         self.Refresh()
 
     def on_box_key(self, event):
@@ -130,7 +140,7 @@ class PropertyPanel(wx.Panel):
         else:
             event.Skip()
 
-    # --- Fare ve çizim ---
+    # --- Mouse and drawing ---
 
     def set_hovered(self, n):
         if n != self.hovered:
@@ -150,30 +160,32 @@ class PropertyPanel(wx.Panel):
         dc.Clear()
         if not self.database:
             return
-        for n, property in enumerate(self.database.properties):
+        for n, prop in enumerate(self.database.properties):
             y = n * LINE
-            draw_icon(dc, property.type, wx.Rect(0, y, px(18), LINE), theme["faint"])
+            draw_icon(dc, prop.type, wx.Rect(0, y, px(18), LINE), theme["faint"])
             dc.SetFont(ui_font())
             dc.SetTextForeground(theme["faint"])
-            draw_text(dc, property.name, wx.Rect(px(26), y, NAMES - px(34), LINE))
+            draw_text(dc, prop.name, wx.Rect(px(26), y, NAMES - px(34), LINE))
             rect = self.value_rect(n)
-            if n == self.hovered or property is self.editing:
-                draw_round(dc, wx.Rect(rect.x, y + 1, rect.width - 1, LINE - 3), px(5), theme["hover"])
-            self.draw_value(dc, property, wx.Rect(rect.x + px(8), y, rect.width - px(16), LINE))
+            if n == self.hovered or prop is self.editing:
+                draw_round(
+                    dc, wx.Rect(rect.x, y + 1, rect.width - 1, LINE - 3), px(5), theme["hover"]
+                )
+            self.draw_value(dc, prop, wx.Rect(rect.x + px(8), y, rect.width - px(16), LINE))
         dc.SetPen(wx.Pen(theme["line"]))
         y = self.GetClientSize().height - 1
         dc.DrawLine(0, y, self.GetClientSize().width, y)
 
-    def draw_value(self, dc, property, rect):
-        stored = self.row.value(property.id)
+    def draw_value(self, dc, prop, rect):
+        stored = self.row.value(prop.id)
         dc.SetFont(ui_font())
-        if property.type == "checkbox":
+        if prop.type == "checkbox":
             draw_check(dc, rect.x, rect.y + (LINE - px(16)) // 2, bool(stored), self.theme)
         elif not stored:
             dc.SetTextForeground(self.theme["faint"])
-            draw_text(dc, "Boş", rect)
-        elif property.type in ("select", "multi_select"):
-            draw_tags(dc, property, stored, rect, self.theme)
+            draw_text(dc, "Empty", rect)
+        elif prop.type in ("select", "multi_select"):
+            draw_tags(dc, prop, stored, rect, self.theme)
         else:
             dc.SetTextForeground(self.theme["text"])
-            draw_text(dc, show_value(property, stored), rect)
+            draw_text(dc, show_value(prop, stored), rect)

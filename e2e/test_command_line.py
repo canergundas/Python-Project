@@ -1,4 +1,5 @@
 """Starting the program and making demo files from the command line."""
+
 import sqlite3
 import unittest
 from contextlib import closing
@@ -20,7 +21,7 @@ class ProgramTest(DesktopCase):
         self.press("Ctrl+N")
         self.type("Hello")
         self.close()
-        files = [file for file in self.folder.glob("*/*.db")]
+        files = list(self.folder.glob("*/*.db"))
         self.assertEqual(len(files), 1, files)
         self.file = files[0]
         self.assertEqual(self.titles(), ["Hello"])
@@ -30,7 +31,7 @@ class ProgramTest(DesktopCase):
         self.add_page("Hello")
         self.restart()
         self.close()
-        backups = [file for file in self.folder.glob("*/*.db")]
+        backups = list(self.folder.glob("*/*.db"))
         self.assertEqual(len(backups), 1, "one backup for each day")
         with closing(sqlite3.connect(backups[0])) as db:
             self.assertEqual(db.execute("PRAGMA integrity_check").fetchone(), ("ok",))

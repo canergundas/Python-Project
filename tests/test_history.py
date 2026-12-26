@@ -53,11 +53,11 @@ class HistoryTest(unittest.TestCase):
 
     def test_typing_for_an_hour_gives_several_versions(self):
         for minute in range(60):
-            self.history.add(1, text(f"yazı {minute}"), T0 + timedelta(minutes=minute))
-        self.assertEqual(len(self.history.versions(1)), 6)    # 0, 10, 20, 30, 40, 50. dakikalar
+            self.history.add(1, text(f"text {minute}"), T0 + timedelta(minutes=minute))
+        self.assertEqual(len(self.history.versions(1)), 6)  # minutes 0, 10, 20, 30, 40, 50
 
     def test_limit_deletes_oldest_of_only_that_page(self):
-        self.history.add(2, text("başka sayfa"), T0)
+        self.history.add(2, text("other page"), T0)
         for i in range(LIMIT + 5):
             self.history.add(1, text(str(i)), T0 + timedelta(minutes=MINUTES * i))
         versions = self.history.versions(1)
@@ -66,8 +66,15 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual(len(self.history.versions(2)), 1)
 
     def test_round_trip_keeps_all_fields(self):
-        block = Block("todo", "Çöğşıü 🎉", checked=True, indent=2, color="red_back", open=False,
-                      styles=change_style("Çöğşıü 🎉", "", 0, 6, BOLD, True))
+        block = Block(
+            "todo",
+            "Çöğşıü 🎉",
+            checked=True,
+            indent=2,
+            color="red_back",
+            open=False,
+            styles=change_style("Çöğşıü 🎉", "", 0, 6, BOLD, True),
+        )
         self.history.add(1, [block], T0)
         version_id = self.history.versions(1)[0][0]
         self.assertEqual(self.history.load(version_id), [block])
@@ -83,10 +90,12 @@ class HistoryTest(unittest.TestCase):
         for i in range(LIMIT):
             self.history.add(1, text(str(i)), T0 + timedelta(minutes=MINUTES * i))
         before = self.history.versions(1)
-        # Yeni sürüm eklenir ama eski sürüm silinemezse, ekleme de geri alınmalı.
-        self.db.execute("CREATE TRIGGER fail BEFORE DELETE ON version BEGIN SELECT RAISE(ABORT, 'boom'); END")
+        # If the new version is added but the old one cannot be deleted, adding must be undone too.
+        self.db.execute(
+            "CREATE TRIGGER fail BEFORE DELETE ON version BEGIN SELECT RAISE(ABORT, 'boom'); END"
+        )
         with self.assertRaises(sqlite3.Error):
-            self.history.add(1, text("yeni"), T0 + timedelta(minutes=MINUTES * (LIMIT + 1)))
+            self.history.add(1, text("new"), T0 + timedelta(minutes=MINUTES * (LIMIT + 1)))
         self.assertEqual(self.history.versions(1), before)
 
 
@@ -104,7 +113,7 @@ class HistoryDialogTest(unittest.TestCase):
 
     def open(self, history):
         dialog = HistoryDialog(None, history, 1)
-        dialog.Move((-3000, 0))    # ekranda görünmesin; ShowModal çağrılmaz
+        dialog.Move((-3000, 0))  # must not appear on the screen; ShowModal is not called
         self.dialogs.append(dialog)
         return dialog
 
@@ -120,24 +129,24 @@ class HistoryDialogTest(unittest.TestCase):
 
     def test_three_versions_show_newest_first(self):
         history = History(make_db())
-        history.add(1, text("eski"), T0)
-        history.add(1, text("orta"), T0 + timedelta(minutes=10))
-        history.add(1, text("yeni"), T0 + timedelta(minutes=20))
+        history.add(1, text("old"), T0)
+        history.add(1, text("middle"), T0 + timedelta(minutes=10))
+        history.add(1, text("new"), T0 + timedelta(minutes=20))
         dialog = self.open(history)
         self.assertEqual(dialog.list.GetItemCount(), 3)
-        self.assertEqual(dialog.list.cards[0][0], "25.12.2026 14:50")
+        self.assertEqual(dialog.list.cards[0][0], "2026-12-25 14:50")
         self.assertEqual(dialog.list.GetSelection(), 0)
-        self.assertEqual(dialog.preview.document.blocks, text("yeni"))
+        self.assertEqual(dialog.preview.document.blocks, text("new"))
         self.assertTrue(dialog.restore.IsEnabled())
 
     def test_selection_changes_preview_and_chosen_blocks(self):
         history = History(make_db())
-        history.add(1, text("eski"), T0)
-        history.add(1, text("yeni"), T0 + timedelta(minutes=10))
+        history.add(1, text("old"), T0)
+        history.add(1, text("new"), T0 + timedelta(minutes=10))
         dialog = self.open(history)
         self.select(dialog, 1)
-        self.assertEqual(dialog.preview.document.blocks, text("eski"))
-        self.assertEqual(dialog.chosen_blocks(), text("eski"))
+        self.assertEqual(dialog.preview.document.blocks, text("old"))
+        self.assertEqual(dialog.chosen_blocks(), text("old"))
 
     def test_escape_closes(self):
         dialog = self.open(History(make_db()))

@@ -1,4 +1,8 @@
-"""Runs the end-to-end tests: `python e2e` for all of them, `python e2e test_pages` for one file."""
+"""Runs the end-to-end tests.
+
+`python e2e` runs all of them, `python e2e test_pages` one file.
+"""
+
 import os
 import subprocess
 import sys
@@ -9,9 +13,18 @@ FOLDER = Path(__file__).resolve().parent
 
 
 def run(name):
-    """Runs one test file in its own process and returns its exit code. Its output is printed in one piece."""
-    done = subprocess.run([sys.executable, "-m", "unittest", "-v", name], cwd=FOLDER,
-                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace")
+    """Runs one test file in its own process and returns its exit code.
+
+    Its output is printed in one piece.
+    """
+    done = subprocess.run(
+        [sys.executable, "-m", "unittest", "-v", name],
+        cwd=FOLDER,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        encoding="utf-8",
+        errors="replace",
+    )
     print(f"===== {name}\n{done.stdout}", flush=True)
     return done.returncode
 

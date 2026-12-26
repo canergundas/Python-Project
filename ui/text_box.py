@@ -1,4 +1,5 @@
-"""İçindeki yazıya göre uzayan metin kutusu: blokların, sayfa adının ve tablo hücrelerinin yazısı burada durur."""
+"""A text box that grows with its text: used for blocks, the page title and table cells."""
+
 from functools import cached_property
 
 import wx
@@ -8,35 +9,52 @@ from core.styles import ALL, BOLD, CODE, COLORS, ITALIC, STRIKE, UNDERLINE, runs
 from ui.theme import CODE_FONT, face
 
 GTK = wx.Platform == "__WXGTK__"
-HINT_PLACE = wx.Point(3, 0)    # where the hint starts inside the box
+HINT_PLACE = wx.Point(3, 0)  # where the hint starts inside the box
 
 
 class TextBox(wx.TextCtrl):
-    """İçindeki yazıya göre boyu uzayan metin kutusu."""
+    """A text box whose height follows its text."""
 
     def __init__(self, parent):
-        super().__init__(parent, style=wx.TE_MULTILINE | wx.TE_NO_VSCROLL | wx.TE_RICH2 | wx.TE_PROCESS_TAB
-                         | wx.TE_AUTO_URL | wx.BORDER_NONE)
+        super().__init__(
+            parent,
+            style=wx.TE_MULTILINE
+            | wx.TE_NO_VSCROLL
+            | wx.TE_RICH2
+            | wx.TE_PROCESS_TAB
+            | wx.TE_AUTO_URL
+            | wx.BORDER_NONE,
+        )
         self.hint_text = ""
-        self.hint_always = False    # False: yalnızca imleç kutudayken görünür
+        self.hint_always = False  # False: visible only while the cursor is in the box
         self.hint_color = None
         if GTK:
             self.Bind(wx.EVT_SIZE, self.on_grow)
 
     def on_grow(self, event):
-        """GTK scrolls to a new line before the box grows, which hides the first line. Scrolls back once it has grown."""
+        """Scrolls back to the first line once the box has grown.
+
+        GTK scrolls to a new line before the box grows, which hides the first line.
+        """
         event.Skip()
         wx.CallLater(50, lambda: self and self.ShowPosition(0))
 
     def SetFont(self, font):
-        """GTK empties and refills the box to change its font. That must not look like typing, or redo is lost."""
+        """GTK empties and refills the box to change its font.
+
+        That must not look like typing, or redo is lost.
+        """
         with wx.EventBlocker(self, wx.wxEVT_TEXT):
             return super().SetFont(font)
 
     @cached_property
     def hint(self):
-        """Soluk yazı. İlk kullanıldığında kurulur: kutuların çoğu dolu, 200 kutuya 200 pencere daha eklenmesin."""
-        if GTK:    # a GTK text box cannot hold a child: the hint lies on top of it instead
+        """The faint text.
+
+        Created when first used: most boxes are full, and 200 boxes should not mean 200 more
+        windows.
+        """
+        if GTK:  # a GTK text box cannot hold a child: the hint lies on top of it instead
             hint = GenStaticText(self.GetParent())
             for kind in (wx.EVT_MOVE, wx.EVT_SIZE):
                 self.Bind(kind, self.on_move)
@@ -52,8 +70,8 @@ class TextBox(wx.TextCtrl):
         self.show_hint(self.HasFocus())
 
     def show_hint(self, focused):
-        """Boş kutuda ne yazılacağını söyleyen soluk yazı."""
-        visible = not GTK or self.IsShown()    # elsewhere a child hides together with the box
+        """The faint text that says what to write in an empty box."""
+        visible = not GTK or self.IsShown()  # elsewhere a child hides together with the box
         if visible and self.hint_text and self.IsEmpty() and (focused or self.hint_always):
             self.hint.SetFont(self.GetFont())
             self.hint.SetForegroundColour(self.hint_color)
@@ -61,7 +79,7 @@ class TextBox(wx.TextCtrl):
             self.hint.SetLabel(self.hint_text)
             self.hint.Show()
             self.place_hint()
-        elif "hint" in vars(self):    # kurulmuşsa
+        elif "hint" in vars(self):  # if it has been created
             self.hint.Hide()
 
     def on_move(self, event):
@@ -75,7 +93,7 @@ class TextBox(wx.TextCtrl):
             self.hint.Raise()
 
     def fit_height(self):
-        """Gereken boyu ayarlar; boy değiştiyse True döndürür."""
+        """Sets the height needed; returns True if it changed."""
         first = self.PositionToCoords(0).y
         last = self.PositionToCoords(self.GetLastPosition()).y
         height = last - first + self.GetCharHeight() + 4
@@ -83,13 +101,14 @@ class TextBox(wx.TextCtrl):
         self.SetMinSize((-1, height))
         return changed
 
-    # Windows emojileri iki karakter sayar, Python bir. Aşağıdaki iki fonksiyon arada çeviri yapar.
+    # Windows counts an emoji as two characters, Python as one. The next two functions convert
+    # between them.
     def get_selected_range(self):
         start, end = self.GetSelection()
         return len(self.GetRange(0, start)), len(self.GetRange(0, end))
 
     def to_position(self, cursor):
-        if GTK:    # counts emojis like Python
+        if GTK:  # counts emojis like Python
             return cursor
         return len(self.GetValue()[:cursor].encode("utf-16-le")) // 2
 
@@ -97,7 +116,7 @@ class TextBox(wx.TextCtrl):
         self.SetInsertionPoint(self.to_position(cursor))
 
     def paint(self, styles, theme):
-        """Biçimleri harflere uygular; önce hepsini bloğun kendi yazı tipine döndürür."""
+        """Sets all letters back to the block's own font, then applies the styles."""
         font, color, back = self.GetFont(), self.GetForegroundColour(), self.GetBackgroundColour()
         self.SetStyle(0, self.GetLastPosition(), wx.TextAttr(color, back, font))
         for start, end, value in runs(styles):
@@ -112,16 +131,25 @@ class TextBox(wx.TextCtrl):
                 part.MakeStrikethrough()
             if value & CODE:
                 part.SetFaceName(face(CODE_FONT))
-            letter, behind = (theme["inline"], theme["inline_back"]) if value & CODE else (color, back)
+            letter, behind = (
+                (theme["inline"], theme["inline_back"]) if value & CODE else (color, back)
+            )
             chosen = COLORS[value // ALL]
             if chosen.endswith("_back"):
                 behind = theme[chosen]
             elif chosen:
                 letter = theme[chosen]
             if value:
-                self.SetStyle(self.to_position(start), self.to_position(end), wx.TextAttr(letter, behind, part))
+                self.SetStyle(
+                    self.to_position(start),
+                    self.to_position(end),
+                    wx.TextAttr(letter, behind, part),
+                )
 
 
 def is_altgr(event):
-    """Türkçe klavyede @ # { € AltGr ile yazılır; Windows bunu Ctrl+Alt sayar, wx bazen yalnızca Ctrl bildirir."""
+    """AltGr types @ # { € on a Turkish keyboard.
+
+    Windows reports it as Ctrl+Alt, wx sometimes only as Ctrl.
+    """
     return event.ControlDown() and (event.AltDown() or wx.GetKeyState(wx.WXK_ALT))

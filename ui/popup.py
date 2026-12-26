@@ -1,4 +1,5 @@
-"""Üstünde yazı kutusu olan küçük açılır pencerelerin ortak kabuğu (simge ve tarih seçici)."""
+"""The shared shell of small popups with a text box on top (icon and date pickers)."""
+
 import wx
 
 from ui.theme import THEME as theme
@@ -7,12 +8,14 @@ from ui.widgets import FlatButton, ui_font
 
 
 class Popup(wx.Frame):
-    """Dışarıya tıklanınca ya da Esc ile kapanır. Alt sınıf body'yi doldurur ve finish(boy) çağırır."""
+    """Closes on Esc or a click outside. A subclass fills body and calls finish(size)."""
 
     def __init__(self, parent, hint):
-        super().__init__(parent, style=wx.BORDER_NONE | wx.FRAME_FLOAT_ON_PARENT | wx.FRAME_NO_TASKBAR)
+        super().__init__(
+            parent, style=wx.BORDER_NONE | wx.FRAME_FLOAT_ON_PARENT | wx.FRAME_NO_TASKBAR
+        )
         self.closed = False
-        self.SetBackgroundColour(theme["line"])    # 1 piksellik kenarlık
+        self.SetBackgroundColour(theme["line"])  # 1-pixel border
         self.body = wx.Panel(self)
         self.body.SetBackgroundColour(theme["popup"])
         self.box = wx.TextCtrl(self.body, style=wx.BORDER_NONE | wx.TE_PROCESS_ENTER)
@@ -38,10 +41,15 @@ class Popup(wx.Frame):
         return button
 
     def open(self, point):
-        """point: ekrandaki köşesi; pencere ekrana sığacak kadar kayar."""
+        """point: its corner on the screen; the window moves to fit on the screen."""
         area = wx.Display(max(wx.Display.GetFromPoint(point), 0)).GetClientArea()
         width, height = self.GetSize()
-        self.SetPosition((max(min(point.x, area.right - width), area.x), max(min(point.y, area.bottom - height), area.y)))
+        self.SetPosition(
+            (
+                max(min(point.x, area.right - width), area.x),
+                max(min(point.y, area.bottom - height), area.y),
+            )
+        )
         self.Show()
         self.box.SetFocus()
 
@@ -49,11 +57,11 @@ class Popup(wx.Frame):
         if not self.closed:
             self.closed = True
             self.Hide()
-            wx.CallAfter(self.Destroy)    # şu an kendi olayının içinde olabilir
+            wx.CallAfter(self.Destroy)  # it may be inside its own event right now
 
     def on_activate(self, event):
         event.Skip()
-        if not event.GetActive():    # dışarıya tıklandı
+        if not event.GetActive():  # clicked outside
             wx.CallAfter(lambda: self and self.close())
 
     def on_char(self, event):
@@ -63,5 +71,5 @@ class Popup(wx.Frame):
             event.Skip()
 
     def on_key(self, key):
-        """Alt sınıf işlediği tuş için True döndürür."""
+        """A subclass returns True for a key it has handled."""
         return False
