@@ -1,4 +1,4 @@
-""" "/" yazınca açılan menü: blok türleri ve renkler."""
+"""The menu that opens when you type "/": block types and colors."""
 import wx
 
 from core.links import fold
@@ -7,43 +7,43 @@ from ui.theme import BODY_FONT, COLOR_NAMES, ROW_HEIGHT, THEME, UI_SIZE, color_s
 from ui.widgets import draw_icon
 
 TYPES = [
-    ("Metin", "text"),
-    ("Başlık 1", "h1"),
-    ("Başlık 2", "h2"),
-    ("Başlık 3", "h3"),
-    ("Madde listesi", "bullet"),
-    ("Numaralı liste", "number"),
-    ("Yapılacak", "todo"),
-    ("Açılır liste", "toggle"),
-    ("Alıntı", "quote"),
-    ("Bilgi kutusu", "callout"),
-    ("Kod", "code"),
-    ("Ayraç", "divider"),
+    ("Text", "text"),
+    ("Heading 1", "h1"),
+    ("Heading 2", "h2"),
+    ("Heading 3", "h3"),
+    ("Bulleted list", "bullet"),
+    ("Numbered list", "number"),
+    ("To do", "todo"),
+    ("Toggle list", "toggle"),
+    ("Quote", "quote"),
+    ("Callout", "callout"),
+    ("Code", "code"),
+    ("Divider", "divider"),
 ]
-# (görünen ad, ne değişecek, yeni değer)
+# (name shown, what changes, new value)
 ITEMS = [(name, "type", type) for name, type in TYPES]
-ITEMS += [("Tablo", "insert", "table"), ("Görsel", "insert", "image")]
-ITEMS += [("İçindekiler", "outline", "")]
-ITEMS += [("Varsayılan renk", "color", "")]
-ITEMS += [(name + " yazı", "color", color) for name, color in COLOR_NAMES]
-ITEMS += [(name + " arka plan", "color", color + "_back") for name, color in COLOR_NAMES]
-PAGE_ITEMS = [("Yeni alt sayfa", "new_page", ""), ("Sayfa bağlantısı", "link", "")]
-LINE_ICONS = {"page": "page", "link": "page", "new_page": "add", "table": "table", "image": "picture"}    # ui/theme.py içindeki simgeler
+ITEMS += [("Table", "insert", "table"), ("Image", "insert", "image")]
+ITEMS += [("Table of contents", "outline", "")]
+ITEMS += [("Default color", "color", "")]
+ITEMS += [(name + " text", "color", color) for name, color in COLOR_NAMES]
+ITEMS += [(name + " background", "color", color + "_back") for name, color in COLOR_NAMES]
+PAGE_ITEMS = [("New subpage", "new_page", ""), ("Link to page", "link", "")]
+LINE_ICONS = {"page": "page", "link": "page", "new_page": "add", "table": "table", "image": "picture"}    # the icons in ui/theme.py
 KEYS = {"h1": "#", "h2": "##", "h3": "###", "bullet": "-", "number": "1.", "todo": "[]", "toggle": ">", "quote": '"',
-        "code": "```", "divider": "---", "link": "[["}    # sağda görünen, menüsüz yazılışı
-SECTIONS = {"type": "Temel bloklar", "insert": "Temel bloklar", "color": "Renk", "goto": "Başlıklar", "page": "Sayfalar"}
+        "code": "```", "divider": "---", "link": "[["}    # how to type it without the menu, shown on the right
+SECTIONS = {"type": "Basic blocks", "insert": "Basic blocks", "color": "Color", "goto": "Headings", "page": "Pages"}
 WIDTH = px(324)
 SECTION_HEIGHT = px(30)
 
 
 def find_items(query, items=ITEMS):
-    """Türkçe adında ya da kısa adında (h1, todo) query geçenler."""
+    """The items whose name or short name (h1, todo) contains query."""
     query = fold(query)
     return [item for item in items if query in fold(item[0]) or (query and item[2].startswith(query))]
 
 
 class MenuList(wx.VListBox):
-    """Satırlarını kendi çizen liste: solda simge ya da renk örneği, ortada ad, sağda kısayol; bölümlerin başında başlık."""
+    """A list that draws its own rows: icon or color sample, name, shortcut on the right; sections have headings."""
 
     def __init__(self, parent):
         super().__init__(parent, size=(WIDTH, 12 * ROW_HEIGHT), style=wx.BORDER_NONE)
@@ -58,8 +58,8 @@ class MenuList(wx.VListBox):
         self.Refresh()
 
     def section(self, n):
-        """Bölüm n. satırda başlıyorsa adı, yoksa boş yazı."""
-        names = [SECTIONS.get(item[1], "Sayfalar") for item in self.items[max(0, n - 1):n + 1]]
+        """The name of the section if it starts at row n, otherwise an empty text."""
+        names = [SECTIONS.get(item[1], "Pages") for item in self.items[max(0, n - 1):n + 1]]
         return names[-1] if n == 0 or names[0] != names[-1] else ""
 
     def OnMeasureItem(self, n):
@@ -93,7 +93,7 @@ class MenuList(wx.VListBox):
 
 
 class SlashMenu(wx.PopupWindow):
-    """Klavye odağı metin kutusunda kalır; tuşları menüye editör iletir."""
+    """The keyboard focus stays in the text box; the editor passes the keys to the menu."""
 
     def __init__(self, parent, on_pick):
         super().__init__(parent)
@@ -102,7 +102,7 @@ class SlashMenu(wx.PopupWindow):
         self.list = MenuList(self)
         self.list.Bind(wx.EVT_LEFT_DOWN, self.on_click)
         self.inside = wx.Panel(self)
-        self.footer = [wx.StaticText(self.inside, label=label) for label in ("Menüyü kapat", "esc")]
+        self.footer = [wx.StaticText(self.inside, label=label) for label in ("Close menu", "esc")]
         bottom = wx.BoxSizer()
         for label in self.footer:
             label.SetFont(self.list.small_font)
@@ -110,7 +110,7 @@ class SlashMenu(wx.PopupWindow):
         bottom.AddStretchSpacer()
         bottom.Add(self.footer[1], 0, wx.ALL, px(10))
         self.inside.SetSizer(bottom)
-        sizer = wx.BoxSizer(wx.VERTICAL)      # 1 piksellik kenarlar: arkadaki pencerenin rengi görünür
+        sizer = wx.BoxSizer(wx.VERTICAL)      # 1-pixel edges: the color of the window behind shows
         sizer.Add(self.list, 0, wx.LEFT | wx.TOP | wx.RIGHT, 1)
         sizer.Add(self.inside, 0, wx.EXPAND | wx.ALL, 1)
         self.SetSizerAndFit(sizer)
@@ -126,14 +126,14 @@ class SlashMenu(wx.PopupWindow):
         self.Refresh()
 
     def open_below(self, box, find):
-        """find(query), gösterilecek (ad, tür, değer) listesini verir."""
+        """find(query) gives the list of (name, kind, value) to show."""
         self.find = find
-        self.Position(box.ClientToScreen((0, 0)), (0, box.GetSize().height))    # ekrana sığmazsa üste açılır
+        self.Position(box.ClientToScreen((0, 0)), (0, box.GetSize().height))    # opens above if it does not fit on the screen
         self.Show()
         self.filter("")
 
     def filter(self, query):
-        """Bulunanları gösterir; yoksa menüyü kapatır."""
+        """Shows what was found; closes the menu if there is nothing."""
         self.found = self.find(query)
         self.list.set_items(self.found)
         if self.found:
@@ -145,7 +145,7 @@ class SlashMenu(wx.PopupWindow):
         self.list.SetSelection((self.list.GetSelection() + amount) % len(self.found))
 
     def on_click(self, event):
-        # Odak almayan pencerede EVT_LISTBOX gelmez, tıklanan satırı kendimiz buluruz.
+        # A window without focus gets no EVT_LISTBOX, so we find the clicked row ourselves.
         i = self.list.VirtualHitTest(event.GetPosition().y)
         if i != wx.NOT_FOUND:
             self.list.SetSelection(i)

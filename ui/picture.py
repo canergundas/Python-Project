@@ -1,13 +1,13 @@
-"""Görsel bloğu: genişliği sağ kenarından sürüklenir."""
+"""The image block: its width is changed by dragging the right edge."""
 import wx
 from ui.theme import px
 
 from ui.pictures import read_image
 from ui.widgets import draw_round, draw_text, ui_font
 
-EDGE = px(14)                   # sağ kenarın tutulabilen kısmı
-SMALLEST = 10               # yüzde
-MISSING = (px(300), px(60))         # dosyası bulunamayan görselin yerindeki kutu
+EDGE = px(14)                   # the part of the right edge that can be grabbed
+SMALLEST = 10               # percent
+MISSING = (px(300), px(60))         # the box in place of an image whose file cannot be found
 
 
 class Picture(wx.Panel):
@@ -15,7 +15,7 @@ class Picture(wx.Panel):
         super().__init__(row)
         self.row, self.editor = row, row.GetParent()
         self.block = self.image = self.bitmap = None
-        self.percent = 0        # görünen genişlik, sayfanın yüzdesi; 0: görselin kendi boyu
+        self.percent = 0        # visible width as a percentage of the page; 0: the image's own size
         self.selected = self.hovered = False
         self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
         self.Bind(wx.EVT_PAINT, self.on_paint)
@@ -36,7 +36,7 @@ class Picture(wx.Panel):
         self.Refresh()
 
     def size(self):
-        """Çizilecek boy; hiçbir zaman sayfadan geniş olmaz."""
+        """The size to draw; never wider than the page."""
         room = self.row.content_width()
         if not self.image:
             return MISSING
@@ -60,7 +60,7 @@ class Picture(wx.Panel):
             draw_round(dc, wx.Rect(0, 0, width, height), px(6), self.theme["code"], self.theme["line"])
             dc.SetFont(ui_font())
             dc.SetTextForeground(self.theme["faint"])
-            draw_text(dc, "Görsel bulunamadı", wx.Rect(px(16), 0, width - px(32), height))
+            draw_text(dc, "Image not found", wx.Rect(px(16), 0, width - px(32), height))
             return
         if self.bitmap is None or self.bitmap.GetSize() != (width, height):
             self.bitmap = wx.Bitmap(self.image.Scale(width, height, wx.IMAGE_QUALITY_HIGH))
@@ -69,10 +69,10 @@ class Picture(wx.Panel):
             dc.SetPen(wx.Pen(self.theme["accent"], 2))
             dc.SetBrush(wx.TRANSPARENT_BRUSH)
             dc.DrawRectangle(1, 1, width - 1, height - 1)
-        if self.hovered or self.HasCapture():    # sürüklenecek yeri gösteren çubuk
+        if self.hovered or self.HasCapture():    # the bar that shows where to drag
             draw_round(dc, wx.Rect(width - px(10), max(height // 2 - px(24), 2), px(6), min(px(48), height - px(4))), 3, "white", self.theme["faint"])
 
-    # --- Fare ---
+    # --- Mouse ---
 
     def set_hovered(self, hovered):
         if hovered != self.hovered:

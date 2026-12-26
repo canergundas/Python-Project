@@ -1,4 +1,4 @@
-"""Kenar çubuğundaki sayfa listesi: bölümler, iç içe sayfalar ve üstüne gelince çıkan düğmeler."""
+"""The page list in the sidebar: sections, nested pages and the buttons shown on hover."""
 from dataclasses import dataclass
 
 import wx
@@ -7,18 +7,18 @@ from ui.theme import THEME as theme
 from ui.theme import GAP, ROW_HEIGHT, color_scrollbar, px
 from ui.widgets import draw_icon, draw_round, draw_text, ui_font
 
-FAVORITES, PRIVATE = "Favoriler", "Özel"
-INDENT = px(12)          # her iç sayfa bu kadar sağdan başlar
-BUTTON = px(24)          # "⋯", "+" ve açma okunun genişliği
-DRAG_START = 5       # fare bu kadar piksel oynayınca tıklama sürüklemeye döner
+FAVORITES, PRIVATE = "Favorites", "Private"
+INDENT = px(12)          # each nested page starts this much further right
+BUTTON = px(24)          # width of the "⋯", the "+" and the arrow
+DRAG_START = 5       # moving the mouse this many pixels turns a click into dragging
 ENTER = (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
 
 
 @dataclass
 class Row:
-    kind: str        # "section", "page" ya da açılmış ama iç sayfası olmayan sayfanın altındaki "empty"
+    kind: str        # "section", "page", or "empty" below a page that is open but has no subpages
     section: str
-    id: int = None   # bölüm başlığında None
+    id: int = None   # None in a section heading
     title: str = ""
     depth: int = 0
     icon: str = "page"
@@ -30,17 +30,17 @@ class Row:
 
 class PageList(wx.VListBox):
     def __init__(self, parent, actions):
-        """actions: open_page, add_page, rename_page, delete_page, move_page ve page_menu işlevleri olan nesne."""
+        """actions: an object with open_page, add_page, rename_page, delete_page, move_page and page_menu."""
         super().__init__(parent, style=wx.BORDER_NONE | wx.WANTS_CHARS)
         self.actions = actions
         self.rows = []
-        self.open = {(FAVORITES, None), (PRIVATE, None)}    # açık bölüm ve sayfaların anahtarları
-        self.current = None        # sağda açık olan sayfa
+        self.open = {(FAVORITES, None), (PRIVATE, None)}    # keys of the open sections and pages
+        self.current = None        # the page open on the right
         self.hovered = wx.NOT_FOUND
-        self.pressed = None        # fareyle basılan (sıra, nokta)
+        self.pressed = None        # the (position, point) pressed with the mouse
         self.dragging = False
-        self.drop = None           # bırakılacak yer: (sıra, önüne mi)
-        self.title_box = None      # adı değiştirilen satırın yazı kutusu
+        self.drop = None           # where it would be dropped: (position, before it?)
+        self.title_box = None      # text box of the row being renamed
         self.show_pages([], [], set(), {})
         self.SetBackgroundColour(theme["side"])
         color_scrollbar(self, theme)
@@ -55,11 +55,11 @@ class PageList(wx.VListBox):
         for kind in (wx.EVT_SET_FOCUS, wx.EVT_KILL_FOCUS):
             self.Bind(kind, self.on_focus)
 
-    # --- Satırlar ---
+    # --- Rows ---
 
     def show_pages(self, pages, favorites, databases, icons):
-        """pages: Store.pages(); favorites: Store.favorites(); databases: veritabanı olan sayfaların id'leri;
-        icons: {id: emoji}, simgesi olan sayfalar."""
+        """pages: Store.pages(); favorites: Store.favorites(); databases: ids of the pages that are databases;
+        icons: {id: emoji}, the pages that have an icon."""
         self.titles = {id: title for id, _, title, _ in pages}
         self.parents = {id: parent for id, parent, _, _ in pages}
         self.children = {}
@@ -70,7 +70,7 @@ class PageList(wx.VListBox):
         self.build()
 
     def build(self):
-        """Satırları baştan kurar; seçili satır yeni listede de varsa seçili kalır."""
+        """Rebuilds the rows; the selected row stays selected if it is still in the list."""
         n = self.GetSelection()
         selected = self.rows[n].key if n != wx.NOT_FOUND else None
         self.rows = []
@@ -86,11 +86,11 @@ class PageList(wx.VListBox):
     def add_rows(self, section, ids, depth):
         for id in ids:
             self.rows.append(Row("page", section, id, self.titles[id], depth, self.icon(id)))
-            if (section, id) in self.open and id not in self.databases:    # veritabanının satırları listede durmaz
+            if (section, id) in self.open and id not in self.databases:    # the rows of a database are not in the list
                 if id in self.children:
                     self.add_rows(section, self.children[id], depth + 1)
                 else:
-                    self.rows.append(Row("empty", section, id, "İç sayfa yok", depth + 1))
+                    self.rows.append(Row("empty", section, id, "No pages inside", depth + 1))
 
     def find(self, key):
         return next((n for n, row in enumerate(self.rows) if row.key == key), wx.NOT_FOUND)
@@ -99,7 +99,7 @@ class PageList(wx.VListBox):
         return self.icons.get(id) or ("database" if id in self.databases else "page")
 
     def path(self, id):
-        """En üstten bu sayfaya kadar sayfaların id'leri."""
+        """The ids of the pages from the top level down to this one."""
         found = []
         while id is not None:
             found.insert(0, id)
@@ -107,7 +107,7 @@ class PageList(wx.VListBox):
         return found
 
     def show_current(self, id):
-        """Açık sayfayı işaretler; kapalı dalların içindeyse üst sayfaları açar. Satırsa veritabanı işaretlenir."""
+        """Marks the open page and opens its parents if they are closed. For a database row, marks the database."""
         id = next((parent for parent in self.path(id) if parent in self.databases), id)
         self.current = id
         self.open.update((PRIVATE, parent) for parent in self.path(id)[:-1])
@@ -117,21 +117,21 @@ class PageList(wx.VListBox):
             self.SetSelection(self.find((PRIVATE, id)))
 
     def set_title(self, id, title):
-        """Ad editörde yazılırken satır da değişir."""
+        """The row changes too while the title is typed in the editor."""
         self.titles[id] = title
         self.build()
 
     def toggle(self, row):
-        self.open ^= {row.key}    # varsa çıkarır, yoksa ekler
+        self.open ^= {row.key}    # removes it if present, adds it otherwise
         self.build()
 
-    # --- Çizim ---
+    # --- Drawing ---
 
     def OnMeasureItem(self, n):
         return ROW_HEIGHT
 
     def OnDrawBackground(self, dc, rect, n):
-        pass    # zemini OnDrawItem çizer
+        pass    # OnDrawItem draws the background
 
     def OnDrawItem(self, dc, rect, n):
         row = self.rows[n]
@@ -159,19 +159,19 @@ class PageList(wx.VListBox):
             x += BUTTON + px(4)
         dc.SetFont(ui_font(9, 500) if row.kind == "section" else ui_font(weight=500))
         dc.SetTextForeground(theme["side_text_select" if current else "side_text" if row.kind == "page" else "faint"])
-        draw_text(dc, row.title or "Adsız", wx.Rect(x, box.y, right - x - px(4), box.height))
+        draw_text(dc, row.title or "Untitled", wx.Rect(x, box.y, right - x - px(4), box.height))
 
     def arrow_x(self, row):
         return GAP + (px(8) if row.kind == "section" else px(4) + row.depth * INDENT)
 
     def buttons(self, row):
-        """Satırın sağındaki düğmeler, sağdan sola."""
+        """The buttons at the right of the row, from right to left."""
         if row.kind == "page":
             return ["add", "more"]
         return ["add"] if row.key == (PRIVATE, None) else []
 
     def part_at(self, n, x):
-        """Satırın x noktasındaki parçası: "add", "more", "arrow" ya da ""."""
+        """The part of the row at x: "add", "more", "arrow" or ""."""
         row = self.rows[n]
         i = (self.GetClientSize().width - GAP - x) // BUTTON
         if 0 <= i < len(self.buttons(row)):
@@ -180,7 +180,7 @@ class PageList(wx.VListBox):
             return "arrow"
         return ""
 
-    # --- Fare ---
+    # --- Mouse ---
 
     def set_hovered(self, n):
         if n != self.hovered:
@@ -192,7 +192,7 @@ class PageList(wx.VListBox):
         self.Refresh()
 
     def on_press(self, event):
-        event.Skip()    # satırı VListBox seçer
+        event.Skip()    # VListBox selects the row
         n = self.VirtualHitTest(event.GetPosition().y)
         self.pressed = (n, event.GetPosition()) if n != wx.NOT_FOUND else None
 
@@ -205,7 +205,7 @@ class PageList(wx.VListBox):
         moved = max(abs(point.x - start.x), abs(point.y - start.y))
         if not self.dragging and moved >= DRAG_START and self.rows[n].kind == "page" and self.rows[n].section == PRIVATE:
             self.dragging = True
-            self.CaptureMouse()    # bırakma olayı pencerenin dışında da gelsin
+            self.CaptureMouse()    # so that the release also arrives outside the window
         if self.dragging:
             if point.y < ROW_HEIGHT:
                 self.ScrollRows(-1)
@@ -215,15 +215,15 @@ class PageList(wx.VListBox):
             self.Refresh()
 
     def drop_at(self, point):
-        """Satır "içine", satırın üst üçte biri "önüne" demektir; bırakılamayan yerde None."""
+        """A row means "into it", its top third "before it"; None where dropping is not possible."""
         n = self.VirtualHitTest(point.y)
         if not self.GetClientRect().Contains(point):
             return None
         if n == wx.NOT_FOUND:
-            return n, False    # listenin altındaki boşluk: en üst düzeyde sona
+            return n, False    # the space below the list: the end of the top level
         row = self.rows[n]
         if row.section != PRIVATE or self.rows[self.pressed[0]].id in self.path(row.id):
-            return None        # sayfa kendisinin ya da kendi iç sayfasının altına giremez
+            return None        # a page cannot go below itself or its own subpage
         top = sum(self.OnGetRowHeight(i) for i in range(self.GetVisibleRowsBegin(), n))
         return n, row.kind == "page" and point.y - top < ROW_HEIGHT // 3
 
@@ -237,7 +237,7 @@ class PageList(wx.VListBox):
             if before:
                 self.actions.move_page(self.rows[pressed[0]].id, self.parents[row.id], row.id)
             else:
-                self.open.add((PRIVATE, row.id))    # taşınan sayfa görünsün
+                self.open.add((PRIVATE, row.id))    # so that the moved page is visible
                 self.actions.move_page(self.rows[pressed[0]].id, row.id)
         elif pressed and not dragging and self.VirtualHitTest(event.GetPosition().y) == pressed[0]:
             self.click(pressed[0], self.part_at(pressed[0], event.GetPosition().x))
@@ -263,13 +263,13 @@ class PageList(wx.VListBox):
 
     def on_context(self, event):
         point = event.GetPosition()
-        if point != wx.DefaultPosition:    # klavyeden açılınca seçili satır kullanılır
+        if point != wx.DefaultPosition:    # the selected row is used when opened with the keyboard
             self.SetSelection(self.VirtualHitTest(self.ScreenToClient(point).y))
         n = self.GetSelection()
         if n != wx.NOT_FOUND and self.rows[n].kind == "page":
             self.actions.page_menu(self.rows[n].id)
 
-    # --- Klavye; yukarı ve aşağı oku VListBox yönetir ---
+    # --- Keyboard; VListBox handles the up and down arrows ---
 
     def on_key(self, event):
         key, n = event.GetKeyCode(), self.GetSelection()
@@ -295,17 +295,17 @@ class PageList(wx.VListBox):
         else:
             event.Skip()
 
-    # --- Ad değiştirme ---
+    # --- Renaming ---
 
     def edit_title(self, id):
-        """Satırın üstünde yazı kutusu açar: Enter ya da başka yere tıklamak kaydeder, Esc vazgeçer."""
+        """Opens a text box over the row: Enter or clicking elsewhere saves, Esc cancels."""
         n = self.GetSelection()
         if n == wx.NOT_FOUND or self.rows[n].id != id:
             n = next((i for i, row in enumerate(self.rows) if row.id == id), None)
             if n is None:
                 self.show_current(id)
                 n = self.GetSelection()
-            self.SetSelection(n)    # görünür değilse oraya kaydırır
+            self.SetSelection(n)    # scrolls there if it is not visible
         x = self.arrow_x(self.rows[n]) + BUTTON
         y = sum(self.OnGetRowHeight(i) for i in range(self.GetVisibleRowsBegin(), n))
         size = (self.GetClientSize().width - x - GAP, ROW_HEIGHT - 2)
@@ -326,13 +326,13 @@ class PageList(wx.VListBox):
             event.Skip()
 
     def end_edit(self, id, save):
-        if not self.title_box:    # kutu kapanırken odağı kaybeder, buraya ikinci kez gelinir
+        if not self.title_box:    # the box loses focus while closing, and this is called a second time
             return
         box, self.title_box = self.title_box, None
         title = box.GetValue().strip()
         had_focus = box.HasFocus()
         box.Hide()
-        wx.CallAfter(box.Destroy)    # kutunun kendi olayı bitsin
+        wx.CallAfter(box.Destroy)    # let the box's own event end
         if had_focus:
             self.SetFocus()
         if save and title != self.titles[id]:

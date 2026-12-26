@@ -1,4 +1,7 @@
-"""Simgelerin gerçekten çizildiğini sınar. Çizim olayındaki hatayı wx yalnızca ekrana yazar, test görmez; bu yüzden burada yakalanır."""
+"""Tests that icons are really drawn.
+
+    wx only prints an error in a paint event, so a test does not see it; that is why it is caught here.
+    """
 import unittest
 from unittest.mock import patch
 
@@ -20,7 +23,7 @@ class EmojiPaintTest(unittest.TestCase):
         self.addCleanup(self.frame.Destroy)
 
     def check_paint(self, window):
-        """Pencereyi hemen çizdirir: emoji çizilmiş ve hiç hata çıkmamış olmalı."""
+        """Makes the window draw at once: the emoji must have been drawn without any error."""
         errors, drawn = [], []
 
         def draw(dc, emoji, rect, size):
@@ -46,19 +49,19 @@ class EmojiPaintTest(unittest.TestCase):
         image = bitmap.ConvertToImage()
         colors = {tuple(image.GetData()[i:i + 3]) for i in range(0, 3 * 60 * 60, 3)}
         self.assertEqual((image.GetRed(0, 0), image.GetGreen(0, 0), image.GetBlue(0, 0)), (255, 0, 0))
-        self.assertGreater(len(colors), 1)    # emoji de çizilmiş
+        self.assertGreater(len(colors), 1)    # the emoji has been drawn too
 
     def test_emoji_grows_with_screen(self):
-        normal = emoji_bitmap.__wrapped__("📚", 40).GetWidth()    # __wrapped__: saklanan eski resim gelmesin
+        normal = emoji_bitmap.__wrapped__("📚", 40).GetWidth()    # __wrapped__: skips the old picture in the cache
         with patch("ui.widgets.SCALE", 1.5):
             self.assertAlmostEqual(emoji_bitmap.__wrapped__("📚", 40).GetWidth(), normal * 1.5, delta=2)
 
     def test_button(self):
-        self.check_paint(FlatButton(self.frame, "Sayfa", "📚"))
+        self.check_paint(FlatButton(self.frame, "Page", "📚"))
 
     def test_page_list(self):
         pages = PageList(self.frame, Actions())
-        pages.show_pages([(1, None, "Ders", None)], [], set(), {1: "📚"})
+        pages.show_pages([(1, None, "Lesson", None)], [], set(), {1: "📚"})
         self.check_paint(pages)
 
     def test_page_head(self):
@@ -69,6 +72,6 @@ class EmojiPaintTest(unittest.TestCase):
     def test_emoji_picker(self):
         picker = EmojiPicker(self.frame, lambda emoji: None, True)
         self.addCleanup(picker.Destroy)
-        picker.box.SetValue("kitap")
+        picker.box.SetValue("book")
         picker.Show()
         self.check_paint(picker.list)

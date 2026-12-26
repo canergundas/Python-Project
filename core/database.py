@@ -1,6 +1,6 @@
-"""Veritabanı olan bir sayfanın özellikleri, satırları ve görünüm ayarları. Arayüzü bilmez.
+"""The properties, rows and view settings of a page that is a database. Knows nothing about the interface.
 
-Satırlar o sayfanın alt sayfalarıdır. Her değer yazı olarak saklanır; boş yazı "değer yok" demektir.
+The rows are the page's subpages. Every value is stored as text; an empty text means "no value".
 """
 import json
 import re
@@ -12,15 +12,15 @@ from core.links import fold
 
 TYPES = ("text", "number", "select", "multi_select", "date", "checkbox")
 VIEWS = ("table", "list", "board", "calendar", "gallery")
-# Olumsuz işlemler, olumlusunun tersidir
+# Each negative operator is the opposite of a positive one
 OPPOSITES = {"is not": "is", "does not contain": "contains", "is not empty": "is empty"}
-TITLE = 0    # filtre ve sıralamada başlığın özellik numarası
-MONTHS = ("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
+TITLE = 0    # the property id that stands for the title in filters and sorts
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
 ALPHABET = "abcçdefgğhıijklmnoöpqrsştuüvwxyz"
 
 SCHEMA = (
     "CREATE TABLE IF NOT EXISTS database (page_id INTEGER PRIMARY KEY REFERENCES page(id) ON DELETE CASCADE, config TEXT)",
-    # database_id: satır başka bir veritabanına taşınırsa değerleri oradaki özelliklere karışmasın
+    # database_id: if a row moves to another database, its values must not mix with the properties there
     "CREATE TABLE IF NOT EXISTS value (page_id INTEGER REFERENCES page(id) ON DELETE CASCADE, "
     "database_id INTEGER REFERENCES page(id) ON DELETE CASCADE, property_id INTEGER, value TEXT, "
     "PRIMARY KEY (page_id, database_id, property_id))",
@@ -32,7 +32,7 @@ class Property:
     id: int
     name: str
     type: str = "text"
-    options: list = None    # yalnızca select ve multi_select
+    options: list = None    # only for select and multi_select
 
     def __post_init__(self):
         self.options = self.options or []
@@ -42,58 +42,56 @@ class Property:
 class Row:
     id: int
     title: str
-    values: dict    # özellik numarası -> saklanan yazı
+    values: dict    # property id -> stored text
 
     def value(self, property_id):
         return self.title if property_id == TITLE else self.values.get(property_id, "")
 
 
 def alphabetical(text):
-    """Türkçe alfabe sırası. Harf olmayanlar (rakam, boşluk) harflerden önce gelir."""
+    """Turkish alphabetical order, which also sorts English. Digits, spaces and signs come before letters."""
     text = text.replace("İ", "i").replace("I", "ı").lower()
     return [(1, ALPHABET.index(c)) if c in ALPHABET else (0, ord(c)) for c in text]
 
 
 def parse_value(property, text):
-    """Kullanıcının yazdığını saklanacak yazıya çevirir; geçersizse ValueError."""
+    """Converts what the user typed to the text to store; ValueError if it is not valid."""
     text = text.strip()
     if property.type == "checkbox":
         if text not in ("", "0", "1"):
-            raise ValueError("Onay kutusu yalnızca işaretli ya da işaretsiz olabilir.")
+            raise ValueError("A checkbox can only be checked or unchecked.")
         return "1" if text == "1" else ""
     if not text:
         return ""
     if property.type == "number":
         if not re.fullmatch(r"[+-]?\d+([.,]\d+)?", text):
-            raise ValueError(f"'{text}' bir sayı değil.")
+            raise ValueError(f"'{text}' is not a number.")
         return text.replace(",", ".")
     if property.type == "date":
         digits = fold(text)
-        for number, month in enumerate(MONTHS, 1):    # "5 Ocak 2027" -> "5.1.2027"
+        for number, month in enumerate(MONTHS, 1):    # "5 January 2027" -> "5.1.2027"
             digits = re.sub(rf"\s+{fold(month)}\s+", f".{number}.", digits)
         for pattern in ("%d.%m.%Y", "%Y-%m-%d"):
             try:
                 return datetime.strptime(digits, pattern).date().isoformat()
             except ValueError:
                 pass
-        raise ValueError(f"'{text}' bir tarih değil. Örnek: 31.12.2026")
+        raise ValueError(f"'{text}' is not a date. Example: 31.12.2026")
     if property.type == "select" and text not in property.options:
-        raise ValueError(f"'{text}' seçenekler arasında yok.")
-    if property.type == "multi_select":    # seçilenler alt alta yazılır, sıraları seçeneklerin sırasıdır
+        raise ValueError(f"'{text}' is not one of the options.")
+    if property.type == "multi_select":    # the chosen options are stored one per line, in the order of the options
         chosen = text.split("\n")
         for option in chosen:
             if option not in property.options:
-                raise ValueError(f"'{option}' seçenekler arasında yok.")
+                raise ValueError(f"'{option}' is not one of the options.")
         return "\n".join(option for option in property.options if option in chosen)
     return text
 
 
 def show_value(property, stored):
-    """Saklanan yazının ekranda görünen hali."""
+    """How a stored text looks on the screen."""
     if property.type == "checkbox":
         return "✓" if stored else ""
-    if property.type == "number":
-        return stored.replace(".", ",")
     if property.type == "date" and stored:
         year, month, day = stored.split("-")
         return f"{int(day)} {MONTHS[int(month) - 1]} {year}"
@@ -106,8 +104,8 @@ def sort_key(property, stored):
     if property.type == "number":
         return float(stored)
     if property.type == "date":
-        return stored    # ISO yazımı zaten tarih sırasındadır
-    if property.type in ("select", "multi_select"):    # seçeneklerin listedeki sırası; silinmiş seçenek sonda
+        return stored    # the ISO format already sorts by date
+    if property.type in ("select", "multi_select"):    # their order in the options; a deleted option goes last
         options = property.options
         return [options.index(o) if o in options else len(options) for o in stored.split("\n")]
     return alphabetical(stored)
@@ -117,15 +115,15 @@ def sort_key(property, stored):
 class Database:
     properties: list
     view: str = "table"
-    filters: list = field(default_factory=list)    # (özellik numarası, işlem, değer); hepsi sağlanmalı
-    sorts: list = field(default_factory=list)      # (özellik numarası, azalan mı); önce ilki, eşitlikte sonraki
-    group: int = None       # panonun sütunlarını veren select özelliği
-    date: int = None        # takvimin kullandığı date özelliği
+    filters: list = field(default_factory=list)    # (property id, operator, value); all of them must match
+    sorts: list = field(default_factory=list)      # (property id, descending); the next one decides when rows are equal
+    group: int = None       # the select property that gives the columns of the board
+    date: int = None        # the date property that the calendar uses
 
     @classmethod
     def new(cls):
-        status = Property(1, "Durum", "select", ["Yapılacak", "Sürüyor", "Bitti"])
-        return cls([status, Property(2, "Tarih", "date")], group=1)
+        status = Property(1, "Status", "select", ["To do", "In progress", "Done"])
+        return cls([status, Property(2, "Date", "date")], group=1)
 
     def to_json(self):
         return json.dumps(asdict(self), ensure_ascii=False)
@@ -135,16 +133,16 @@ class Database:
         data = json.loads(text)
         data["properties"] = [Property(**p) for p in data["properties"]]
         for old, new in (("filter", "filters"), ("sort", "sorts")):
-            if old in data:    # eski dosyada tek filtre ve tek sıralama vardı
+            if old in data:    # old files had a single filter and a single sort
                 value = data.pop(old)
                 data[new] = [value] if value else []
             data[new] = [tuple(item) for item in data[new]]
         return cls(**data)
 
     def property(self, property_id):
-        """Numaradaki özellik (0: başlık); silinmişse None."""
+        """The property with this id (0: the title); None if it was deleted."""
         if property_id == TITLE:
-            return Property(TITLE, "Ad")
+            return Property(TITLE, "Name")
         return next((p for p in self.properties if p.id == property_id), None)
 
     def add_property(self, name, type, options=None):
@@ -153,11 +151,11 @@ class Database:
         return property
 
     def group_property(self):
-        """Seçili gruplama özelliği; yoksa ilk select özelliği, o da yoksa None."""
+        """The chosen grouping property; otherwise the first select property, or None if there is none."""
         return self.chosen("select", self.group)
 
     def date_property(self):
-        """Takvimin kullandığı özellik; seçilmemişse ilk date özelliği, o da yoksa None."""
+        """The property the calendar uses; otherwise the first date property, or None if there is none."""
         return self.chosen("date", self.date)
 
     def chosen(self, type, property_id):
@@ -165,9 +163,9 @@ class Database:
         return next((p for p in found if p.id == property_id), found[0] if found else None)
 
     def matches(self, row, property_id, operator, wanted):
-        """Satır bir filtreden geçiyor mu?"""
+        """Does the row pass this filter?"""
         property = self.property(property_id)
-        if not property:    # özelliği silinmiş filtre
+        if not property:    # a filter whose property was deleted
             return True
         if operator in OPPOSITES:
             return not self.matches(row, property_id, OPPOSITES[operator], wanted)
@@ -178,7 +176,7 @@ class Database:
             return wanted in stored.split("\n")
         if operator == "contains":
             return fold(wanted) in fold(show_value(property, stored))
-        if not stored or not wanted:    # boş değer yalnızca boşa eşittir
+        if not stored or not wanted:    # an empty value equals only an empty value
             return operator == "is" and stored == wanted
         if property.type in ("number", "date"):
             left, right = sort_key(property, stored), sort_key(property, wanted)
@@ -191,9 +189,9 @@ class Database:
         return left == right
 
     def visible_rows(self, rows):
-        """Filtrelerden geçen satırlar, sıralanmış olarak."""
+        """The rows that pass the filters, sorted."""
         rows = [row for row in rows if all(self.matches(row, *filter) for filter in self.filters)]
-        # Python eşit satırların sırasını bozmaz; bu yüzden son ölçütten başlanır, en önemlisi en son uygulanır
+        # Python keeps the order of equal rows, so the last sort is applied first and the most important one last
         for property_id, descending in reversed(self.sorts):
             property = self.property(property_id)
             if property:
@@ -201,8 +199,8 @@ class Database:
         return rows
 
     def sorted_by(self, property, descending, rows):
-        """Boş değerler her iki yönde de sonda kalır."""
-        # İşaretsiz kutu boş sayılmaz, yoksa iki yön de aynı görünürdü.
+        """Empty values stay at the end in both directions."""
+        # An unchecked box does not count as empty, or both directions would look the same.
         check = property.type == "checkbox"
         filled = [row for row in rows if check or row.value(property.id)]
         empty = [row for row in rows if not (check or row.value(property.id))]
@@ -210,7 +208,7 @@ class Database:
         return filled + empty
 
     def groups(self, rows):
-        """Pano sütunları: (seçenek, satırlar). Sondaki "" grubunda değeri olmayan ya da seçeneği silinmiş satırlar var."""
+        """The board's columns: (option, rows). The last group, "", has the rows with no value or a deleted option."""
         property = self.group_property()
         options = property.options if property else []
         result = {option: [] for option in options + [""]}
@@ -220,7 +218,7 @@ class Database:
         return list(result.items())
 
     def month(self, rows, year, month):
-        """Takvim sayfası: pazartesiden başlayan haftalar, her gün (tarih, satırlar). Komşu ayların günleri de vardır."""
+        """A calendar page: weeks that start on Monday, with (date, rows) for each day. Includes days of the neighboring months."""
         property = self.date_property()
         days = {}
         for row in rows:
@@ -246,13 +244,13 @@ class DatabaseStore:
             self.db.execute("INSERT OR REPLACE INTO database (page_id, config) VALUES (?, ?)", (page_id, database.to_json()))
 
     def remove(self, page_id):
-        """Sayfayı normal sayfaya çevirir; alt sayfalar kalır."""
+        """Turns the page into a normal page; its subpages stay."""
         with self.db:
             self.db.execute("DELETE FROM value WHERE database_id = ?", (page_id,))
             self.db.execute("DELETE FROM database WHERE page_id = ?", (page_id,))
 
     def copy(self, source, target):
-        """Çoğaltılan sayfaya veritabanı ayarlarını ve değerleri de verir. İki sayfanın alt sayfaları aynı sıradadır."""
+        """Gives a duplicated page the database settings and values too. The subpages of both are in the same order."""
         database = self.load(source)
         if database:
             self.save(target, database)
@@ -273,7 +271,7 @@ class DatabaseStore:
         return list(found.values())
 
     def add_rows(self, page_id, rows):
-        """Çok satırı tek işlemde ekler. rows: (ad, {özellik numarası: saklanan yazı}) listesi."""
+        """Adds many rows in one transaction. rows: list of (name, {property id: stored text})."""
         now = datetime.now().isoformat()
         with self.db:
             place = self.db.execute("SELECT COALESCE(MAX(pos), -1) + 1 FROM page WHERE parent_id = ?", (page_id,)).fetchone()[0]
@@ -285,7 +283,7 @@ class DatabaseStore:
                     [(row_id, page_id, property_id, value) for property_id, value in values.items() if value])
 
     def previews(self, page_id, length=200):
-        """Galeri kartlarının ön izlemesi: {satır id: yazının başı}."""
+        """The previews on the gallery cards: {row id: start of the text}."""
         result = {}
         for row_id, text in self.db.execute(
                 "SELECT page.id, block.text FROM page JOIN block ON block.page_id = page.id "
@@ -318,7 +316,7 @@ class DatabaseStore:
             self.save(page_id, database)
 
     def rename_option(self, page_id, database, property_id, old, new):
-        """new zaten varsa iki seçenek birleşir."""
+        """If new already exists, the two options are merged."""
         property = database.property(property_id)
         property.options = list(dict.fromkeys(new if option == old else option for option in property.options))
         database.filters = [(id, operator, new) if (id, value) == (property_id, old) else (id, operator, value)

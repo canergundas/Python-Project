@@ -1,4 +1,4 @@
-"""Kendi çizdiğimiz menü. Windows'un menüsünün rengi, köşesi ve satır boyu Notion'a benzetilemiyor."""
+"""A menu that we draw. The color, corners and row height of the Windows menu cannot be made to look like Notion's."""
 import wx
 
 from core.links import fold
@@ -6,11 +6,11 @@ from ui.theme import COLOR_NAMES, GAP, ICON_FONT, UI_SIZE, color_scrollbar, face
 from ui.theme import THEME as theme
 from ui.widgets import draw_icon, draw_round, draw_switch, draw_tag, draw_text, ui_font
 
-LINE = px(28)              # satırın boyu
+LINE = px(28)              # height of a row
 SEPARATOR = px(9)
 NARROWEST, WIDEST = px(200), px(340)
-ICON_PLACE = px(28)        # simge ve sağındaki boşluk
-# Blok türlerinin yazıyla çizilen simgeleri
+ICON_PLACE = px(28)        # the icon and the space to its right
+# The icons of block types that are drawn with letters
 GLYPHS = {"text": "T", "h1": "H1", "h2": "H2", "h3": "H3", "bullet": "•", "number": "1.", "todo": "☑", "toggle": "▸",
           "quote": "❝", "callout": "💡", "code": "</>", "divider": "—", "outline": "≡", "goto": "≡"}
 COLORS = [color for name, color in COLOR_NAMES]
@@ -18,7 +18,7 @@ ENTER = (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
 
 
 def draw_block_icon(dc, value, rect, theme):
-    """value: blok türü ya da renk adı ("red", "red_back"; boşsa varsayılan renk)."""
+    """value: a block type or color name ("red", "red_back"; empty for the default color)."""
     if value in GLYPHS:
         dc.SetFont(wx.Font(wx.FontInfo(UI_SIZE).FaceName(face(ICON_FONT))))
         dc.SetTextForeground(theme["text"])
@@ -33,7 +33,7 @@ def draw_block_icon(dc, value, rect, theme):
 
 
 def flatten(items):
-    """Alt menülerdekiler de içinde olan tek liste; menüde arama bunun içinde yapılır."""
+    """One list that also has the rows of the submenus; the menu's search looks in it."""
     for item in items:
         if item and callable(item[1]):
             yield item
@@ -55,7 +55,7 @@ class MenuList(wx.VListBox):
         self.Refresh()
 
     def best_size(self):
-        """Bütün satırların sığdığı boy ve en."""
+        """The height and width at which all rows fit."""
         dc = wx.ClientDC(self)
         dc.SetFont(ui_font())
         widths = [dc.GetTextExtent(item[0].replace("\t", "    ")).width for item in self.items if item]
@@ -69,7 +69,7 @@ class MenuList(wx.VListBox):
         return 0 <= n < len(self.items) and self.items[n] and self.items[n][1] is not None
 
     def step(self, amount):
-        """Çizgileri ve seçilemeyen satırları atlayarak ilerler."""
+        """Moves on, skipping lines and rows that cannot be selected."""
         n = self.GetSelection()
         for _ in self.items:
             n = (n + amount) % len(self.items) if n != wx.NOT_FOUND else (0 if amount > 0 else len(self.items) - 1)
@@ -81,7 +81,7 @@ class MenuList(wx.VListBox):
         return LINE if self.items[n] else SEPARATOR
 
     def OnDrawBackground(self, dc, rect, n):
-        pass    # zemini OnDrawItem çizer
+        pass    # OnDrawItem draws the background
 
     def OnDrawItem(self, dc, rect, n):
         if not self.items[n]:
@@ -93,17 +93,17 @@ class MenuList(wx.VListBox):
         if self.IsSelected(n):
             draw_round(dc, wx.Rect(rect.x + px(4), rect.y, rect.width - px(8), rect.height), px(6), theme["hover"])
         row = wx.Rect(rect.x + px(10), rect.y, rect.width - px(22), rect.height)
-        tag = icon and icon[0][0] == "tag"    # ("tag", renk): ad, renkli etiket olarak yazılır
+        tag = icon and icon[0][0] == "tag"    # ("tag", color): the name is written as a colored tag
         if icon and not tag:
             place = wx.Rect(row.x, row.y, px(20), row.height)
-            if isinstance(icon[0], tuple):    # ("block", tür ya da renk)
+            if isinstance(icon[0], tuple):    # ("block", type or color)
                 draw_block_icon(dc, icon[0][1], place, theme)
             else:
                 draw_icon(dc, icon[0], place, theme["text"])
             row = wx.Rect(row.x + ICON_PLACE, row.y, row.width - ICON_PLACE, row.height)
         if note in ("on", "off"):
             draw_switch(dc, row.x + row.width - px(26), row.y + px(7), note == "on", theme)
-        elif note == "✓":    # arayüzün yazı tipinde bu harf yok
+        elif note == "✓":    # the interface font does not have this letter
             draw_icon(dc, "check", wx.Rect(row.x + row.width - px(14), row.y, px(16), row.height), theme["text"], 9)
         elif isinstance(action, list):
             draw_icon(dc, "right", wx.Rect(row.x + row.width - px(12), row.y, px(14), row.height), theme["faint"], 8)
@@ -121,18 +121,18 @@ class MenuList(wx.VListBox):
 
 
 class Menu(wx.Frame):
-    """items: (ad, işlev, simge) listesi; simge isteğe bağlı.
+    """items: list of (name, action, icon); the icon is optional.
 
-    None ayırıcı çizgidir. İşlev yerine liste verilirse alt menü, None verilirse yalnızca yazı olur.
-    Adın "\\t"den sonrası sağda soluk durur; orada "on" ya da "off" yazarsa açma düğmesi, "✓" yazarsa işaret çizilir."""
+    None is a separator line. A list instead of an action opens a submenu, None makes the row plain text.
+    The part of the name after "\\t" is faint and on the right; "on" or "off" there draws a switch, "✓" a check mark."""
 
     def __init__(self, parent, items, opener=None, search=False):
-        """opener: bu menüyü alt menü olarak açan menü."""
+        """opener: the menu that opens this one as a submenu."""
         super().__init__(parent, style=wx.BORDER_NONE | wx.FRAME_FLOAT_ON_PARENT | wx.FRAME_NO_TASKBAR)
         self.items, self.opener = items, opener
         self.submenu = None
         self.closed = False
-        self.SetBackgroundColour(theme["line"])    # 1 piksellik kenarlık: kenarlarda bu renk görünür
+        self.SetBackgroundColour(theme["line"])    # a 1-pixel border: this color shows at the edges
         body = wx.Panel(self)
         body.SetBackgroundColour(theme["popup"])
         sizer = wx.BoxSizer(wx.VERTICAL)
@@ -142,7 +142,7 @@ class Menu(wx.Frame):
             self.box.SetFont(ui_font())
             self.box.SetBackgroundColour(theme["popup"])
             self.box.SetForegroundColour(theme["text"])
-            self.box.SetHint("Komutlarda ara…")
+            self.box.SetHint("Search commands…")
             self.box.Bind(wx.EVT_TEXT, lambda event: self.search())
             sizer.Add(self.box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, px(12))
         self.list = MenuList(body)
@@ -162,11 +162,11 @@ class Menu(wx.Frame):
         self.Bind(wx.EVT_ACTIVATE, self.on_activate)
 
     def open(self, point, activate=True):
-        """Sol üst köşesi point olur; ekrana sığmazsa kayar."""
+        """Puts the top left corner at point; moves if it does not fit on the screen."""
         display = wx.Display.GetFromPoint(point)
         area = wx.Display(max(display, 0)).GetClientArea()
         width, height = self.GetSize().width, min(self.GetSize().height, area.height - 2 * GAP)
-        if point.x + width > area.right:    # alt menü ekrana sığmazsa üst menünün soluna açılır
+        if point.x + width > area.right:    # a submenu that does not fit on the screen opens to the left of its parent
             left = self.opener.GetPosition().x - width if self.opener else area.right - width
             point = wx.Point(max(left, area.x), point.y)
         self.SetSize(point.x, max(min(point.y, area.bottom - height), area.y), width, height)
@@ -176,10 +176,10 @@ class Menu(wx.Frame):
         else:
             self.ShowWithoutActivating()
 
-    # --- Kapanma ---
+    # --- Closing ---
 
     def close(self):
-        """Bu menüyü ve alt menülerini kapatır."""
+        """Closes this menu and its submenus."""
         if self.closed:
             return
         self.closed = True
@@ -188,7 +188,7 @@ class Menu(wx.Frame):
         if self.opener:
             self.opener.submenu = None
         self.Hide()
-        wx.CallAfter(self.Destroy)    # şu an kendi olayının içinde olabilir
+        wx.CallAfter(self.Destroy)    # it may be inside its own event right now
 
     def root(self):
         return self.opener.root() if self.opener else self
@@ -202,18 +202,18 @@ class Menu(wx.Frame):
             wx.CallAfter(self.close_if_left)
 
     def close_if_left(self):
-        """Dışarıya tıklanınca hepsi kapanır; üst menüden alt menüye geçmek dışarı çıkmak değildir."""
+        """Clicking outside closes them all; moving from a menu to its submenu is not going outside."""
         if self and not self.root().has_focus():
             self.root().close()
 
-    # --- Seçme ---
+    # --- Choosing ---
 
     def search(self):
         query = fold(self.box.GetValue().strip())
         found = [item for item in flatten(self.items) if query in fold(item[0])]
         if self.submenu:
             self.submenu.close()
-        self.list.set_items((found or [("Sonuç yok", None)]) if query else self.items)
+        self.list.set_items((found or [("No results", None)]) if query else self.items)
         if query:
             self.list.step(1)
 
@@ -224,7 +224,7 @@ class Menu(wx.Frame):
         action = self.list.items[n][1]
         if callable(action):
             self.root().close()
-            wx.CallAfter(action)    # işlev, menüyü açan düğmeyi silebilir; önce menü kapansın
+            wx.CallAfter(action)    # the action may delete the button that opened the menu, so the menu closes first
         elif not self.submenu:
             self.submenu = Menu(self, action, self)
             corner = self.ClientToScreen((self.GetSize().width - px(4), self.list.GetPosition().y + self.list.row_top(n) - px(4)))
@@ -240,7 +240,7 @@ class Menu(wx.Frame):
         if self.submenu:
             self.submenu.close()
         if isinstance(self.list.items[n][1], list):
-            self.pick(activate=False)    # klavye bu menüde kalır
+            self.pick(activate=False)    # the keyboard stays in this menu
 
     def on_click(self, event):
         self.list.SetSelection(self.list.VirtualHitTest(event.GetPosition().y))
@@ -253,7 +253,7 @@ class Menu(wx.Frame):
                 self.submenu.close()
             self.list.step(1 if key == wx.WXK_DOWN else -1)
         elif key in ENTER or (key == wx.WXK_RIGHT and self.list.can_pick(n) and isinstance(self.list.items[n][1], list)):
-            if self.submenu:    # fareyle açılmıştı, klavye oraya geçsin
+            if self.submenu:    # it was opened with the mouse; the keyboard moves there
                 self.submenu.close()
             self.pick()
         elif key == wx.WXK_ESCAPE or (key == wx.WXK_LEFT and self.opener):
@@ -263,6 +263,6 @@ class Menu(wx.Frame):
 
 
 def show_menu(window, items, point=None, search=False):
-    """point: menünün ekrandaki köşesi; verilmezse farenin yeri."""
+    """point: the corner of the menu on the screen; the mouse position if not given."""
     menu = Menu(window.GetTopLevelParent(), items, search=search)
     menu.open(wx.GetMousePosition() if point is None else point)

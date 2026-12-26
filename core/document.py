@@ -1,21 +1,21 @@
-"""Bir sayfanın blokları ve üzerlerindeki işlemler. Arayüzü bilmez.
+"""The blocks of a page and the operations on them. Knows nothing about the interface.
 
-İç içe yapı düz bir listeyle tutulur: bir bloğun altındakiler, ondan hemen sonra gelen ve
-indent değeri daha büyük olan bloklardır.
+Nesting is kept in a flat list: the children of a block are the blocks right after it
+that have a larger indent.
 """
 import json
 from dataclasses import dataclass, replace
 
 from core.styles import DIGITS, change_color, change_style, clean, fill, find_mark, follow_text, has_style
 
-# Enter'a basınca aynı türle devam eden bloklar
+# Pressing Enter in these continues with the same type
 LIST_TYPES = ("bullet", "number", "todo", "toggle")
 SHORTCUTS = {
     "# ": "h1", "## ": "h2", "### ": "h3",
     "- ": "bullet", "* ": "bullet", "+ ": "bullet", "1. ": "number",
     "[] ": "todo", "> ": "toggle", '" ': "quote", "---": "divider",
 }
-ATOMIC = ("divider", "page", "image", "table")    # içine yazılamayan, yalnızca bütün olarak seçilen bloklar
+ATOMIC = ("divider", "page", "image", "table")    # blocks that cannot be typed in, only selected as a whole
 MAX_INDENT = 8
 
 
@@ -23,19 +23,19 @@ MAX_INDENT = 8
 class Block:
     type: str = "text"      # text h1 h2 h3 bullet number todo toggle quote callout code divider page image table
     text: str = ""
-    checked: bool = False   # yalnızca todo
-    indent: int = 0         # kaç kademe içeride
-    color: str = ""         # "red" yazı rengi, "red_back" arka plan
-    open: bool = True       # yalnızca toggle
-    styles: str = ""        # her harfin biçimi (core/styles.py)
-    page: int = 0           # yalnızca page: bağlantının açtığı sayfa; yazısı o sayfanın adıdır
-    image: str = ""         # yalnızca image: görselin core/images.py içindeki adı; yazısı görselin açıklamasıdır
-    size: int = 0           # yalnızca image: genişliği, sayfanın yüzdesi; 0 kendi boyu
-    header: bool = False    # yalnızca table: ilk satır başlık mı
-    icon: str = ""          # yalnızca callout: değiştirilmiş simgesi
+    checked: bool = False   # only for todo
+    indent: int = 0         # how many levels deep
+    color: str = ""         # "red" is a text color, "red_back" a background
+    open: bool = True       # only for toggle
+    styles: str = ""        # the style of each letter (core/styles.py)
+    page: int = 0           # only for page: the page the link opens; the text is that page's title
+    image: str = ""         # only for image: its name in core/images.py; the text is the caption
+    size: int = 0           # only for image: width as a percentage of the page; 0 is its own size
+    header: bool = False    # only for table: is the first row a header?
+    icon: str = ""          # only for callout: the icon, if it was changed
 
     def extra(self):
-        """Veritabanındaki extra sütunu: type, text ve checked dışındaki alanlar."""
+        """The extra column in the database: every field except type, text and checked."""
         return json.dumps({"indent": self.indent, "color": self.color, "open": self.open, "styles": self.styles,
                            "page": self.page, "image": self.image, "size": self.size, "header": self.header, "icon": self.icon})
 
@@ -44,45 +44,45 @@ class Block:
         return cls(type, text, bool(checked), **json.loads(extra))
 
     def part(self, start, end=None):
-        """Yazının start-end arasını taşıyan kopya."""
+        """A copy that holds the text between start and end."""
         return replace(self, text=self.text[start:end], styles=clean(self.styles[start:end]))
 
     def add(self, other):
-        """other'ın yazısını biçimiyle birlikte sona ekler."""
+        """Appends the text of other together with its styles."""
         if self.type != "code":
             self.styles = clean(fill(self.text, self.styles) + fill(other.text, other.styles))
         self.text += other.text
 
 
 class Document:
-    """i, first ve last blok sıralarıdır (last dahil); cursor yazı içindeki imleç yeridir.
+    """i, first and last are block positions (last is included); cursor is a position in the text.
 
-    İşlemler imlecin gideceği (blok, imleç) yerini, yapacak iş yoksa None döndürür.
+    Operations return the (block, cursor) place the cursor should go to, or None if there was nothing to do.
     """
 
     def __init__(self, blocks=None):
         self.blocks = blocks or [Block()]
-        self.undo_steps = []    # blok listesinin eski kopyaları
+        self.undo_steps = []    # older copies of the block list
         self.redo_steps = []
-        self.typing = None      # şu an yazı yazılan bloğun sırası
+        self.typing = None      # position of the block being typed in
 
-    # --- İç içe yapı ---
+    # --- Nesting ---
 
     def children_end(self, i):
-        """i'nin son alt bloğundan sonraki sıra."""
+        """The position after the last child of i."""
         end = i + 1
         while end < len(self.blocks) and self.blocks[end].indent > self.blocks[i].indent:
             end += 1
         return end
 
     def range_end(self, first, last):
-        """Seçili blokların ve bütün alt bloklarının bittiği yer."""
+        """Where the selected blocks and all their children end."""
         return max(self.children_end(i) for i in range(first, last + 1))
 
     def visible(self):
-        """Her blok için: ekranda mı, yoksa kapalı bir açılır listenin içinde mi?"""
+        """For each block: is it on the screen, or inside a closed toggle list?"""
         result = []
-        closed = None    # içinde olduğumuz kapalı listenin girintisi
+        closed = None    # indent of the closed list we are in
         for block in self.blocks:
             if closed is not None and block.indent <= closed:
                 closed = None
@@ -92,7 +92,7 @@ class Document:
         return result
 
     def neighbor(self, i, step):
-        """step yönündeki (-1 yukarı, 1 aşağı) ilk görünen blok; yoksa None."""
+        """The first visible block in the direction of step (-1 up, 1 down); None if there is none."""
         visible = self.visible()
         i += step
         while 0 <= i < len(self.blocks):
@@ -102,27 +102,27 @@ class Document:
         return None
 
     def fix_indents(self):
-        """Hiçbir blok üstündekinden bir kademeden fazla içeride olamaz."""
+        """A block can be at most one level deeper than the one above it."""
         limit = 0
         for block in self.blocks:
             block.indent = min(block.indent, limit, MAX_INDENT)
             limit = block.indent + 1
 
     def reveal(self, i):
-        """i'yi gizleyen kapalı listeleri açar."""
+        """Opens the closed lists that hide i."""
         level = self.blocks[i].indent
         for block in reversed(self.blocks[:i]):
             if block.indent < level:
                 level = block.indent
                 block.open = True
 
-    # --- Yazma ---
+    # --- Typing ---
 
     def set_text(self, i, text, cursor=None):
-        """cursor: değişiklikten sonraki imleç yeri; verilmezse yazının sonu."""
+        """cursor: where the cursor is after the change; the end of the text if not given."""
         if text == self.blocks[i].text:
             return
-        if self.typing != i:    # aynı bloğa arka arkaya yazılan harfler tek adım sayılır
+        if self.typing != i:    # letters typed one after another in the same block count as one step
             self.remember()
             self.typing = i
         block = self.blocks[i]
@@ -133,13 +133,13 @@ class Document:
         self.typing = None
 
     def cut(self, i, start, end):
-        """start-end arasındaki seçili yazıyı siler; hatırlamak çağıranın işidir."""
+        """Deletes the selected text between start and end; the caller must call remember."""
         block = self.blocks[i]
         self.blocks[i] = block.part(0, start)
         self.blocks[i].add(block.part(end))
 
     def split(self, i, cursor, end=None):
-        """Enter. cursor-end arası seçiliyse önce silinir."""
+        """Enter. If cursor-end is selected, it is deleted first."""
         if self.blocks[i].type in ATOMIC:
             return self.insert_after(i)
         self.remember()
@@ -147,9 +147,9 @@ class Document:
             self.cut(i, cursor, end)
         block = self.blocks[i]
         if block.type == "code":
-            block.text = block.text[:cursor] + "\n" + block.text[cursor:]    # kodda biçim yoktur
+            block.text = block.text[:cursor] + "\n" + block.text[cursor:]    # code has no styles
             return i, cursor + 1
-        if block.type in LIST_TYPES and not block.text:    # boş madde önce dışarı çıkar, sonra listeyi bitirir
+        if block.type in LIST_TYPES and not block.text:    # an empty item first moves out, then ends the list
             if block.indent:
                 self.shift_range(i, self.children_end(i), -1)
             else:
@@ -158,7 +158,7 @@ class Document:
             return i, 0
 
         new_type = block.type if block.type in LIST_TYPES else "text"
-        if cursor == 0 and block.text:    # başta Enter: üstüne boş blok, yazı türünü korur
+        if cursor == 0 and block.text:    # Enter at the start: an empty block goes above and the text keeps its type
             self.blocks.insert(i, Block(new_type, indent=block.indent))
             return i + 1, 0
         new = Block(new_type, indent=block.indent)
@@ -168,7 +168,7 @@ class Document:
         end = self.children_end(i)
         if block.type == "toggle" and not block.open:
             place = end
-        elif block.type == "toggle" or end > i + 1:    # alt bloklar yerinde kalsın diye onların başına girer
+        elif block.type == "toggle" or end > i + 1:    # goes before the children, so that they stay where they are
             new.indent = min(block.indent + 1, MAX_INDENT)
             if block.type == "toggle":
                 new.type = "text"
@@ -176,7 +176,7 @@ class Document:
         return place, 0
 
     def insert_after(self, i, new=None):
-        """Bloğun ve alt bloklarının altına new bloklarını, verilmezse boş metin bloğu ekler."""
+        """Adds the blocks in new, or an empty text block, below the block and its children."""
         self.remember()
         place = self.children_end(i)
         new = [replace(b, indent=b.indent + self.blocks[i].indent) for b in new or [Block()]]
@@ -186,7 +186,10 @@ class Document:
         return place + len(new) - 1, len(new[-1].text)
 
     def insert_atomic(self, i, new):
-        """Ayraç, sayfa bağlantısı, görsel ya da tablo ekler: boş metin bloğunun yerine, doluysa altına. Altında boş blok açılır."""
+        """Adds a divider, page link, image or table with an empty block below it.
+
+        It replaces an empty text block and goes below any other block.
+        """
         if self.blocks[i].text or self.blocks[i].type in ATOMIC:
             i = self.insert_after(i)[0]
         else:
@@ -196,7 +199,7 @@ class Document:
         return i + 1, 0
 
     def merge_up(self, i):
-        """Blok başında Backspace: önce tür, sonra girinti kalkar, sonra üsttekiyle birleşir."""
+        """Backspace at the start: removes the type first, then the indent, then joins the block above."""
         block = self.blocks[i]
         if block.type != "text":
             self.remember()
@@ -213,14 +216,14 @@ class Document:
         return None if above is None else self.join(above, i)
 
     def merge_down(self, i):
-        """Blok sonunda Delete: alttaki blok buraya eklenir."""
+        """Delete at the end: the block below is added to this one."""
         below = self.neighbor(i, 1)
         return None if below is None else self.join(i, below)
 
     def join(self, above, i):
         self.remember()
         first, second = self.blocks[above], self.blocks[i]
-        if first.type in ATOMIC or second.type in ATOMIC:    # bunlarla birleşilmez, kendileri silinir
+        if first.type in ATOMIC or second.type in ATOMIC:    # these are never joined, they are deleted
             gone = i if second.type in ATOMIC else above
             del self.blocks[gone]
             self.fix_indents()
@@ -229,11 +232,11 @@ class Document:
         first.add(second)
         end = self.children_end(i)
         del self.blocks[i]
-        self.shift_range(i, end - 1, first.indent - second.indent)    # alt bloklar birleşen bloğun altında kalır
+        self.shift_range(i, end - 1, first.indent - second.indent)    # the children stay below the joined block
         return above, cursor
 
     def shortcut(self, i, cursor):
-        """İmlecin solunda "# " gibi bir kısayol varsa bloğun türünü değiştirir."""
+        """Changes the block's type if there is a shortcut such as "# " to the left of the cursor."""
         block = self.blocks[i]
         prefix = block.text[:cursor]
         type = SHORTCUTS.get(prefix)
@@ -249,7 +252,7 @@ class Document:
         return i + 1, 0
 
     def insert_blocks(self, i, cursor, new, end=None):
-        """Yapıştırma. Boş metin bloğunun yerine, değilse imlecin olduğu yere girer; cursor-end arası silinir."""
+        """Paste. Replaces an empty text block, otherwise goes in at the cursor; cursor-end is deleted."""
         if self.blocks[i].type in ATOMIC:
             return self.insert_after(i, new)
         self.remember()
@@ -268,11 +271,11 @@ class Document:
         indent = block.indent
         start = i + 1
         if block.type == "text" and not block.text:
-            start = i                      # boş bloğun yerine
+            start = i                      # in place of the empty block
         elif block.type == "toggle" and not block.open:
-            start = end                    # kapalı listenin altına
+            start = end                    # below the closed list
         elif end > i + 1:
-            indent += 1                    # alt blokları varsa onların başına
+            indent += 1                    # before the children, if there are any
         new = [replace(b, indent=b.indent + indent) for b in new]
         if rest.text:
             new.append(Block(text=rest.text, styles=rest.styles, indent=indent))
@@ -281,7 +284,7 @@ class Document:
         self.reveal(start)
         return start + len(new) - 1 - bool(rest.text), cursor_end
 
-    # --- Seçili bloklar ---
+    # --- Selected blocks ---
 
     def set_type(self, first, type, last=None):
         self.remember()
@@ -294,7 +297,7 @@ class Document:
                 block.styles = ""
 
     def set_style(self, first, last, style, start=0, end=None):
-        """Bloklarda yazının start-end arasına biçimi verir; hepsinde zaten varsa kaldırır."""
+        """Gives the text between start and end this style in every block; removes it if all of it has the style."""
         self.remember()
         blocks = [block for block in self.blocks[first:last + 1] if block.type != "code" and block.type not in ATOMIC]
         on = not all(has_style(block.text, block.styles, start, end, style) for block in blocks)
@@ -308,13 +311,13 @@ class Document:
         block.styles = change_color(block.text, block.styles, start, end, color)
 
     def set_letter_style(self, i, place, value):
-        """Yeni yazılan harfin biçimi; yazma adımının parçasıdır, ayrı geri alınmaz."""
+        """The style of a letter that was just typed. It is part of the typing step and is not undone separately."""
         block = self.blocks[i]
         styles = fill(block.text, block.styles)
         block.styles = clean(styles[:place] + DIGITS[value] + styles[place + 1:])
 
     def inline_mark(self, i, cursor):
-        """İmlecin solunda **kalın** gibi bir yazı tamamlandıysa işaretleri siler ve biçimi verir."""
+        """If a text such as **bold** was just finished to the left of the cursor, removes the marks and applies the style."""
         block = self.blocks[i]
         found = None if block.type == "code" else find_mark(block.text, cursor)
         if found is None:
@@ -348,7 +351,7 @@ class Document:
         self.blocks[i].size = size
 
     def toggle(self, i):
-        """Yapılacak kutusunu işaretler ya da açılır listeyi açıp kapatır."""
+        """Checks a to-do box, or opens and closes a toggle list."""
         self.remember()
         block = self.blocks[i]
         if block.type == "toggle":
@@ -357,7 +360,7 @@ class Document:
             block.checked = not block.checked
 
     def shift(self, first, last, step):
-        """Tab (step 1) ve Shift+Tab (step -1). Yapılamıyorsa False."""
+        """Tab (step 1) and Shift+Tab (step -1). False if it is not possible."""
         block = self.blocks[first]
         if step == 1 and (first == 0 or block.indent > self.blocks[first - 1].indent or block.indent == MAX_INDENT):
             return False
@@ -374,14 +377,14 @@ class Document:
         self.fix_indents()
 
     def move_to(self, first, last, gap):
-        """Blokları alt bloklarıyla gap sırasındaki bloğun önüne taşır; yeni ilk sırayı döndürür."""
+        """Moves the blocks and their children in front of the block at gap; returns the new first position."""
         end = self.range_end(first, last)
         if first <= gap <= end:
             return first
         self.remember()
         moved = self.blocks[first:end]
         next_to = self.blocks[gap if gap < len(self.blocks) else self.neighbor(gap, -1)]
-        change = next_to.indent - moved[0].indent    # yeni komşusuyla aynı hizaya gelir
+        change = next_to.indent - moved[0].indent    # lines up with its new neighbor
         for block in moved:
             block.indent = max(0, block.indent + change)
         del self.blocks[first:end]
@@ -391,7 +394,7 @@ class Document:
         return start
 
     def move_step(self, first, last, step):
-        """Alt+Yukarı / Alt+Aşağı: görünen bir sıra taşır; yeni ilk sırayı döndürür."""
+        """Alt+Up / Alt+Down: moves by one visible block; returns the new first position."""
         end = self.range_end(first, last)
         if step == -1:
             above = self.neighbor(first, -1)
@@ -412,7 +415,7 @@ class Document:
         return i, 0 if above is None else len(self.blocks[i].text)
 
     def duplicate(self, first, last):
-        """Kopyaları hemen altına koyar; kopyaların (ilk, son) sırasını döndürür."""
+        """Puts the copies right below; returns the (first, last) positions of the copies."""
         self.remember()
         end = self.range_end(first, last)
         copies = [replace(block) for block in self.blocks[first:end]]
@@ -420,10 +423,10 @@ class Document:
         self.fix_indents()
         return end, end + len(copies) - 1
 
-    # --- Bilgi ---
+    # --- Information ---
 
     def set_titles(self, titles):
-        """Sayfa bağlantılarının yazısını sayfaların bugünkü adına çevirir; geri alma adımı değildir."""
+        """Sets the text of page links to the current titles of the pages; this is not an undo step."""
         for block in self.blocks:
             if block.type == "page":
                 block.text = titles.get(block.page, block.text)
@@ -432,7 +435,7 @@ class Document:
         return [(i, block) for i, block in enumerate(self.blocks) if block.type in ("h1", "h2", "h3") and block.text]
 
     def number(self, i):
-        """Numaralı maddenin kendi listesindeki sırası."""
+        """The number of a numbered item in its own list."""
         indent = self.blocks[i].indent
         count = 1
         for block in reversed(self.blocks[:i]):
@@ -442,20 +445,20 @@ class Document:
         return count
 
     def count(self, first, last):
-        """Seçili blokların (kelime, karakter) sayısı."""
+        """The (word, character) count of the selected blocks."""
         text = "\n".join(block.text for block in self.blocks[first:last + 1])
         return len(text.split()), len(text.replace("\n", ""))
 
-    # --- Geri alma ---
+    # --- Undo ---
 
     def remember(self):
-        """Değişiklikten hemen önce çağrılır."""
+        """Must be called right before a change."""
         self.undo_steps.append([replace(block) for block in self.blocks])
         self.redo_steps.clear()
         self.typing = None
 
     def replace_all(self, blocks):
-        """Eski sürüme dönüş: bütün blokları değiştirir; geri alınabilir."""
+        """Restores an old version: replaces all blocks; can be undone."""
         self.remember()
         self.blocks = blocks or [Block()]
 
@@ -466,7 +469,7 @@ class Document:
         return self.go_back(self.redo_steps, self.undo_steps)
 
     def go_back(self, source, target):
-        while source and source[-1] == self.blocks:    # hiçbir şey değiştirmemiş işlemler atlanır
+        while source and source[-1] == self.blocks:    # operations that changed nothing are skipped
             source.pop()
         if not source:
             return False

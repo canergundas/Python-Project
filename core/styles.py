@@ -1,19 +1,20 @@
-"""Yazı biçimleri: kalın, italik, altı çizili, üstü çizili, kod.
+"""Text styles: bold, italic, underline, strikethrough, code.
 
-Bir bloğun biçimi, yazısıyla aynı uzunlukta bir metindir: her harfin biçimi bir rakamdır.
-Rakam, biçimlerin toplamıdır (kalın 1 + italik 2 = "3"). Harfin rengi de aynı rakamdadır: renk
-sırasının 32 katı eklenir. Yazı bölünüp birleşince biçim de aynı yerden bölünür. Hiç biçim yoksa boş metin tutulur.
+The style of a block is a text as long as the block's own text: the style of each letter is one digit.
+The digit is the sum of the styles (bold 1 + italic 2 = "3"). It also holds the letter's color: 32 times
+the position of the color is added. When a text is split or joined, its style is split or joined at the
+same place. A text without any style has an empty style text.
 """
 import re
 from itertools import groupby
 
 BOLD, ITALIC, UNDERLINE, STRIKE, CODE = 1, 2, 4, 8, 16
-ALL = 32    # biçimlerin toplamı bundan küçüktür
+ALL = 32    # the sum of the styles is smaller than this
 COLORS = ["", "gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"]
 COLORS += [color + "_back" for color in COLORS[1:]]
-DIGITS = "0123456789abcdefghijklmnopqrstuv"    # renksiz 32 toplam; renkliler için devamı
+DIGITS = "0123456789abcdefghijklmnopqrstuv"    # 32 sums without a color, the rest for the colors
 DIGITS += "".join(chr(0x100 + n) for n in range(ALL * (len(COLORS) - 1)))
-MARKS = [("**", BOLD), ("~~", STRIKE), ("~", STRIKE), ("*", ITALIC), ("`", CODE)]    # uzun olan önce
+MARKS = [("**", BOLD), ("~~", STRIKE), ("~", STRIKE), ("*", ITALIC), ("`", CODE)]    # the longer one first
 INLINE = re.compile(
     r"\\(?P<plain>[\\*~`])"
     r"|`(?P<code>[^`]+)`"
@@ -23,7 +24,7 @@ INLINE = re.compile(
 
 
 def fill(text, styles):
-    """Boş biçimi yazının uzunluğuna tamamlar."""
+    """Extends an empty style text to the length of the text."""
     return styles or "0" * len(text)
 
 
@@ -32,12 +33,12 @@ def clean(styles):
 
 
 def has_style(text, styles, start, end, style):
-    """start-end arasındaki her harfte bu biçim var mı?"""
+    """Does every letter between start and end have this style?"""
     return all(DIGITS.index(digit) & style for digit in fill(text, styles)[start:end])
 
 
 def change_style(text, styles, start, end, style, on):
-    """start-end arasına biçimi verir (on) ya da oradan kaldırır."""
+    """Gives the text between start and end the style (on) or removes it."""
     styles = fill(text, styles)
     values = [DIGITS.index(digit) for digit in styles[start:end]]
     values = [value | style if on else value & ~style for value in values]
@@ -45,7 +46,7 @@ def change_style(text, styles, start, end, style, on):
 
 
 def change_color(text, styles, start, end, color):
-    """start-end arasındaki harflerin rengini değiştirir; biçimleri kalır."""
+    """Changes the color of the letters between start and end; their styles stay."""
     styles = fill(text, styles)
     values = [DIGITS.index(digit) % ALL + COLORS.index(color) * ALL for digit in styles[start:end]]
     return clean(styles[:start] + "".join(DIGITS[value] for value in values) + styles[end:])
@@ -56,16 +57,16 @@ def letter_color(styles, i):
 
 
 def follow_text(old, styles, new, cursor):
-    """Yazı old iken new olduysa biçimi uydurur. cursor, değişiklikten sonraki imleç yeridir.
+    """Adjusts the styles after the text changed from old to new. cursor is its position after the change.
 
-    Araya yazılanlar solundaki harfin, seçili yazının yerine yazılanlar onun biçimini alır.
+    Inserted letters take the style of the letter to their left; letters typed over a selection take its style.
     """
     if not styles:
         return ""
-    end = 0                                      # imleçten sonra değişmeden kalan harf sayısı
+    end = 0                                      # number of unchanged letters after the cursor
     while end < min(len(old), len(new) - cursor) and old[-1 - end] == new[-1 - end]:
         end += 1
-    start = 0                                    # baştan değişmeden kalan harf sayısı
+    start = 0                                    # number of unchanged letters at the start
     while start < min(len(old), len(new)) - end and old[start] == new[start]:
         start += 1
     replaced = len(old) - end > start
@@ -74,7 +75,7 @@ def follow_text(old, styles, new, cursor):
 
 
 def runs(styles):
-    """Aynı biçimdeki parçalar: (başlangıç, bitiş, biçim)."""
+    """The parts that have the same style: (start, end, style)."""
     start = 0
     for digit, group in groupby(styles):
         end = start + len(list(group))
@@ -83,7 +84,7 @@ def runs(styles):
 
 
 def find_mark(text, cursor):
-    """İmlecin solunda yeni kapanan **kalın** gibi bir işaret varsa (başlangıç, işaret, biçim)."""
+    """The mark that was just closed to the left of the cursor, such as **bold**: (start, mark, style)."""
     for mark, style in MARKS:
         close = cursor - len(mark)
         if text[:cursor].endswith(mark):
@@ -95,14 +96,14 @@ def find_mark(text, cursor):
 
 
 def to_inline(text, styles):
-    """Biçimli yazıyı Markdown'a çevirir. Altı çizili ve renk Markdown'da yoktur, atlanır."""
+    """Converts styled text to Markdown. Underline and color do not exist in Markdown and are skipped."""
     styles = change_color(text, styles, 0, len(text), "")
     for style in (BOLD, ITALIC, STRIKE):
         styles = trim_spaces(text, styles, style)
-    # Yan yana gelen bazı biçimler Markdown'da yazılamaz; o zaman önce italik, sonra üstü çizili bırakılır.
+    # Markdown cannot write some styles next to each other; then italic is dropped first, then strikethrough.
     for dropped in (UNDERLINE, UNDERLINE | ITALIC, UNDERLINE | ITALIC | STRIKE):
         kept = change_style(text, styles, 0, len(text), dropped, False)
-        for escape in (False, True):    # yazıdaki * gibi harfler yalnızca biçim sanılacaksa \ ile korunur
+        for escape in (False, True):    # letters such as * are protected with \ only when they would be read as a style
             result = add_marks(text, kept, escape)
             if from_inline(result) == (text, kept):
                 return result
@@ -110,7 +111,7 @@ def to_inline(text, styles):
 
 
 def trim_spaces(text, styles, style):
-    """Biçimli parçanın iki ucundaki boşluklardan biçimi kaldırır: Markdown'da "**a **" kalın olmaz."""
+    """Removes the style from the spaces at both ends of a styled part: in Markdown "**a **" is not bold."""
     for order, neighbor in ((range(len(text)), -1), (reversed(range(len(text))), 1)):
         for i in order:
             beside = i + neighbor
@@ -124,10 +125,10 @@ def add_marks(text, styles, escape):
     marks = {BOLD: "**", ITALIC: "*", STRIKE: "~~", CODE: "`"}
     parts = list(runs(fill(text, styles)))
     result = ""
-    active = []    # açık biçimler, dıştan içe
+    active = []    # open styles, from the outside in
     for n, (start, end, value) in enumerate(parts):
         def length(style):
-            """Biçimin buradan sonra kaç parça sürdüğü; uzun süren dışta açılır, kod hep en içtedir."""
+            """For how many parts the style continues; the longest opens outermost, code is always innermost."""
             following = [bool(part[2] & style) for part in parts[n:]] + [False]
             return -1 if style == CODE else following.index(False)
 
@@ -146,7 +147,7 @@ def add_marks(text, styles, escape):
 
 
 def from_inline(line):
-    """Markdown satırını (yazı, biçim) çiftine çevirir."""
+    """Converts a line of Markdown to a (text, styles) pair."""
     text, styles = read_inline(line, 0)
     return text, clean(styles)
 

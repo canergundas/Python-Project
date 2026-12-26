@@ -9,38 +9,38 @@ from core.table import to_text
 class ToMarkdownTest(unittest.TestCase):
     def test_all_types(self):
         blocks = [
-            Block("h1", "Başlık"), Block("h2", "Alt"), Block("h3", "Küçük"), Block("text", "yazı"), Block("divider"),
-            Block("bullet", "a"), Block("bullet", "b", indent=1), Block("number", "bir"), Block("number", "iki"),
-            Block("todo", "bitti", True), Block("todo", "bekliyor"), Block("toggle", "liste"),
-            Block("quote", "ilk\nikinci"), Block("callout", "dikkat"), Block("code", "x = 1"),
+            Block("h1", "Header"), Block("h2", "Child"), Block("h3", "Small"), Block("text", "text"), Block("divider"),
+            Block("bullet", "a"), Block("bullet", "b", indent=1), Block("number", "one"), Block("number", "two"),
+            Block("todo", "done", True), Block("todo", "waiting"), Block("toggle", "list"),
+            Block("quote", "first\nsecond"), Block("callout", "attention"), Block("code", "x = 1"),
         ]
-        self.assertEqual(to_markdown("Sayfa", blocks), """# Sayfa
+        self.assertEqual(to_markdown("Page", blocks), """# Page
 
-# Başlık
+# Header
 
-## Alt
+## Child
 
-### Küçük
+### Small
 
-yazı
+text
 
 ---
 
 - a
     - b
 
-1. bir
-2. iki
+1. one
+2. two
 
-- [x] bitti
-- [ ] bekliyor
+- [x] done
+- [ ] waiting
 
-- liste
+- list
 
-> ilk
-> ikinci
+> first
+> second
 
-> 💡 dikkat
+> 💡 attention
 
 ```
 x = 1
@@ -48,29 +48,29 @@ x = 1
 """)
 
     def test_page_link(self):
-        self.assertEqual(blocks_to_markdown([Block("page", "Dersler", page=5)]), "[[Dersler]]\n")
+        self.assertEqual(blocks_to_markdown([Block("page", "Lessons", page=5)]), "[[Lessons]]\n")
 
     def test_empty(self):
-        self.assertEqual(to_markdown("Sayfa", []), "# Sayfa\n")
+        self.assertEqual(to_markdown("Page", []), "# Page\n")
 
     def test_code_with_fence(self):
-        self.assertIn("````\n```\n````", to_markdown("Sayfa", [Block("code", "```")]))
+        self.assertIn("````\n```\n````", to_markdown("Page", [Block("code", "```")]))
 
 
 class FromMarkdownTest(unittest.TestCase):
     def test_plain_lines(self):
-        self.assertEqual(from_markdown("bir\r\niki\n\nüç\n"), [Block(text="bir"), Block(text="iki"), Block(text="üç")])
+        self.assertEqual(from_markdown("one\r\ntwo\n\nthree\n"), [Block(text="one"), Block(text="two"), Block(text="three")])
         self.assertEqual(from_markdown(""), [Block()])
 
     def test_other_writers(self):
-        blocks = from_markdown("* a\n\t* b\n+ [X] c\n2) d\n***\n>e\n#etiket\n-f")
+        blocks = from_markdown("* a\n\t* b\n+ [X] c\n2) d\n***\n>e\n#label\n-f")
         self.assertEqual([(b.type, b.text, b.indent) for b in blocks], [
             ("bullet", "a", 0), ("bullet", "b", 1), ("todo", "c", 0), ("number", "d", 0),
-            ("divider", "", 0), ("quote", "e", 0), ("text", "#etiket", 0), ("text", "-f", 0)])
+            ("divider", "", 0), ("quote", "e", 0), ("text", "#label", 0), ("text", "-f", 0)])
         self.assertTrue(blocks[2].checked)
 
     def test_image(self):
-        blocks = [Block("image", "köpek [1]", image="a" * 64 + ".png"), Block("text", "![x](images/" + "b" * 64 + ".jpg)")]
+        blocks = [Block("image", "dog [1]", image="a" * 64 + ".png"), Block("text", "![x](images/" + "b" * 64 + ".jpg)")]
         self.assertEqual(from_markdown(blocks_to_markdown(blocks)), blocks)
 
     def test_dash_row_stays_in_table(self):
@@ -78,25 +78,25 @@ class FromMarkdownTest(unittest.TestCase):
         self.assertEqual(from_markdown(blocks_to_markdown(blocks)), blocks)
 
     def test_callout_icon(self):
-        blocks = [Block("callout", "yangın", icon="🔥"), Block("quote", "alıntı")]
+        blocks = [Block("callout", "fire", icon="🔥"), Block("quote", "quote")]
         self.assertEqual(from_markdown(blocks_to_markdown(blocks)), blocks)
 
     def test_code(self):
-        self.assertEqual(from_markdown("```python\ndef f():\n    # yorum\n\n    return 1\n```\nson"),
-                         [Block("code", "def f():\n    # yorum\n\n    return 1"), Block(text="son")])
+        self.assertEqual(from_markdown("```python\ndef f():\n    # comment\n\n    return 1\n```\nend"),
+                         [Block("code", "def f():\n    # comment\n\n    return 1"), Block(text="end")])
         self.assertEqual(from_markdown("- a\n\t```\n\tif x:\n\t\treturn\n\t```"),
                          [Block("bullet", "a"), Block("code", "if x:\n\treturn", indent=1)])
-        self.assertEqual(from_markdown("```\nyarım"), [Block("code", "yarım")])
+        self.assertEqual(from_markdown("```\nhalf"), [Block("code", "half")])
 
     def test_styles(self):
-        block = Block("bullet", "kalın ve kod", styles="111110000ggg")
-        self.assertEqual(blocks_to_markdown([block]), "- **kalın** ve `kod`\n")
-        self.assertEqual(from_markdown("- **kalın** ve `kod`"), [block])
+        block = Block("bullet", "thick or key", styles="111110000ggg")
+        self.assertEqual(blocks_to_markdown([block]), "- **thick** or `key`\n")
+        self.assertEqual(from_markdown("- **thick** or `key`"), [block])
         self.assertEqual(from_markdown("```\n**a**\n```"), [Block("code", "**a**")])
 
     def test_round_trip(self):
-        """Kaydedilen her sayfa geri okununca aynı kalmalı (rastgele sayfalar)."""
-        texts = ["a", "ığüşöçİ 😀", "# başlık değil", "- madde değil", "1. x", "> x", "---", "\\ters", "\\\\sunucu\\klasör", "\\# x", "```", "[] x", "*a*", "* x *a*", "**", "~b~ `"]
+        """Every saved page must be the same when it is read back (random pages)."""
+        texts = ["a", "ığüşöçİ 😀", "# not a heading", "- not an item", "1. x", "> x", "---", "\\ters", "\\\\server\\folder", "\\# x", "```", "[] x", "*a*", "* x *a*", "**", "~b~ `"]
         types = ["text", "h1", "h2", "h3", "bullet", "number", "todo", "quote", "callout", "code", "divider"]
         for seed in range(300):
             r = random.Random(seed)
@@ -105,22 +105,22 @@ class FromMarkdownTest(unittest.TestCase):
                 type = r.choice(types)
                 text = "" if type == "divider" else r.choice(texts)
                 if type in ("code", "quote", "callout") and r.random() < 0.5:
-                    text += "\n    ikinci\n" if type == "code" else "\nikinci"
+                    text += "\n    second\n" if type == "code" else "\nsecond"
                 styles = "" if type == "code" or r.random() < 0.6 else r.choice("128g") * len(text)
                 nested = blocks and blocks[-1].type in ("bullet", "number", "todo")
                 level = r.randint(0, blocks[-1].indent + 1) if nested else 0
                 blocks.append(Block(type, text, type == "todo" and r.random() < 0.5, level))
                 if from_markdown(blocks_to_markdown([Block("bullet", text, styles=styles)]))[0].styles == styles:
-                    blocks[-1].styles = styles    # bazı biçimler Markdown'da yazılamaz ("**" yazısını kalın yapmak gibi)
+                    blocks[-1].styles = styles    # some styles cannot be written in Markdown (such as making the text "**" bold)
             with self.subTest(seed=seed):
                 self.assertEqual(from_markdown(blocks_to_markdown(blocks)), blocks)
 
 
 class TableAndImageTest(unittest.TestCase):
     def test_table_roundtrip(self):
-        blocks = [Block(text="üst"), Block("table", header=True, text="Ad\tNot\na|b\t**5**\n\t"), Block(text="alt"), Block("table", header=True, text="tek")]
+        blocks = [Block(text="top"), Block("table", header=True, text="Name\tNote\na|b\t**5**\n\t"), Block(text="sub"), Block("table", header=True, text="single")]
         text = blocks_to_markdown(blocks)
-        self.assertIn("| Ad | Not |\n| --- | --- |\n| a\\|b | **5** |\n|  |  |\n", text)
+        self.assertIn("| Name | Note |\n| --- | --- |\n| a\\|b | **5** |\n|  |  |\n", text)
         self.assertEqual(from_markdown(text), blocks)
 
     def test_random_tables(self):
@@ -131,14 +131,14 @@ class TableAndImageTest(unittest.TestCase):
             self.assertEqual(from_markdown(blocks_to_markdown(table)), table, rows)
 
     def test_table_from_other_programs(self):
-        text = "Yazı\n| a | b |\n|:--|--:|\n| c |\nson"
-        self.assertEqual(from_markdown(text), [Block(text="Yazı"), Block("table", header=True, text="a\tb\nc"), Block(text="son")])
+        text = "Text\n| a | b |\n|:--|--:|\n| c |\nend"
+        self.assertEqual(from_markdown(text), [Block(text="Text"), Block("table", header=True, text="a\tb\nc"), Block(text="end")])
 
     def test_pipes_without_line_are_text(self):
         self.assertEqual(from_markdown("| a |\n\n|"), [Block(text="| a |"), Block(text="|")])
 
     def test_image(self):
-        self.assertEqual(blocks_to_markdown([Block("image", "Kedi", image="ab.png")]), "![Kedi](images/ab.png)\n")
+        self.assertEqual(blocks_to_markdown([Block("image", "Cat", image="ab.png")]), "![Cat](images/ab.png)\n")
 
 
 if __name__ == "__main__":

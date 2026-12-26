@@ -1,8 +1,8 @@
-"""Sunum için örnek içerik (veya performans testi için N sayfa) üretir.
+"""Makes sample content for the presentation (or N pages for a performance test).
 
-Kullanım:
+Usage:
     python demo_data.py demo.db
-    python demo_data.py --count 100 yuz_sayfa.db
+    python demo_data.py --count 100 hundred_pages.db
 """
 
 import argparse
@@ -16,77 +16,77 @@ from core.store import Store
 def create_demo(path):
     store = Store(str(path))
     try:
-        dersler = store.add_page(None, "Ders Notları")
+        lectures = store.add_page(None, "Lecture Notes")
         store.save_blocks(
-            dersler,
+            lectures,
             [
-                Block("h1", "Güz Dönemi Dersleri"),
-                Block("text", "Tüm ders notları ve proje planları burada toplanır."),
-                Block("bullet", "Python Programlama"),
-                Block("bullet", "Veritabanı Sistemleri"),
-                Block("quote", "Az, sade ve anlatılabilir kod en iyi koddur."),
+                Block("h1", "Fall Semester Courses"),
+                Block("text", "All lecture notes and project plans are collected here."),
+                Block("bullet", "Python Programming"),
+                Block("bullet", "Database Systems"),
+                Block("quote", "Short, simple and explainable code is the best code."),
             ],
         )
 
-        python_sayfa = store.add_page(dersler, "Python Projesi")
+        project = store.add_page(lectures, "Python Project")
         store.save_blocks(
-            python_sayfa,
+            project,
             [
-                Block("h1", "Notion Klonu"),
-                Block("h2", "Mimari"),
-                Block("number", "core/: iş mantığı ve SQLite veritabanı"),
-                Block("number", "ui/: wxPython pencere, ağaç ve blok editörü"),
+                Block("h1", "Notion Clone"),
+                Block("h2", "Architecture"),
+                Block("number", "core/: business logic and SQLite database"),
+                Block("number", "ui/: wxPython window, tree and block editor"),
                 Block("code", "with self.db:\n    self.db.execute('DELETE FROM block WHERE page_id = ?', (page_id,))"),
             ],
         )
 
-        yapilacaklar = store.add_page(python_sayfa, "Teslim Listesi")
+        tasks = store.add_page(project, "Hand-in List")
         store.save_blocks(
-            yapilacaklar,
+            tasks,
             [
-                Block("h2", "Sunum Öncesi"),
-                Block("todo", "Otomatik testleri çalıştır", checked=True),
-                Block("todo", "Türkçe arama testini göster (İstanbul / ISI)", checked=True),
-                Block("todo", "Satır satır kod provası yap", checked=False),
+                Block("h2", "Before the Presentation"),
+                Block("todo", "Run the automated tests", checked=True),
+                Block("todo", "Show the Turkish search test (İstanbul / ISI)", checked=True),
+                Block("todo", "Rehearse the code line by line", checked=False),
             ],
         )
 
-        kisisel = store.add_page(None, "İstanbul Gezi Planı")
+        travel = store.add_page(None, "İstanbul Travel Plan")
         store.save_blocks(
-            kisisel,
+            travel,
             [
-                Block("h1", "Hafta Sonu Rotası"),
-                Block("text", "Müze kartı ile %50 indirimli giriş yapılabilir."),
-                Block("todo", "Boğaz vapur saatlerine bak", checked=False),
-                Block("table", "Durak\tSaat\nEminönü\t10.00\nÜsküdar\t13.00", header=True),
-                Block("page", "Ders Notları", page=dersler),
+                Block("h1", "Weekend Route"),
+                Block("text", "Entry is 50% off with a museum card."),
+                Block("todo", "Check the Bosphorus ferry times", checked=False),
+                Block("table", "Stop\tTime\nEminönü\t10.00\nÜsküdar\t13.00", header=True),
+                Block("page", "Lecture Notes", page=lectures),
             ],
         )
 
-        odevler = store.add_page(None, "Ödevler")
+        homework = store.add_page(None, "Homework")
         data = DatabaseStore(store.db)
         database = Database(
             [
-                Property(1, "Durum", "select", ["Yapılacak", "Sürüyor", "Bitti"]),
-                Property(2, "Teslim", "date"),
-                Property(4, "Etiket", "multi_select", ["Python", "Sunum", "Rapor"]),
-                Property(3, "Puan", "number"),
+                Property(1, "Status", "select", ["To do", "In progress", "Done"]),
+                Property(2, "Due", "date"),
+                Property(4, "Tags", "multi_select", ["Python", "Presentation", "Report"]),
+                Property(3, "Points", "number"),
             ],
             group=1,
         )
-        data.save(odevler, database)
+        data.save(homework, database)
         data.add_rows(
-            odevler,
+            homework,
             [
-                ("Proje raporu", {1: "Sürüyor", 2: "2027-01-08", 3: "30", 4: "Python\nRapor"}),
-                ("Kod provası", {1: "Yapılacak", 2: "2027-01-11", 4: "Python\nSunum"}),
-                ("Konu seçimi", {1: "Bitti", 2: "2026-12-24", 3: "10"}),
+                ("Project report", {1: "In progress", 2: "2027-01-08", 3: "30", 4: "Python\nReport"}),
+                ("Code rehearsal", {1: "To do", 2: "2027-01-11", 4: "Python\nPresentation"}),
+                ("Choosing a topic", {1: "Done", 2: "2026-12-24", 3: "10"}),
             ],
         )
 
-        for page_id, icon in ((dersler, "📚"), (python_sayfa, "🐍"), (kisisel, "🌉"), (odevler, "✅")):
+        for page_id, icon in ((lectures, "📚"), (project, "🐍"), (travel, "🌉"), (homework, "✅")):
             store.set_icon(page_id, icon)
-        store.set_favorite(python_sayfa, True)
+        store.set_favorite(project, True)
     finally:
         store.close()
 
@@ -97,12 +97,12 @@ def create_many(path, count):
         parents = []
         for i in range(1, count + 1):
             parent_id = parents[(i - 1) % len(parents)] if parents and i % 3 != 1 else None
-            pid = store.add_page(parent_id, f"Sayfa {i:03d}")
+            pid = store.add_page(parent_id, f"Page {i:03d}")
             store.save_blocks(
                 pid,
                 [
-                    Block("h1", f"Başlık {i}"),
-                    Block("text", f"Örnek içerik satırı — İstanbul, ISI ve %50 testi (#{i})."),
+                    Block("h1", f"Heading {i}"),
+                    Block("text", f"Sample line for testing İstanbul, ISI and %50 (#{i})."),
                 ],
             )
             if len(parents) < 10:
@@ -112,21 +112,21 @@ def create_many(path, count):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Notion Klon demo verisi üretici")
-    parser.add_argument("output", nargs="?", default="demo.db", help="Hedef .db dosyası")
-    parser.add_argument("--count", type=int, default=0, help="Belirtilirse N adet test sayfası üretir")
+    parser = argparse.ArgumentParser(description="Makes demo data for Notion Clone")
+    parser.add_argument("output", nargs="?", default="demo.db", help="the .db file to create")
+    parser.add_argument("--count", type=int, default=0, help="make this many test pages instead of the demo content")
     args = parser.parse_args()
 
     out = Path(args.output)
-    if out.exists():    # yanlışlıkla gerçek not dosyası verilirse silinmesin
-        parser.error(f"{out} zaten var. Önce silin ya da başka bir ad verin.")
+    if out.exists():    # a real notes file given by mistake must not be deleted
+        parser.error(f"{out} already exists. Delete it first or choose another name.")
 
     if args.count > 0:
         create_many(out, args.count)
-        print(f"{args.count} sayfalık dosya oluşturuldu: {out}")
+        print(f"{args.count} pages written to {out}")
     else:
         create_demo(out)
-        print(f"Demo dosyası oluşturuldu: {out}")
+        print(f"Demo written to {out}")
 
 
 if __name__ == "__main__":

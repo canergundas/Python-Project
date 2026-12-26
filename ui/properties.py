@@ -1,4 +1,4 @@
-"""Veritabanı satırı sayfa olarak açılınca adının altında duran özellikler. Değere tıklayınca değişir."""
+"""The properties below the title when a database row is open as a page. Clicking a value changes it."""
 import wx
 
 from core.database import parse_value, show_value
@@ -11,19 +11,19 @@ from ui.theme import THEME, px
 from ui.widgets import draw_check, draw_icon, draw_round, draw_text, ui_font
 
 LINE = px(34)
-NAMES = px(170)    # özellik adlarının genişliği
+NAMES = px(170)    # width of the property names
 ENTER = (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
 
 
 class PropertyPanel(wx.Panel):
     def __init__(self, parent, frame):
-        """frame: property_row() -> (veritabanının id'si, ayarları, satır) ya da None, ve database_view.data."""
+        """frame: property_row() -> (id of the database, its settings, row) or None, and database_view.data."""
         super().__init__(parent, style=wx.FULL_REPAINT_ON_RESIZE)
         self.frame = frame
         self.theme = THEME
         self.database_id = self.database = self.row = None
         self.hovered = -1
-        self.editing = None    # kutuda yazılan özellik
+        self.editing = None    # the property being typed in the box
         self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
         self.box = wx.TextCtrl(self, style=wx.BORDER_NONE | wx.TE_PROCESS_ENTER)
         self.box.SetFont(ui_font())
@@ -35,7 +35,7 @@ class PropertyPanel(wx.Panel):
         self.Bind(wx.EVT_LEAVE_WINDOW, lambda event: self.set_hovered(-1))
         self.Bind(wx.EVT_LEFT_DOWN, lambda event: self.edit(self.hovered))
 
-    # --- Testlerin yerine geçtiği pencereler ---
+    # --- Dialogs that tests replace ---
 
     def ask_text(self, title, value=""):
         return ask_text(self, title, value)
@@ -49,10 +49,10 @@ class PropertyPanel(wx.Panel):
     def pick_date(self, stored, on_pick, point):
         pick_date(self, stored, on_pick, point)
 
-    # --- Gösterme ---
+    # --- Showing ---
 
     def show(self):
-        """Açık sayfanın özelliklerini okur; sayfa bir veritabanının satırı değilse gizlenir."""
+        """Reads the properties of the open page; hides if the page is not a row of a database."""
         self.commit()
         found = self.frame.property_row()
         self.database_id, self.database, self.row = found or (None, None, None)
@@ -70,7 +70,7 @@ class PropertyPanel(wx.Panel):
     def value_rect(self, n):
         return wx.Rect(NAMES, n * LINE, max(self.GetClientSize().width - NAMES, px(40)), LINE)
 
-    # --- Değiştirme ---
+    # --- Changing ---
 
     def set_value(self, property, stored):
         self.frame.database_view.data.set_value(self.database_id, self.row.id, property.id, stored)
@@ -85,7 +85,7 @@ class PropertyPanel(wx.Panel):
         row = self.row
 
         def on_set(value):
-            if self.row and self.row.id == row.id:    # menü açıkken başka sayfaya geçilmiş olabilir
+            if self.row and self.row.id == row.id:    # another page may have been opened while the menu was open
                 self.set_value(property, value)
 
         point = self.ClientToScreen(self.value_rect(n).GetBottomLeft())
@@ -107,7 +107,7 @@ class PropertyPanel(wx.Panel):
             self.box.SelectAll()
 
     def commit(self):
-        """Kutudaki yazıyı saklar; geçersizse eski değer kalır."""
+        """Stores the text in the box; if it is not valid, the old value stays."""
         property, self.editing = self.editing, None
         if not property:
             return
@@ -115,7 +115,7 @@ class PropertyPanel(wx.Panel):
         try:
             stored = parse_value(property, self.box.GetValue())
         except ValueError as error:
-            wx.CallAfter(self.show_error, str(error))    # odak olayının içinde pencere açılmaz
+            wx.CallAfter(self.show_error, str(error))    # a dialog cannot open inside a focus event
             return
         self.frame.database_view.data.set_value(self.database_id, self.row.id, property.id, stored)
         self.row.values[property.id] = stored
@@ -130,7 +130,7 @@ class PropertyPanel(wx.Panel):
         else:
             event.Skip()
 
-    # --- Fare ve çizim ---
+    # --- Mouse and drawing ---
 
     def set_hovered(self, n):
         if n != self.hovered:
@@ -171,7 +171,7 @@ class PropertyPanel(wx.Panel):
             draw_check(dc, rect.x, rect.y + (LINE - px(16)) // 2, bool(stored), self.theme)
         elif not stored:
             dc.SetTextForeground(self.theme["faint"])
-            draw_text(dc, "Boş", rect)
+            draw_text(dc, "Empty", rect)
         elif property.type in ("select", "multi_select"):
             draw_tags(dc, property, stored, rect, self.theme)
         else:

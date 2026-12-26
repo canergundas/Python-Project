@@ -39,7 +39,7 @@ class PagesTest(DesktopCase):
         self.assertEqual(self.run_script("demo_data.py", self.file).returncode, 0)
         self.start()
         self.press("Ctrl+K")
-        self.type("istanbul gezi")
+        self.type("istanbul travel")
         self.press("Enter")
         self.wait_for(self.open_page, self.query("SELECT title FROM page WHERE title LIKE '%stanbul%'")[0][0])
         self.close()

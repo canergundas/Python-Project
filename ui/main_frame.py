@@ -27,7 +27,7 @@ class MainFrame(wx.Frame):
     RETRY_MS = 2000
 
     def __init__(self, store):
-        super().__init__(None, title="Notion Klon", size=(px(1200), px(800)))
+        super().__init__(None, title="Notion Clone", size=(px(1200), px(800)))
         self.SetMinSize((px(640), px(420)))
         self.settings = Settings(store.db)
         use_theme(self.settings.get("theme", "dark"))
@@ -37,14 +37,14 @@ class MainFrame(wx.Frame):
         self.store = store
         self.history = History(store.db)
         self.looks, self.images = LookStore(store), Images(store.db)
-        self.look = Look()         # açık sayfanın simgesi, kapağı ve yazı tipi
+        self.look = Look()         # icon, cover and font of the open page
         self.current_page_id = None
         self.document = None
-        self.title = ""            # açık sayfanın adı; yazılırken Store'dan yenidir
+        self.title = ""            # title of the open page; newer than in Store while it is being typed
         self.dirty = False
         self._save_error_shown = False
-        self.visited = []          # açılan sayfalar, Alt+Sol ve Alt+Sağ için
-        self.place = -1            # visited içinde bulunduğumuz yer
+        self.visited = []          # opened pages, for Alt+Left and Alt+Right
+        self.place = -1            # where we are in visited
 
         self.timer = wx.Timer(self)
         self.Bind(wx.EVT_TIMER, self._on_autosave, self.timer)
@@ -63,8 +63,8 @@ class MainFrame(wx.Frame):
         self.database_title.SetFont(ui_font(TITLE_SIZE, 700))
         self.database_title.SetBackgroundColour(theme["back"])
         self.database_title.SetForegroundColour(theme["text"])
-        self.database_title.SetHint("Adsız")
-        self.database_title.SetMargins(0)    # tablonun sol kenarıyla hizalı
+        self.database_title.SetHint("Untitled")
+        self.database_title.SetMargins(0)    # lines up with the left edge of the table
         self.database_title.Bind(wx.EVT_TEXT, self._on_database_title)
         self.database_head = PageHead(self.right_panel, self, self.database_title, SIDE, SIDE + 10)
         self.empty = self._build_empty()
@@ -88,12 +88,12 @@ class MainFrame(wx.Frame):
         self.open_page(last if last in titles else next(iter(titles), None))
 
     def _build_empty(self):
-        """Hiç sayfa yokken görünen yazı ve düğme."""
+        """The text and button shown when there are no pages."""
         panel = wx.Panel(self.right_panel)
-        text = wx.StaticText(panel, label="Henüz sayfa yok")
+        text = wx.StaticText(panel, label="No pages yet")
         text.SetFont(ui_font())
         text.SetForegroundColour(theme["faint"])
-        button = FlatButton(panel, "Yeni sayfa", "add")
+        button = FlatButton(panel, "New page", "add")
         button.Bind(wx.EVT_BUTTON, lambda event: self.sidebar.add_page())
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.AddStretchSpacer()
@@ -104,7 +104,7 @@ class MainFrame(wx.Frame):
         return panel
 
     def _build_shortcuts(self):
-        """Menü çubuğu olmadığı için kısayollar doğrudan pencereye bağlanır."""
+        """There is no menu bar, so the shortcuts are bound directly to the window."""
         shift = wx.ACCEL_CTRL | wx.ACCEL_SHIFT
         entries = []
         for flags, key, action in (
@@ -125,7 +125,7 @@ class MainFrame(wx.Frame):
             entries.append(wx.AcceleratorEntry(flags, key, id))
         self.SetAcceleratorTable(wx.AcceleratorTable(entries))
 
-    # --- Editörün kullandığı "pages" işlevleri ---
+    # --- The "pages" functions used by the editor ---
 
     def page_titles(self):
         return {id: title for id, _, title, _ in self.store.pages()}
@@ -134,25 +134,25 @@ class MainFrame(wx.Frame):
         return self.sidebar.list.icons
 
     def set_look(self, look):
-        """Açık sayfanın simgesini, kapağını ya da yazı tipini değiştirir ve kaydeder."""
+        """Changes the icon, cover or font of the open page and saves it."""
         self.look = look
         self.sidebar.change(self.looks.save, self.current_page_id, look)
         self.editor.set_look(look) if self.document else self.database_head.show(look)
         self.right_panel.Layout()
 
     def create_page(self, title):
-        """Açık sayfanın altına sayfa ekler. Hata olursa söyler ve bağlantı eklenmesin diye editöre de iletir."""
+        """Adds a page below the open one. Reports an error and raises it again, so that the editor adds no link."""
         self.save_now()
         try:
             page_id = self.store.add_page(self.current_page_id, title)
         except StoreError as err:
-            show_error(self, f"Sayfa eklenemedi: {err}")
+            show_error(self, f"Could not add the page: {err}")
             raise
         self.sidebar.refresh()
         return page_id
 
     def property_row(self):
-        """Açık sayfa bir veritabanının satırıysa (veritabanının id'si, ayarları, satır); değilse None."""
+        """(id of the database, its settings, row) if the open page is a row of a database, otherwise None."""
         data = self.database_view.data
         parent = next((parent for id, parent, *_ in self.store.pages() if id == self.current_page_id), None)
         database = data.load(parent)
@@ -161,7 +161,7 @@ class MainFrame(wx.Frame):
         return parent, database, next(row for row in data.rows(parent) if row.id == self.current_page_id)
 
     def commit(self):
-        """Yarım yazılmış hücre ya da özellik kaybolmasın."""
+        """A half-typed cell or property must not be lost."""
         self.database_view.commit()
         self.editor.commit()
 
@@ -169,18 +169,18 @@ class MainFrame(wx.Frame):
         return backlinks(self.store.db, self.current_page_id)
 
     def _on_database_title(self, event):
-        # Windows yazı rengi değişince de bu olayı gönderir; o zaman ad aynıdır
+        # Windows also sends this event when the text color changes; the title is the same then
         if self.database_title.GetValue() != self.title:
             self.set_title(self.database_title.GetValue())
 
     def set_title(self, title):
-        """Sayfa adı yazıldıkça çağrılır; Store'a otomatik kayıtla gider."""
+        """Called while the page title is typed; it reaches Store with the automatic save."""
         self.title = title
         self.sidebar.list.set_title(self.current_page_id, title)
         self._show_path()
         self.on_editor_change()
 
-    # --- Kayıt ---
+    # --- Saving ---
 
     def on_editor_change(self):
         if self.current_page_id is None:
@@ -196,17 +196,17 @@ class MainFrame(wx.Frame):
         if not self.dirty:
             return True
         try:
-            if self.document:    # veritabanı sayfasında yalnızca ad değişir
+            if self.document:    # on a database page only the title changes
                 self.document.end_typing()
                 self.store.save_blocks(self.current_page_id, self.document.blocks)
             self.store.rename_page(self.current_page_id, self.title.strip())
         except StoreError as err:
-            self.top_bar.set_error("Kaydedilemedi, yeniden deneniyor")
+            self.top_bar.set_error("Could not save, trying again")
             self.timer.StartOnce(self.RETRY_MS)
             if not self._save_error_shown:
                 self._save_error_shown = True
-                show_error(self, f"Not kaydedilemedi ({err}).\n"
-                                 "Yazınız ekranda korunuyor; kayıt otomatik olarak yeniden denenecek.")
+                show_error(self, f"Could not save the note ({err}).\n"
+                                 "Your text is still on the screen; saving will be tried again automatically.")
             return False
         self.dirty = False
         self._save_error_shown = False
@@ -220,30 +220,30 @@ class MainFrame(wx.Frame):
         try:
             self.history.add(self.current_page_id, self.document.blocks)
         except StoreError:
-            pass    # sayfanın kendisi kayıtlı; sürüm sonraki kayıtta yeniden denenir
+            pass    # the page itself is saved; the version is tried again on the next save
 
-    # --- Sayfa açma ---
+    # --- Opening pages ---
 
     def is_database(self, page_id):
         return self.database_view.data.load(page_id) is not None
 
     def open_page(self, page_id):
-        """Sayfayı açar; açılamazsa eski sayfa ekranda kalır ve False döner."""
+        """Opens the page; if it cannot be opened, the old page stays on the screen and it returns False."""
         self.commit()
         if not self.save_now():
             return False
         try:
             titles = self.page_titles()
             if page_id is not None and page_id not in titles:
-                show_error(self, "Bu sayfa silinmiş.")
+                show_error(self, "This page has been deleted.")
                 return False
             blocks = self.store.load_blocks(page_id)
             is_database = self.is_database(page_id)
             look = self.looks.load(page_id)
         except StoreError as err:
-            show_error(self, f"Sayfa okunamadı: {err}")
+            show_error(self, f"Could not read the page: {err}")
             return False
-        # Okuma başarılı olmadan buraya gelinmez: yoksa eski yazı yeni sayfanın üstüne kaydedilirdi
+        # Only reached if reading succeeded: otherwise the old text would be saved over the new page
         self.current_page_id = page_id
         self.title = titles.get(page_id, "")
         self.look = look
@@ -287,8 +287,8 @@ class MainFrame(wx.Frame):
             button.Refresh()
 
     def pages_changed(self):
-        """Sayfa listesi değişti. Açık sayfa baştan yüklenmez, yoksa geri alma geçmişi silinirdi."""
-        self.save_now()    # yazılmakta olan ad, Store'daki eski adla ezilmesin
+        """The page list changed. The open page is not reloaded, or its undo history would be lost."""
+        self.save_now()    # the title being typed must not be overwritten by the old one in Store
         self.sidebar.refresh()
         titles = self.sidebar.list.titles
         if self.current_page_id not in titles:
@@ -301,13 +301,13 @@ class MainFrame(wx.Frame):
         if self.document and renamed:
             self.editor.show(self.document, self.title)
         elif self.document:
-            self.editor.sync()    # adı değişen sayfalara giden bağlantılar yenilensin
+            self.editor.sync()    # refreshes links to pages whose title changed
         else:
-            self.database_view.changed()    # satırlar kenar çubuğundan ya da çöpten değişmiş olabilir
+            self.database_view.changed()    # rows may have been changed from the sidebar or the trash
         self._show_path()
 
     def next_place(self, step):
-        """Geri (-1) ya da ileri (1) gidince visited içinde varılacak yer; silinmiş sayfalar atlanır. Yoksa None."""
+        """The place in visited reached by going back (-1) or forward (1); skips deleted pages. None if there is none."""
         titles, i = self.sidebar.list.titles, self.place + step
         while 0 <= i < len(self.visited) and self.visited[i] not in titles:
             i += step
@@ -320,17 +320,17 @@ class MainFrame(wx.Frame):
             if not self.open_page(self.visited[place]):
                 self.place = old
 
-    # --- Kısayollar ve üst çubuk ---
+    # --- Shortcuts and top bar ---
 
     def focus_title(self):
         self.editor.title.SetFocus()
 
     def undo(self, name):
-        """name: "Undo" ya da "Redo". Odak bir yazı kutusundaysa (sayfa adı, tablo hücresi) o kutunun yazısına uygulanır."""
+        """name: "Undo" or "Redo". If a text box has the focus (page title, table cell), it applies to that box."""
         focus = wx.Window.FindFocus()
         if isinstance(focus, wx.TextCtrl) and not isinstance(focus.GetParent(), (BlockRow, SimpleTable)):
             getattr(focus, name)()
-        elif self.editor.IsShown():    # görünmeyen sayfa değişmesin
+        elif self.editor.IsShown():    # a page that is not visible must not change
             getattr(self.editor, name.lower())()
 
     def toggle_favorite(self):
@@ -343,7 +343,7 @@ class MainFrame(wx.Frame):
         self.Layout()
 
     def toggle_theme(self):
-        """Pencereyi öbür renklerle baştan kurar: her parça rengini kurulurken alır."""
+        """Rebuilds the window in the other colors: each part takes its color when it is created."""
         self.commit()
         if not self.save_now():
             return
@@ -356,12 +356,12 @@ class MainFrame(wx.Frame):
         self.Destroy()
 
     def _remember(self):
-        """Sonraki açılış için açık dalları ve kenar çubuğunun genişliğini saklar."""
+        """Saves the open branches and the sidebar width for the next start."""
         self.settings.set("open", list(self.sidebar.list.open))
         self.settings.set("sidebar", self.sidebar.GetSize().width)
 
     def open_search(self):
-        if not self.save_now():    # son yazılanlar da aransın
+        if not self.save_now():    # so that the latest text is searched too
             return
         with QuickFind(self, self.store, self.sidebar.list) as dialog:
             dialog.ShowModal()
@@ -372,8 +372,8 @@ class MainFrame(wx.Frame):
     def _on_close(self, event):
         self.commit()
         if not self.save_now() and event.CanVeto():
-            question = "Son değişiklikler kaydedilemedi. Yine de çıkmak istiyor musunuz?"
-            if not ask(self, question, "Yine de çık"):
+            question = "The latest changes could not be saved. Do you still want to exit?"
+            if not ask(self, question, "Exit anyway"):
                 event.Veto()
                 return
         self.timer.Stop()

@@ -1,13 +1,13 @@
-"""Veritabanının filtre ve sıralama menüleri ile açık olanları gösteren etiketler."""
+"""The filter and sort menus of a database, and the chips that show the active ones."""
 import wx
 
 from core.database import TITLE, parse_value, show_value
 from ui.theme import GAP
 from ui.widgets import FlatButton
 
-COMMON = [("içerir", "contains"), ("içermez", "does not contain"), ("eşittir", "is"), ("eşit değil", "is not"),
-          ("boş", "is empty"), ("boş değil", "is not empty")]
-COMPARE = [("küçüktür", "<"), ("büyüktür", ">")]
+COMMON = [("contains", "contains"), ("does not contain", "does not contain"), ("is", "is"), ("is not", "is not"),
+          ("is empty", "is empty"), ("is not empty", "is not empty")]
+COMPARE = [("less than", "<"), ("greater than", ">")]
 
 
 def property_icon(property):
@@ -23,16 +23,16 @@ def filter_text(database, filter):
     property_id, operator, value = filter
     property = database.property(property_id)
     if property.type == "checkbox":
-        return f"{property.name}: " + ("işaretli" if value else "işaretsiz")
+        return f"{property.name}: " + ("checked" if value else "unchecked")
     name = next(name for name, op in COMMON + COMPARE if op == operator)
     return f"{property.name} {name} {value if 'contain' in operator else show_value(property, value)}".strip()
 
 
 class FilterBar(wx.WrapSizer):
-    """Etiketler burada durur, sığmayan alt satıra geçer; tıklanınca değiştirme ve kaldırma menüsü açılır."""
+    """Holds the chips and wraps them onto the next line; clicking one opens a menu to change or remove it."""
 
     def __init__(self, view):
-        """view: DatabaseView; database, save, popup, ask_text ve show_error kullanılır."""
+        """view: DatabaseView; its database, save, popup, ask_text and show_error are used."""
         super().__init__(wx.HORIZONTAL, wx.REMOVE_LEADING_SPACES)
         self.view = view
         self.chips = []
@@ -45,7 +45,7 @@ class FilterBar(wx.WrapSizer):
         for sorts, items, text, menu in ((True, database.sorts, sort_text, self.sort_chip_menu),
                                          (False, database.filters, filter_text, self.filter_chip_menu)):
             for n, item in enumerate(items):
-                if database.property(item[0]):    # özelliği silinmiş olabilir
+                if database.property(item[0]):    # its property may have been deleted
                     chip = FlatButton(self.view, text(database, item), kind="chip")
                     chip.Bind(wx.EVT_BUTTON, lambda event, n=n, menu=menu: menu(n))
                     self.Add(chip, 0, wx.RIGHT | wx.BOTTOM, GAP)
@@ -55,19 +55,19 @@ class FilterBar(wx.WrapSizer):
         database = self.view.database
         return [database.property(TITLE)] + database.properties
 
-    # --- Sıralama ---
+    # --- Sorting ---
 
     def sort_menu(self):
         items = [(p.name, self.direction_items(p), property_icon(p)) for p in self.properties()]
         if self.view.database.sorts:
-            items += [None, ("Sıralamayı kaldır", lambda: self.set_sorts([]), "trash")]
+            items += [None, ("Remove sorts", lambda: self.set_sorts([]), "trash")]
         self.view.popup(items)
 
     def direction_items(self, property):
-        return [("Artan", lambda: self.add_sort(property.id, False)), ("Azalan", lambda: self.add_sort(property.id, True))]
+        return [("Ascending", lambda: self.add_sort(property.id, False)), ("Descending", lambda: self.add_sort(property.id, True))]
 
     def add_sort(self, property_id, descending):
-        """Özellik zaten sıralanıyorsa yönü değişir, sırası değişmez; yoksa sona eklenir."""
+        """If the property is already sorted, its direction changes and its place stays; otherwise it is added at the end."""
         sorts = dict(self.view.database.sorts)
         sorts[property_id] = descending
         self.set_sorts(list(sorts.items()))
@@ -76,18 +76,18 @@ class FilterBar(wx.WrapSizer):
         sorts = self.view.database.sorts
         property = self.view.database.property(sorts[n][0])
         self.view.popup(self.direction_items(property) + [
-            None, ("Bu sıralamayı kaldır", lambda: self.set_sorts(sorts[:n] + sorts[n + 1:]), "trash")])
+            None, ("Remove this sort", lambda: self.set_sorts(sorts[:n] + sorts[n + 1:]), "trash")])
 
     def set_sorts(self, sorts):
         self.view.database.sorts = sorts
         self.view.save()
 
-    # --- Filtre ---
+    # --- Filtering ---
 
     def filter_menu(self):
         items = [(p.name, self.operator_items(p, self.add_filter), property_icon(p)) for p in self.properties()]
         if self.view.database.filters:
-            items += [None, ("Filtreleri kaldır", lambda: self.set_filters([]), "trash")]
+            items += [None, ("Remove filters", lambda: self.set_filters([]), "trash")]
         self.view.popup(items)
 
     def add_filter(self, filter):
@@ -101,22 +101,22 @@ class FilterBar(wx.WrapSizer):
 
         property = self.view.database.property(filters[n][0])
         self.view.popup(self.operator_items(property, replace) + [
-            None, ("Bu filtreyi kaldır", lambda: self.set_filters(filters[:n] + filters[n + 1:]), "trash")])
+            None, ("Remove this filter", lambda: self.set_filters(filters[:n] + filters[n + 1:]), "trash")])
 
     def set_filters(self, filters):
         self.view.database.filters = filters
         self.view.save()
 
     def operator_items(self, property, on_choose):
-        """on_choose((özellik numarası, işlem, değer))"""
+        """on_choose((property id, operator, value))"""
         def choose(operator, value=""):
             return lambda: on_choose((property.id, operator, value))
 
         if property.type == "checkbox":
-            return [("işaretli", choose("is", "1")), ("işaretsiz", choose("is"))]
+            return [("checked", choose("is", "1")), ("unchecked", choose("is"))]
         items = []
         for name, operator in COMMON + (COMPARE if property.type in ("number", "date") else []):
-            if property.type == "multi_select" and operator in ("is", "is not"):    # "içerir" yeterli
+            if property.type == "multi_select" and operator in ("is", "is not"):    # "contains" is enough
                 continue
             if operator in ("is empty", "is not empty"):
                 items.append((name, choose(operator)))
@@ -127,10 +127,10 @@ class FilterBar(wx.WrapSizer):
         return items
 
     def ask_value(self, property, operator, on_choose):
-        text = (self.view.ask_text(f"{property.name}: aranan değer") or "").strip()
+        text = (self.view.ask_text(f"{property.name}: value to find") or "").strip()
         if not text:
             return
-        if "contain" not in operator:    # "içerir" değerin bir parçasını arar
+        if "contain" not in operator:    # "contains" searches for a part of the value
             try:
                 text = parse_value(property, text)
             except ValueError as error:

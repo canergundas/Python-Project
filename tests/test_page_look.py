@@ -47,7 +47,7 @@ class LookStoreTest(unittest.TestCase):
     def test_duplicated_page_keeps_looks(self):
         page = self.store.add_page(None, "A")
         for icon in "🌱🌳":
-            self.looks.save(self.store.add_page(page, "iç"), Look(icon))
+            self.looks.save(self.store.add_page(page, "inner"), Look(icon))
         self.looks.save(page, Look("📚"))
         copy = self.store.duplicate_page(page)
         self.looks.copy(page, copy)
@@ -64,8 +64,8 @@ class LookStoreTest(unittest.TestCase):
         self.assertIsNone(images.load(unused))
 
     def test_find_emojis(self):
-        self.assertEqual(find_emojis("PYTHON"), [("Doğa ve hayvanlar", ["🐍"])])
-        self.assertEqual(find_emojis("yokböyle"), [])
+        self.assertEqual(find_emojis("PYTHON"), [("Nature and animals", ["🐍"])])
+        self.assertEqual(find_emojis("nosuchxy"), [])
         everything = [emoji for _, emojis in find_emojis("") for emoji in emojis]
         self.assertEqual(len(find_emojis("")), len(SECTIONS))
         self.assertEqual(len(set(everything)), len(everything))
@@ -75,9 +75,9 @@ class PageLookTest(unittest.TestCase):
     def setUp(self):
         self.store = Store(":memory:")
         self.addCleanup(self.store.close)
-        self.page = self.store.add_page(None, "Sayfa")
-        self.other = self.store.add_page(None, "Öbür")
-        self.store.save_blocks(self.other, [Block("page", "", page=self.page), Block("h1", "Başlık"), Block(text="yazı")])
+        self.page = self.store.add_page(None, "Page")
+        self.other = self.store.add_page(None, "Other")
+        self.store.save_blocks(self.other, [Block("page", "", page=self.page), Block("h1", "Header"), Block(text="text")])
         self.frame = MainFrame(self.store)
         self.frame.SetPosition((-3000, 0))
         self.frame.ShowWithoutActivating()
@@ -107,7 +107,7 @@ class PageLookTest(unittest.TestCase):
         self.assertGreater(title.GetPosition().y, before + 100)
         head.change(cover=f"image:{self.frame.images.add(png())}")
         self.assertEqual(head.image.GetSize(), (8, 4))
-        head.change(cover="image:99")    # kayıp görsel sayfayı bozmaz
+        head.change(cover="image:99")    # a missing image does not break the page
         self.assertIsNone(head.image)
         head.change(cover="")
         self.assertEqual(title.GetPosition().y, before)
@@ -115,10 +115,10 @@ class PageLookTest(unittest.TestCase):
     def test_cover_menu(self):
         self.frame.open_page(self.page)
         head = self.frame.editor.head
-        with patch("ui.page_head.show_menu", lambda window, items, point: choose(items, "Renk", "Mavi")):
+        with patch("ui.page_head.show_menu", lambda window, items, point: choose(items, "Color", "Blue")):
             head.cover_menu()
         self.assertEqual(self.frame.look.cover, "blue")
-        with patch("ui.page_head.pick_image", lambda parent, images: None):    # dosya penceresinde vazgeçildi
+        with patch("ui.page_head.pick_image", lambda parent, images: None):    # the file dialog was cancelled
             head.pick_cover()
         self.assertEqual(self.frame.look.cover, "blue")
 
@@ -128,7 +128,7 @@ class PageLookTest(unittest.TestCase):
         self.frame.open_page(self.other)
         wx.Yield()
         width = self.frame.editor.rows[2].box.GetSize().width
-        choose(self.frame.page_menu.items(), "Tam genişlik")
+        choose(self.frame.page_menu.items(), "Full width")
         wx.Yield()
         self.assertGreaterEqual(self.frame.editor.rows[2].box.GetSize().width, width)
 
@@ -138,9 +138,9 @@ class PageLookTest(unittest.TestCase):
         editor = self.frame.editor
         box = editor.rows[2].box
         size, width = box.GetFont().GetFractionalPointSize(), box.GetSize().width
-        choose(self.frame.page_menu.items(), "Yazı tipi", "Mono")
-        choose(self.frame.page_menu.items(), "Küçük yazı")
-        choose(self.frame.page_menu.items(), "Tam genişlik")
+        choose(self.frame.page_menu.items(), "Font", "Mono")
+        choose(self.frame.page_menu.items(), "Small text")
+        choose(self.frame.page_menu.items(), "Full width")
         wx.Yield()
         self.assertEqual(self.frame.looks.load(self.other), Look(font="mono", small=True, wide=True))
         self.assertEqual({row.box.GetFont().GetFaceName() for row in editor.rows}, {face(CODE_FONT)})
@@ -154,7 +154,7 @@ class PageLookTest(unittest.TestCase):
         self.frame.page_menu.to_database()
         self.frame.database_head.change(icon="📋")
         self.assertEqual(self.frame.looks.load(self.page).icon, "📋")
-        self.assertNotIn("Küçük yazı", labels(self.frame.page_menu.items()))
+        self.assertNotIn("Small text", labels(self.frame.page_menu.items()))
 
 
 class PickerTest(unittest.TestCase):
@@ -163,7 +163,7 @@ class PickerTest(unittest.TestCase):
         self.addCleanup(parent.Destroy)
         picked = []
         picker = EmojiPicker(parent, picked.append, True)
-        picker.box.SetValue("roket")
+        picker.box.SetValue("rocket")
         self.assertEqual(picker.list.emojis, ["🚀"])
         picker.box.SetValue("")
         for key in (wx.WXK_RIGHT, wx.WXK_DOWN, wx.WXK_LEFT, wx.WXK_RETURN):
@@ -184,14 +184,14 @@ class DatePickerTest(unittest.TestCase):
 
     def test_write_and_step(self):
         picker = self.open("2026-12-31")
-        self.assertEqual((picker.box.GetValue(), picker.name.GetLabel()), ("31 Aralık 2026", "Aralık 2026"))
+        self.assertEqual((picker.box.GetValue(), picker.name.GetLabel()), ("31 December 2026", "December 2026"))
         picker.box.SetValue("5.2.2027")
-        self.assertEqual(picker.name.GetLabel(), "Şubat 2027")
+        self.assertEqual(picker.name.GetLabel(), "February 2027")
         picker.on_key(wx.WXK_DOWN)
         self.assertEqual(picker.written(), "2027-02-12")
         picker.step_month(-2)
-        self.assertEqual(picker.name.GetLabel(), "Aralık 2026")
-        picker.box.SetValue("yarın")
+        self.assertEqual(picker.name.GetLabel(), "December 2026")
+        picker.box.SetValue("tomorrow")
         self.assertIsNone(picker.written())
 
     def test_click(self):
@@ -205,7 +205,7 @@ class DatePickerTest(unittest.TestCase):
 
 class PicturesTest(unittest.TestCase):
     def test_read_and_fill(self):
-        self.assertIsNone(read_image(b"bozuk"))
+        self.assertIsNone(read_image(b"damaged"))
         self.assertIsNone(read_image(None))
         image = read_image(png(8, 4))
         self.assertEqual(fill_area(image, 100, 20).GetSize(), (100, 20))

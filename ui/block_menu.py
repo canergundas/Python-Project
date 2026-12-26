@@ -1,32 +1,32 @@
-"""⋮⋮ tutamağının ve biçim çubuğunun açtığı menülerin satırları."""
+"""The rows of the menus opened by the ⋮⋮ handle and the format bar."""
 from ui.slash_menu import TYPES
 from ui.theme import COLOR_NAMES
 
 
 def row(name, value, now, action):
-    """Şimdiki değerin yanında işaret durur."""
+    """The current value has a check mark next to it."""
     return name + ("\t✓" if value == now else ""), lambda: action(value), ("block", value)
 
 
 def type_items(now, on_type):
-    return [row(name, value, now, on_type) for name, value in TYPES[:-1]]    # yazılı blok ayraca çevrilmez
+    return [row(name, value, now, on_type) for name, value in TYPES[:-1]]    # a block with text is not turned into a divider
 
 
 def color_items(now, on_color):
-    items = [("Yazı rengi", None), row("Varsayılan yazı", "", now, on_color)]
-    items += [row(name + " yazı", value, now, on_color) for name, value in COLOR_NAMES]
-    items += [("Arka plan rengi", None)]
-    return items + [row(name + " arka plan", value + "_back", now, on_color) for name, value in COLOR_NAMES]
+    items = [("Text color", None), row("Default text", "", now, on_color)]
+    items += [row(name + " text", value, now, on_color) for name, value in COLOR_NAMES]
+    items += [("Background color", None)]
+    return items + [row(name + " background", value + "_back", now, on_color) for name, value in COLOR_NAMES]
 
 
 def block_items(type, color, count, on_type, on_color, on_duplicate, on_delete):
-    """type ve color: bloğun şimdiki türü ve rengi. count: (kelime, karakter)."""
+    """type and color: the block's current type and color. count: (words, characters)."""
     return [
-        ("Türe çevir", type_items(type, on_type), "turn"),
-        ("Renk", color_items(color, on_color), "color"),
+        ("Turn into", type_items(type, on_type), "turn"),
+        ("Color", color_items(color, on_color), "color"),
         None,
-        ("Çoğalt\tCtrl+D", on_duplicate, "copy"),
-        ("Sil\tDel", on_delete, "trash"),
+        ("Duplicate\tCtrl+D", on_duplicate, "copy"),
+        ("Delete\tDel", on_delete, "trash"),
         None,
-        ("{} kelime, {} karakter".format(*count), None),
+        ("{} words, {} characters".format(*count), None),
     ]

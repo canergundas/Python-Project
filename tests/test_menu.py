@@ -1,4 +1,4 @@
-"""Kendi çizdiğimiz menüyü ekran dışında, fare ve tuş olayları göndererek sınar."""
+"""Tests our own menu outside the screen by sending mouse and key events."""
 import unittest
 
 import wx
@@ -13,7 +13,7 @@ def labels(items):
 
 
 def choose(items, *path):
-    """Menüyü açmadan, adlarını izleyerek satırı bulur ve işlevini çalıştırır."""
+    """Finds a row by following the names, without opening the menu, and runs its action."""
     for name in path:
         items = next(item[1] for item in items if item and item[0].split("\t")[0] == name)
     items()
@@ -25,10 +25,10 @@ class MenuTest(unittest.TestCase):
         self.frame = wx.Frame(None, pos=(-3000, 0))
         self.addCleanup(self.frame.Destroy)
         self.menu = Menu(self.frame, [
-            ("Bölüm", None),
-            ("Bir\tCtrl+B", lambda: self.picked.append(1)),
+            ("Section", None),
+            ("One\tCtrl+B", lambda: self.picked.append(1)),
             None,
-            ("Alt", [("İki", lambda: self.picked.append(2)), ("Üç", lambda: self.picked.append(3))]),
+            ("Child", [("Two", lambda: self.picked.append(2)), ("Three", lambda: self.picked.append(3))]),
         ], search=True)
         self.menu.open(wx.Point(0, 0), activate=False)
         self.addCleanup(self.menu.close)
@@ -57,7 +57,7 @@ class MenuTest(unittest.TestCase):
     def test_submenu(self):
         self.press(self.menu, wx.WXK_UP, wx.WXK_RIGHT)
         submenu = self.menu.submenu
-        self.press(submenu, wx.WXK_LEFT)    # yalnızca alt menü kapanır
+        self.press(submenu, wx.WXK_LEFT)    # only the submenu closes
         self.assertIsNone(self.menu.submenu)
         self.assertFalse(self.menu.closed)
         self.press(self.menu, wx.WXK_RETURN)
@@ -66,7 +66,7 @@ class MenuTest(unittest.TestCase):
         self.assertTrue(self.menu.closed)
 
     def test_mouse(self):
-        self.mouse(self.menu, wx.wxEVT_LEFT_UP, 5)    # bölüm başlığı seçilemez
+        self.mouse(self.menu, wx.wxEVT_LEFT_UP, 5)    # a section heading cannot be selected
         self.assertFalse(self.menu.closed)
         self.mouse(self.menu, wx.wxEVT_MOTION, 2 * LINE + SEPARATOR + 5)
         self.assertTrue(self.menu.submenu.IsShown())
@@ -76,15 +76,15 @@ class MenuTest(unittest.TestCase):
         self.assertEqual(self.picked, [1])
 
     def test_search(self):
-        self.menu.box.SetValue("ÜÇ")
-        self.assertEqual(labels(self.menu.list.items), ["Üç"])
+        self.menu.box.SetValue("THREE")
+        self.assertEqual(labels(self.menu.list.items), ["Three"])
         self.press(self.menu, wx.WXK_RETURN)
         self.assertEqual(self.picked, [3])
 
     def test_search_without_result(self):
-        self.menu.box.SetValue("olmayan")
+        self.menu.box.SetValue("missing")
         self.press(self.menu, wx.WXK_RETURN)
-        self.assertEqual((labels(self.menu.list.items), self.picked), (["Sonuç yok"], []))
+        self.assertEqual((labels(self.menu.list.items), self.picked), (["No results"], []))
         self.menu.box.SetValue("")
         self.assertEqual(len(self.menu.list.items), 4)
 

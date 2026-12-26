@@ -1,4 +1,4 @@
-"""Sürüm geçmişi penceresi: sağdan bir sürüm seçilir, solda önizlenir ve geri dönülebilir."""
+"""The version history window: choose a version on the right, preview it on the left, and restore it."""
 import wx
 
 from core.document import Document
@@ -12,24 +12,24 @@ LIST_WIDTH = px(240)
 
 class HistoryDialog(wx.Dialog):
     def __init__(self, parent, history, page_id, pages=None):
-        """pages: editöre verilen pencere; önizlemede görseller ve bağlantı adları görünsün."""
-        super().__init__(parent, title="Sürüm geçmişi", size=(px(1080), px(680)))
+        """pages: the window given to the editor, so that the preview shows images and link titles."""
+        super().__init__(parent, title="Version history", size=(px(1080), px(680)))
         color_title_bar(self)
         self.history = history
         self.versions = history.versions(page_id)
         self.preview = Editor(self, None, pages, readonly=True)
-        self.message = wx.StaticText(self, label="Henüz kayıtlı sürüm yok.")
+        self.message = wx.StaticText(self, label="No saved versions yet.")
         self.message.SetFont(ui_font())
         self.message.Show(not self.versions)
         self.preview.Show(bool(self.versions))
         self.line = wx.Panel(self, size=(1, -1))
-        self.heading = wx.StaticText(self, label="Sürüm geçmişi")
+        self.heading = wx.StaticText(self, label="Version history")
         self.heading.SetFont(ui_font(weight=600))
-        cards = [(saved.strftime("%d.%m.%Y %H:%M"), []) for _, saved in self.versions]
+        cards = [(saved.strftime("%Y-%m-%d %H:%M"), []) for _, saved in self.versions]
         self.list = CardList(self, cards, flat=True, back="popup")
         self.list.SetMinSize((LIST_WIDTH, -1))
-        self.close = FlatButton(self, "Kapat", id=wx.ID_CANCEL)
-        self.restore = FlatButton(self, "Geri yükle", kind="primary", id=wx.ID_OK)
+        self.close = FlatButton(self, "Close", id=wx.ID_CANCEL)
+        self.restore = FlatButton(self, "Restore", kind="primary", id=wx.ID_OK)
 
         buttons = wx.BoxSizer(wx.HORIZONTAL)
         buttons.AddStretchSpacer()
@@ -75,7 +75,7 @@ class HistoryDialog(wx.Dialog):
         self.preview.show(Document(self.chosen_blocks()))
 
     def on_key(self, event):
-        if event.GetKeyCode() == wx.WXK_ESCAPE:    # wx, Esc için yalnızca wx.Button arar
+        if event.GetKeyCode() == wx.WXK_ESCAPE:    # for Esc, wx looks only for a wx.Button
             self.close.click()
         else:
             event.Skip()

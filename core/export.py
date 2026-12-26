@@ -1,4 +1,4 @@
-"""Bütün çalışma alanını iç içe klasörler ve Markdown dosyaları olarak dışa aktarır. Arayüzü bilmez."""
+"""Exports the whole workspace as nested folders and Markdown files. Knows nothing about the interface."""
 from pathlib import Path
 
 from core.images import Images
@@ -8,13 +8,13 @@ FORBIDDEN = '\\/:*?"<>|'
 
 
 def safe_name(title):
-    """Sayfa başlığından Windows ve Mac için güvenli dosya adı üretir."""
+    """Makes a file name that is safe on Windows and Mac from a page title."""
     cleaned = "".join("_" if ch in FORBIDDEN or ord(ch) < 32 else ch for ch in (title or "").strip())
-    return cleaned.rstrip(". ") or "Adsız"
+    return cleaned.rstrip(". ") or "Untitled"
 
 
 def unique_name(base, used):
-    """Aynı klasörde çakışan adlar için 'Ad (2)', 'Ad (3)' üretir."""
+    """Makes 'Name (2)', 'Name (3)' for names that clash in the same folder."""
     name = base
     n = 2
     while name.lower() in used:
@@ -25,7 +25,7 @@ def unique_name(base, used):
 
 
 def export_all(store, folder):
-    """Silinmemiş tüm sayfaları klasör ağacı ve .md dosyaları olarak yazar; sayfa sayısını döndürür."""
+    """Writes all pages that are not deleted as a folder tree of .md files; returns the number of pages."""
     root = Path(folder)
     root.mkdir(parents=True, exist_ok=True)
     images = Images(store.db)
@@ -41,7 +41,7 @@ def export_all(store, folder):
             name = unique_name(safe_name(title), used)
             blocks = store.load_blocks(page_id)
             (directory / f"{name}.md").write_text(
-                to_markdown(title.strip() or "Adsız", blocks),
+                to_markdown(title.strip() or "Untitled", blocks),
                 encoding="utf-8",
             )
             _write_images(blocks, images, directory)

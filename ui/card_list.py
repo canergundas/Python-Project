@@ -1,4 +1,4 @@
-"""Satırlarını kendi çizen liste: panonun kartları, liste görünümü ve sürüm geçmişi."""
+"""A list that draws its own rows: the board's cards, the list view and the version history."""
 import wx
 
 from ui.theme import GAP, THEME, color_scrollbar, px
@@ -9,9 +9,9 @@ FLAT_HEIGHT = px(34)
 
 
 class CardList(wx.VListBox):
-    """cards: (başlık, [(değer yazısı, etiket rengi ya da "")], simge) listesi; simge isteğe bağlı.
+    """cards: list of (title, [(value text, tag color or "")], icon); the icon is optional.
 
-    flat: kart yerine düz satır, değerler sağda. add: sonda "+ Yeni sayfa" satırı."""
+    flat: plain rows instead of cards, with the values on the right. add: a "+ New page" row at the end."""
 
     def __init__(self, parent, cards, flat=False, add=False, back="back"):
         super().__init__(parent, style=wx.BORDER_NONE)
@@ -28,7 +28,7 @@ class CardList(wx.VListBox):
         color_scrollbar(self, theme)
 
     def set_drop(self, active):
-        """Sürüklenen kart bu sütunun üstündeyken zemini renklenir."""
+        """Colors the background while a dragged card is over this column."""
         self.SetBackgroundColour(self.theme["drop" if active else self.back])
         self.Refresh()
 
@@ -39,7 +39,7 @@ class CardList(wx.VListBox):
             self.Refresh()
 
     def row_at(self, point):
-        """Noktadaki satırın sırası ya da wx.NOT_FOUND. (VListBox'ın HitTest'i satır değil, pencere bölgesi verir.)"""
+        """The position of the row at the point, or wx.NOT_FOUND. (VListBox's own HitTest gives a window region, not a row.)"""
         return self.VirtualHitTest(point[1])
 
     def OnMeasureItem(self, n):
@@ -48,7 +48,7 @@ class CardList(wx.VListBox):
         return GAP + px(16) + LINE_HEIGHT * (1 + len(self.cards[n][1]))
 
     def OnDrawBackground(self, dc, rect, n):
-        pass    # zemini OnDrawItem çizer
+        pass    # OnDrawItem draws the background
 
     def OnDrawItem(self, dc, rect, n):
         theme, lit = self.theme, n == self.hovered or self.IsSelected(n)
@@ -57,7 +57,7 @@ class CardList(wx.VListBox):
                 draw_round(dc, rect, px(6), theme["hover"])
             draw_icon(dc, "add", wx.Rect(rect.x + px(8), rect.y, px(18), rect.height), theme["faint"])
             dc.SetFont(ui_font())
-            draw_text(dc, "Yeni sayfa", wx.Rect(rect.x + px(32), rect.y, rect.width - px(32), rect.height))
+            draw_text(dc, "New page", wx.Rect(rect.x + px(32), rect.y, rect.width - px(32), rect.height))
         elif self.flat:
             if lit:
                 draw_round(dc, rect, px(6), theme["hover"])
@@ -83,11 +83,11 @@ class CardList(wx.VListBox):
             self.draw_value(dc, text, color, line)
 
     def draw_flat(self, dc, line, title, values, icon=""):
-        """Değerler sağdan sola dizilir, kalan yer başlığındır."""
+        """The values are placed from right to left; the title gets the remaining space."""
         dc.SetFont(ui_font(9))
         for text, color in reversed(values):
             width = tag_width(dc, text)
-            if line.width - width < px(160):    # dar pencerede başlığa yer kalsın
+            if line.width - width < px(160):    # leaves space for the title in a narrow window
                 break
             self.draw_value(dc, text, color, wx.Rect(line.x + line.width - width, line.y, width, line.height))
             line.width -= width + px(6)
@@ -103,7 +103,7 @@ class CardList(wx.VListBox):
 
 
 class ColumnHeading(wx.Panel):
-    """Pano sütununun başlığı: seçeneğin renkli etiketi ve kart sayısı."""
+    """The heading of a board column: the colored tag of the option and the number of cards."""
 
     def __init__(self, parent, name, color, count):
         super().__init__(parent, size=(-1, px(32)))

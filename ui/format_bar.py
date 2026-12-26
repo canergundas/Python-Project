@@ -1,4 +1,4 @@
-"""Yazı seçilince üstünde çıkan çubuk: blok türü, kalın, italik, altı ve üstü çizili, kod, renk."""
+"""The bar above selected text: block type, bold, italic, underline, strikethrough, code, color."""
 import wx
 
 from core.styles import BOLD, CODE, ITALIC, STRIKE, UNDERLINE, has_style, letter_color
@@ -8,18 +8,18 @@ from ui.widgets import draw_icon, draw_round, draw_text, ui_font
 
 HEIGHT = px(36)
 TYPE_WIDTH, COLOR_WIDTH, WIDTH = px(124), px(44), px(30)
-STYLES = [("B", BOLD, "Kalın (Ctrl+B)"), ("I", ITALIC, "İtalik (Ctrl+I)"), ("U", UNDERLINE, "Altı çizili (Ctrl+U)"),
-          ("S", STRIKE, "Üstü çizili (Ctrl+Shift+S)"), ("</>", CODE, "Kod (Ctrl+E)")]
+STYLES = [("B", BOLD, "Bold (Ctrl+B)"), ("I", ITALIC, "Italic (Ctrl+I)"), ("U", UNDERLINE, "Underline (Ctrl+U)"),
+          ("S", STRIKE, "Strikethrough (Ctrl+Shift+S)"), ("</>", CODE, "Code (Ctrl+E)")]
 
 
 class FormatBar(wx.PopupWindow):
-    """Klavye odağını almaz; seçim metin kutusunda durur."""
+    """Does not take the keyboard focus; the selection stays in the text box."""
 
     def __init__(self, parent, on_type, on_style, on_color):
         super().__init__(parent)
         self.on_type, self.on_style, self.on_color = on_type, on_style, on_color
         self.theme = THEME
-        self.row = self.block = None    # seçimin olduğu satır ve bloğu
+        self.row = self.block = None    # the row with the selection, and its block
         self.start = self.end = 0
         self.hovered = -1
         self.SetSize((TYPE_WIDTH + WIDTH * len(STYLES) + COLOR_WIDTH + px(8), HEIGHT))
@@ -34,14 +34,14 @@ class FormatBar(wx.PopupWindow):
         self.row, self.block, self.start, self.end = row, block, start, end
         box = row.box
         first = box.ClientToScreen(box.PositionToCoords(box.to_position(start)))
-        self.Position((first.x - px(8), first.y - px(6)), (0, box.GetCharHeight() + px(12)))    # üste sığmazsa alta geçer
+        self.Position((first.x - px(8), first.y - px(6)), (0, box.GetCharHeight() + px(12)))    # goes below if it does not fit above
         if self.GetPosition().y > first.y and first.y - HEIGHT - px(6) > 0:
             self.SetPosition((self.GetPosition().x, first.y - HEIGHT - px(6)))
         self.Refresh()
         self.Show()
 
     def cell(self, n):
-        """n. parçanın yeri: önce tür, sonra biçimler, en sonda renk."""
+        """The place of part n: first the type, then the styles, the color last."""
         if n == 0:
             return wx.Rect(px(4), px(4), TYPE_WIDTH, HEIGHT - px(8))
         width = WIDTH if n <= len(STYLES) else COLOR_WIDTH
@@ -53,7 +53,7 @@ class FormatBar(wx.PopupWindow):
     def set_hovered(self, n):
         if n != self.hovered:
             self.hovered = n
-            self.SetToolTip("Türe çevir" if n == 0 else STYLES[n - 1][2] if 0 < n <= len(STYLES) else "Yazı rengi")
+            self.SetToolTip("Turn into" if n == 0 else STYLES[n - 1][2] if 0 < n <= len(STYLES) else "Text color")
             self.Refresh()
 
     def on_motion(self, event):

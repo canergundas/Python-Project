@@ -1,4 +1,4 @@
-"""Programın hatırladıkları: tema, son açılan sayfa, açık dallar, kenar çubuğunun genişliği. Arayüzü bilmez."""
+"""What the program remembers: theme, last page, open branches, sidebar width. Knows nothing about the interface."""
 import json
 
 

@@ -7,7 +7,7 @@ from core.links import fold
 
 
 StoreError = sqlite3.Error
-SNIPPET = 40    # arama sonucunda bulunan kelimenin iki yanında gösterilen harf sayısı
+SNIPPET = 40    # letters shown on each side of the word found in a search
 
 
 SCHEMA = (
@@ -36,7 +36,7 @@ SCHEMA = (
         extra   TEXT    NOT NULL DEFAULT '{}'
     )
     """,
-    # Sayfanın bloklarını ve alt sayfalarını bulmak için bütün tablo taranmasın
+    # So that finding a page's blocks and subpages does not scan the whole table
     "CREATE INDEX IF NOT EXISTS block_page ON block (page_id)",
     "CREATE INDEX IF NOT EXISTS page_parent ON page (parent_id)",
 )
@@ -47,7 +47,7 @@ def now():
 
 
 def snippet(text, query):
-    """Yazının, aranan kelimenin çevresindeki parçası. query fold'dan geçmiş olmalı."""
+    """The part of the text around the searched word. query must have gone through fold."""
     text = " ".join(text.split())
     place = max(fold(text).find(query), 0)
     start, end = max(place - SNIPPET, 0), place + len(query) + SNIPPET
@@ -111,7 +111,7 @@ class Store:
         cur = parent_id
         while cur is not None:
             if cur == page_id:
-                raise ValueError("Sayfa kendi altına taşınamaz")
+                raise ValueError("A page cannot be moved below itself")
             row = self.db.execute(
                 "SELECT parent_id FROM page WHERE id = ?",
                 (cur,),
@@ -158,20 +158,20 @@ class Store:
             (page_id,),
         ).fetchone()
         if not row:
-            raise ValueError("Sayfa bulunamadı")
+            raise ValueError("Page not found")
 
         parent_id, title, status = row
-        copy_title = f"{title} (kopya)" if title.strip() else ""
+        copy_title = f"{title} (copy)" if title.strip() else ""
         root_pos = self._next_pos(parent_id)
 
-        copies = {}    # eski sayfa id'si -> kopyasının id'si
+        copies = {}    # old page id -> id of its copy
         with self.db:
             self._copy_subtree(page_id, parent_id, copy_title, status, root_pos, copies)
             self._relink(copies)
         return copies[page_id]
 
     def _relink(self, copies):
-        """Kopyadaki bağlantılar, hedefi de kopyalandıysa asıl sayfaya değil kopyasına gitsin."""
+        """Links in a copy go to the copy of their target, not to the original, if the target was copied too."""
         for new_id in copies.values():
             links = self.db.execute(
                 "SELECT id, extra FROM block WHERE page_id = ? AND type = 'page'",
@@ -255,12 +255,12 @@ class Store:
         ).fetchall()
 
     def set_icon(self, page_id, icon):
-        """icon: tek emoji; simgeyi kaldırmak için boş yazı."""
+        """icon: a single emoji; an empty text removes the icon."""
         with self.db:
             self.db.execute("UPDATE page SET icon = ? WHERE id = ?", (icon, page_id))
 
     def icons(self):
-        """Simgesi olan sayfalar: {id: emoji}."""
+        """The pages that have an icon: {id: emoji}."""
         return dict(self.db.execute("SELECT id, icon FROM page WHERE icon != ''"))
 
     def mark_opened(self, page_id):
@@ -268,7 +268,7 @@ class Store:
             self.db.execute("UPDATE page SET opened = ? WHERE id = ?", (now(), page_id))
 
     def recent(self, limit=10):
-        """Son açılan sayfalar, en yeni önce: (id, title) listesi. Program kapanınca da hatırlanır."""
+        """Recently opened pages, newest first: list of (id, title). Remembered after the program closes."""
         return self.db.execute(
             "SELECT id, title FROM page WHERE deleted = 0 AND opened != '' "
             "ORDER BY opened DESC LIMIT ?",
@@ -323,9 +323,9 @@ class Store:
         ).fetchall()
 
     def find(self, text):
-        """Ctrl+K araması: (id, title, bulunan satır, düzenlenme zamanı) listesi.
+        """The Ctrl+K search: list of (id, title, line found, time edited).
 
-        Adında geçenler önce, sonra en son düzenlenenler. Yalnızca adında geçiyorsa satır boştur.
+        Matches in the title come first, then the most recently edited. The line is empty if only the title matches.
         """
         query = fold(text.strip())
         if not query:

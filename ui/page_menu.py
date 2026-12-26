@@ -1,4 +1,4 @@
-"""Üst çubuktaki "⋯" menüsü: açık sayfayla yapılan işler."""
+"""The "⋯" menu in the top bar: what can be done with the open page."""
 from dataclasses import replace
 from pathlib import Path
 
@@ -25,23 +25,23 @@ class PageMenu:
         show_menu(self.frame, self.items())
 
     def items(self):
-        """show_menu'nün beklediği (ad, işlev, simge) listesi."""
+        """The list of (name, action, icon) that show_menu expects."""
         frame, page_id = self.frame, self.frame.current_page_id
         items = [] if frame.database_view.IsShown() else self.look_items()
         if frame.database_view.IsShown():
-            items += [("Normal sayfaya çevir", self.to_page, "page")]
+            items += [("Turn into normal page", self.to_page, "page")]
         else:
-            items += [("Sürüm geçmişi", self.open_history, "history"), ("Veritabanına çevir", self.to_database, "database")]
-        items += [None, ("Markdown içe aktar…", self.import_markdown, "import")]
+            items += [("Version history", self.open_history, "history"), ("Turn into database", self.to_database, "database")]
+        items += [None, ("Import Markdown…", self.import_markdown, "import")]
         if frame.editor.IsShown():
-            items.append(("Markdown dışa aktar…", self.export_markdown, "export"))
-        items.append(("CSV içe aktar…", self.import_csv, "import"))
+            items.append(("Export Markdown…", self.export_markdown, "export"))
+        items.append(("Import CSV…", self.import_csv, "import"))
         if frame.database_view.IsShown():
-            items.append(("CSV dışa aktar…", self.export_csv, "export"))
-        items += [None, ("Çöp kutusuna taşı", lambda: frame.sidebar.delete_page(page_id), "trash")]
+            items.append(("Export CSV…", self.export_csv, "export"))
+        items += [None, ("Move to trash", lambda: frame.sidebar.delete_page(page_id), "trash")]
         if frame.editor.IsShown():
             blocks = frame.document.blocks
-            items += [None, ("{} kelime, {} karakter".format(*frame.document.count(0, len(blocks) - 1)), None)]
+            items += [None, ("{} words, {} characters".format(*frame.document.count(0, len(blocks) - 1)), None)]
         return items
 
     def look_items(self):
@@ -51,14 +51,14 @@ class PageMenu:
             return lambda: self.frame.set_look(replace(look, **values))
 
         return [
-            ("Yazı tipi", [(name + "\t✓" * (look.font == font), change(font=font))
-                           for name, font in (("Varsayılan", ""), ("Serif", "serif"), ("Mono", "mono"))], "font"),
-            ("Küçük yazı\t" + ("on" if look.small else "off"), change(small=not look.small), "small"),
-            ("Tam genişlik\t" + ("on" if look.wide else "off"), change(wide=not look.wide), "wide"),
+            ("Font", [(name + "\t✓" * (look.font == font), change(font=font))
+                           for name, font in (("Default", ""), ("Serif", "serif"), ("Mono", "mono"))], "font"),
+            ("Small text\t" + ("on" if look.small else "off"), change(small=not look.small), "small"),
+            ("Full width\t" + ("on" if look.wide else "off"), change(wide=not look.wide), "wide"),
             None,
         ]
 
-    # --- Sürüm geçmişi ve veritabanı ---
+    # --- Version history and database ---
 
     def open_history(self):
         if not self.frame.save_now():
@@ -66,14 +66,14 @@ class PageMenu:
         with HistoryDialog(self.frame, self.frame.history, self.frame.current_page_id, self.frame) as dialog:
             dialog.CentreOnParent()
             if dialog.ShowModal() == wx.ID_OK:
-                self.frame.editor.restore(dialog.chosen_blocks())    # Ctrl+Z ile vazgeçilebilir
+                self.frame.editor.restore(dialog.chosen_blocks())    # can be undone with Ctrl+Z
 
     def to_database(self):
         self.convert(lambda page_id: self.frame.database_view.data.save(page_id, Database.new()))
 
     def to_page(self):
-        if ask(self.frame, "Satırlar sayfa olarak kalır, ama Durum ve Tarih gibi bütün değerleri silinir.\n"
-                           "Bu işlem geri alınamaz.", "Normal sayfaya çevir"):
+        if ask(self.frame, "The rows stay as pages, but all their values, such as Status and Date, will be deleted.\n"
+                           "This cannot be undone.", "Turn into normal page"):
             self.convert(self.frame.database_view.data.remove)
 
     def convert(self, action):
@@ -83,7 +83,7 @@ class PageMenu:
         try:
             action(frame.current_page_id)
         except StoreError as err:
-            show_error(frame, f"Sayfa çevrilemedi: {err}")
+            show_error(frame, f"Could not change the page: {err}")
             return
         frame.open_page(frame.current_page_id)
         frame.pages_changed()
@@ -91,36 +91,36 @@ class PageMenu:
     # --- Markdown ---
 
     def export_markdown(self):
-        if not self.frame.save_now():    # yazılan son hâl ve sayfa adı dosyaya girsin
+        if not self.frame.save_now():    # the file must have the latest text and title
             return
         path = self.ask_save(".md", MARKDOWN)
         if path:
             self.write_file(path, to_markdown(self.title(), self.frame.document.blocks))
 
     def title(self):
-        return self.frame.page_titles()[self.frame.current_page_id] or "Adsız"
+        return self.frame.page_titles()[self.frame.current_page_id] or "Untitled"
 
     def ask_save(self, ending, kind):
-        """Kaydedilecek yolu sorar; vazgeçilirse None."""
+        """Asks for the path to save to; None if it was cancelled."""
         name = "".join("_" if letter in '\\/:*?"<>|' else letter for letter in self.title())
         style = wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT
-        with wx.FileDialog(self.frame, "Dışa aktar", "", name + ending, kind, style) as dialog:
+        with wx.FileDialog(self.frame, "Export", "", name + ending, kind, style) as dialog:
             return dialog.GetPath() if dialog.ShowModal() == wx.ID_OK else None
 
     def ask_open(self, kind):
-        with wx.FileDialog(self.frame, "İçe aktar", "", "", kind, wx.FD_OPEN | wx.FD_FILE_MUST_EXIST) as dialog:
+        with wx.FileDialog(self.frame, "Import", "", "", kind, wx.FD_OPEN | wx.FD_FILE_MUST_EXIST) as dialog:
             return dialog.GetPath() if dialog.ShowModal() == wx.ID_OK else None
 
     def write_file(self, path, text):
         try:
             Path(path).write_text(text, encoding="utf-8")
-            for block in self.frame.document.blocks:    # görseller yanındaki images klasörüne
+            for block in self.frame.document.blocks:    # images go to the images folder next to it
                 data = self.frame.images.load(block.image)
                 if data:
                     (Path(path).parent / "images").mkdir(exist_ok=True)
                     (Path(path).parent / "images" / block.image).write_bytes(data)
         except OSError as err:
-            show_error(self.frame, f"Dosya yazılamadı: {err}")
+            show_error(self.frame, f"Could not write the file: {err}")
 
     def import_markdown(self):
         path = self.ask_open(MARKDOWN)
@@ -128,15 +128,15 @@ class PageMenu:
             self.read_file(path)
 
     def read_file(self, path):
-        """Dosyadan yeni bir sayfa açar. Baştaki "# Başlık" satırı sayfa adı olur, çünkü dışa aktarırken öyle yazılır."""
+        """Opens a new page from a file. A "# Heading" line at the start becomes the title, because export writes it that way."""
         try:
             blocks = from_markdown(Path(path).read_text(encoding="utf-8-sig"))
             for block in blocks:
                 file = Path(path).parent / "images" / block.image
                 if block.image and file.is_file():
-                    self.frame.images.add(file.read_bytes())    # adı içeriğinden geldiği için bağlantı bozulmaz
+                    self.frame.images.add(file.read_bytes())    # the name comes from the content, so the link does not break
         except (OSError, ValueError) as err:
-            show_error(self.frame, f"Dosya okunamadı: {err}")
+            show_error(self.frame, f"Could not read the file: {err}")
             return
         title = blocks.pop(0).text if blocks and blocks[0].type == "h1" else Path(path).stem
         page_id = self.frame.sidebar.change(self.add_page, title, blocks)
@@ -151,7 +151,7 @@ class PageMenu:
     # --- CSV ---
 
     def export_csv(self):
-        """Ekranda görünen satırları, yani filtre ve sıralamadan sonrakileri yazar."""
+        """Writes the rows on the screen, after filtering and sorting."""
         view = self.frame.database_view
         view.commit()
         path = self.ask_save(".csv", CSV)
@@ -160,9 +160,9 @@ class PageMenu:
 
     def write_csv(self, path, text):
         try:
-            Path(path).write_text(text, encoding="utf-8-sig", newline="")    # Excel Türkçe harfleri bununla tanır
+            Path(path).write_text(text, encoding="utf-8-sig", newline="")    # lets Excel recognize Turkish letters
         except OSError as err:
-            show_error(self.frame, f"Dosya yazılamadı: {err}")
+            show_error(self.frame, f"Could not write the file: {err}")
 
     def import_csv(self):
         path = self.ask_open(CSV)
@@ -170,11 +170,11 @@ class PageMenu:
             self.read_csv(path)
 
     def read_csv(self, path):
-        """Dosyadan, adı dosyanın adı olan yeni bir veritabanı sayfası açar."""
+        """Opens a new database page from a file, named after the file."""
         try:
             database, rows = from_csv(Path(path).read_text(encoding="utf-8-sig"))
         except (OSError, ValueError) as err:
-            show_error(self.frame, f"Dosya okunamadı: {err}")
+            show_error(self.frame, f"Could not read the file: {err}")
             return
         page_id = self.frame.sidebar.change(self.add_database, Path(path).stem, database, rows)
         if page_id is not None:

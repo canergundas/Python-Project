@@ -1,13 +1,13 @@
-"""Basit tablo bloğu. Tablo, bloğun yazısında durur: satırlar "\\n", hücreler "\\t" ile ayrılır.
+"""The simple table block. The table is in the block's text: "\\n" separates rows, "\\t" separates cells.
 
-Böylece kayıt, arama ve geri alma tablo için ayrıca bir şey yapmaz. Fonksiyonlar yeni yazıyı döndürür;
-onu bloğa Document.set_text koyar.
+That way saving, search and undo need nothing special for tables. The functions return the new text;
+Document.set_text puts it in the block.
 """
-NEW = "\t\n\t\n\t"    # 3 satır, 2 sütun
+NEW = "\t\n\t\n\t"    # 3 rows, 2 columns
 
 
 def cells(text):
-    """Hücreler; kısa satırlar boş hücreyle tamamlanır."""
+    """The cells; short rows are filled up with empty cells."""
     rows = [line.split("\t") for line in text.split("\n")]
     width = max(len(row) for row in rows)
     return [row + [""] * (width - len(row)) for row in rows]
@@ -24,7 +24,7 @@ def set_cell(text, row, column, value):
 
 
 def insert_row(text, row):
-    """row sırasına boş satır açar."""
+    """Opens an empty row at position row."""
     rows = cells(text)
     rows.insert(row, [""] * len(rows[0]))
     return to_text(rows)
@@ -35,7 +35,7 @@ def insert_column(text, column):
 
 
 def remove_row(text, row):
-    """Son kalan satır silinmez."""
+    """The last remaining row is not removed."""
     rows = cells(text)
     if len(rows) > 1:
         del rows[row]
@@ -43,7 +43,7 @@ def remove_row(text, row):
 
 
 def remove_column(text, column):
-    """Son kalan sütun silinmez."""
+    """The last remaining column is not removed."""
     rows = cells(text)
     if len(rows[0]) > 1:
         rows = [row[:column] + row[column + 1:] for row in rows]

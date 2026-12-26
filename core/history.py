@@ -1,11 +1,11 @@
-"""Sayfa sürümleri: sayfanın eski hâlleri veritabanında saklanır. Arayüzü bilmez."""
+"""Page versions: old states of a page are kept in the database. Knows nothing about the interface."""
 import json
 from datetime import datetime, timedelta
 
 from core.document import Block
 
-MINUTES = 10    # iki sürüm arasında en az bu kadar süre geçer
-LIMIT = 100     # sayfa başına en fazla sürüm
+MINUTES = 10    # at least this much time passes between two versions
+LIMIT = 100     # the most versions kept for a page
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS version (
@@ -28,7 +28,10 @@ class History:
             db.execute(SCHEMA)
 
     def add(self, page_id, blocks, now=None):
-        """Son sürüm yeniyse bir şey yapmaz. Üstüne yazmaz: yoksa yanlışlıkla boşaltılan sayfa sağlam sürümü silerdi."""
+        """Does nothing if the last version is recent.
+
+        It never overwrites that version: a page emptied by accident would replace the good one.
+        """
         now = datetime.now() if now is None else now
         data = dump(blocks)
         with self.db:
@@ -47,7 +50,7 @@ class History:
                 (page_id, page_id, LIMIT))
 
     def versions(self, page_id):
-        """(id, kayıt zamanı) çiftleri, en yeni önce."""
+        """(id, time saved) pairs, newest first."""
         rows = self.db.execute("SELECT id, saved_at FROM version WHERE page_id = ? ORDER BY id DESC",
                                (page_id,)).fetchall()
         return [(row[0], datetime.fromisoformat(row[1])) for row in rows]

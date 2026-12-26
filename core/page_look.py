@@ -1,12 +1,12 @@
-"""Sayfanın görünüşü: kapağı, yazı tipi ve genişliği kendi tablosunda, simgesi Store'un page tablosunda durur."""
+"""How a page looks: its cover, font and width are in their own table, its icon is in Store's page table."""
 from dataclasses import dataclass
 
 
 @dataclass
 class Look:
     icon: str = ""       # emoji
-    cover: str = ""      # "blue", iki renk arası geçiş "blue-purple" ya da "image:" ve görselin adı
-    font: str = ""       # "", "serif" ya da "mono"
+    cover: str = ""      # "blue", a gradient "blue-purple", or "image:" and the name of the image
+    font: str = ""       # "", "serif" or "mono"
     small: bool = False
     wide: bool = False
 
@@ -30,12 +30,12 @@ class LookStore:
                             (page_id, look.cover, look.font, look.small, look.wide))
 
     def cover_images(self):
-        """Kapak olarak kullanılan görsellerin adları."""
+        """The names of the images used as covers."""
         return [cover.removeprefix("image:")
                 for (cover,) in self.db.execute("SELECT cover FROM page_look") if cover.startswith("image:")]
 
     def copy(self, source, target):
-        """Çoğaltılan sayfanın ve iç sayfalarının görünüşü. İki sayfanın alt sayfaları aynı sıradadır."""
+        """The look of a duplicated page and its subpages. The subpages of both are in the same order."""
         self.save(target, self.load(source))
         children = "SELECT id FROM page WHERE parent_id = ? AND deleted = 0 ORDER BY pos, id"
         for old, new in zip(self.db.execute(children, (source,)).fetchall(), self.db.execute(children, (target,)).fetchall()):

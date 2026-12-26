@@ -1,4 +1,4 @@
-"""Ctrl+K ve çöp kutusu pencerelerinin sayfa listesi ile ortak pencere kabuğu."""
+"""The page list of the Ctrl+K and trash windows, and their shared window shell."""
 import wx
 
 from ui.theme import THEME as theme
@@ -10,13 +10,13 @@ BUTTON = px(28)
 
 
 class ResultList(wx.VListBox):
-    """Satırda simge, sayfa adı, soluk not (üst sayfa ya da bulunan satır) ve varsa sağda düğmeler."""
+    """A row has an icon, the page title, a faint note (parent page or the line found) and maybe buttons on the right."""
 
     def __init__(self, parent, on_pick, buttons=()):
-        """on_pick(id): satıra tıklanınca. buttons: (simge, işlev(id)) listesi, soldan sağa."""
+        """on_pick(id): when a row is clicked. buttons: list of (icon, action(id)), from left to right."""
         super().__init__(parent, style=wx.BORDER_NONE)
         self.on_pick, self.buttons = on_pick, buttons
-        self.pages = []    # (id, ad, soluk not, simge)
+        self.pages = []    # (id, title, faint note, icon)
         self.SetBackgroundColour(theme["popup"])
         color_scrollbar(self, theme)
         self.Bind(wx.EVT_MOTION, self.on_motion)
@@ -56,7 +56,7 @@ class ResultList(wx.VListBox):
         return LINE
 
     def OnDrawBackground(self, dc, rect, n):
-        pass    # zemini OnDrawItem çizer
+        pass    # OnDrawItem draws the background
 
     def OnDrawItem(self, dc, rect, n):
         id, title, note, icon = self.pages[n]
@@ -72,7 +72,7 @@ class ResultList(wx.VListBox):
         x = box.x + px(36)
         dc.SetFont(ui_font(weight=500))
         dc.SetTextForeground(theme["text"])
-        title = title.strip() or "Adsız"
+        title = title.strip() or "Untitled"
         draw_text(dc, title, wx.Rect(x, box.y, right - x, box.height))
         x += min(dc.GetTextExtent(title).width, right - x)
         if note and right - x > px(40):
@@ -82,11 +82,11 @@ class ResultList(wx.VListBox):
 
 
 class SearchPopup(wx.Dialog):
-    """Üstünde arama kutusu, altında sayfa listesi olan başlıksız pencere. Esc ya da dışarı tıklamak kapatır."""
+    """A window without a title bar: search box on top, page list below. Esc or clicking outside closes it."""
 
     def __init__(self, parent, title, hint, size, buttons=(), font_size=FONT_SIZE):
         super().__init__(parent, title=title, size=size, style=wx.BORDER_NONE)
-        self.SetBackgroundColour(theme["line"])    # 1 piksellik kenarlık: kenarlarda bu renk görünür
+        self.SetBackgroundColour(theme["line"])    # a 1-pixel border: this color shows at the edges
         body = wx.Panel(self)
         body.SetBackgroundColour(theme["popup"])
         self.box = wx.TextCtrl(body, style=wx.BORDER_NONE | wx.TE_PROCESS_ENTER)
@@ -119,7 +119,7 @@ class SearchPopup(wx.Dialog):
         self.box.SetFocus()
 
     def search(self):
-        raise NotImplementedError    # alt sınıf yazar: self.box içindekini arar, show_pages çağırır
+        raise NotImplementedError    # written by the subclass: searches for what is in self.box and calls show_pages
 
     def pick(self, page_id):
         raise NotImplementedError
@@ -128,7 +128,7 @@ class SearchPopup(wx.Dialog):
         self.pick(page_id)
 
     def show_pages(self, pages, message):
-        """message: listenin üstündeki soluk yazı; boşsa görünmez."""
+        """message: the faint text above the list; hidden if empty."""
         self.list.show_pages(pages)
         self.message.SetLabel(message)
         self.message.Show(bool(message))
@@ -144,7 +144,7 @@ class SearchPopup(wx.Dialog):
             wx.CallAfter(self.close_if_left)
 
     def close_if_left(self):
-        # Kendi açtığı soru kutusu da pencereyi pasif yapar; o açıkken bu pencere kilitlidir (IsEnabled False)
+        # A question box we opened also makes this window inactive; while it is open, this window is disabled
         if self and self.IsEnabled() and not self.IsActive():
             self.close()
 
