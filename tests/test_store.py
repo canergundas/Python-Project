@@ -3,11 +3,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
 from core.document import Block
-from core.store import SNIPPET, Store, snippet
+from core.store import FILE_VERSION, SNIPPET, NewerFileError, Store, snippet
 
 
 class TestStore(unittest.TestCase):
@@ -369,6 +370,18 @@ class TestStore(unittest.TestCase):
             self.assertEqual(edited(), "3")
             self.store.save_blocks(page, [Block(text="x")])
             self.assertEqual(edited(), "4")
+
+    def test_file_of_a_newer_program_is_not_touched(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "newer.db"
+            Store(str(path)).close()
+            with closing(sqlite3.connect(path)) as db:
+                self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (FILE_VERSION,))
+                db.execute(f"PRAGMA user_version = {FILE_VERSION + 1}")
+            before = path.read_bytes()
+            with self.assertRaises(NewerFileError):
+                Store(str(path))
+            self.assertEqual(path.read_bytes(), before)
 
     def test_locked_file(self):
         """While another program locks the file, saving fails and the old text stays.

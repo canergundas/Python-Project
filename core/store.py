@@ -7,6 +7,8 @@ from core.document import Block
 from core.links import fold
 
 StoreError = sqlite3.Error
+# Increase this when an older program can no longer read the file
+FILE_VERSION = 1
 SNIPPET = 40  # letters shown on each side of the word found in a search
 
 
@@ -54,10 +56,25 @@ def snippet(text: str, query: str) -> str:
     return "…" * (start > 0) + text[start:end] + "…" * (end < len(text))
 
 
+class NewerFileError(Exception):
+    """The notes file was saved by a newer version of the program."""
+
+
 class Store:
     def __init__(self, path: str) -> None:
+        """NewerFileError if this program is too old for the file; the file is not changed."""
         self.path = path
         self.db = sqlite3.connect(path, timeout=1)
+        try:
+            self._prepare_file()
+        except BaseException:
+            self.db.close()
+            raise
+
+    def _prepare_file(self) -> None:
+        version = self.db.execute("PRAGMA user_version").fetchone()[0]
+        if version > FILE_VERSION:
+            raise NewerFileError("These notes were saved by a newer version of the program.")
         self.db.execute("PRAGMA foreign_keys = ON")
         self.db.create_function("fold", 1, fold)
         with self.db:
@@ -67,6 +84,8 @@ class Store:
             self._ensure_column("page", "favorite", "INTEGER NOT NULL DEFAULT 0")
             for column in ("icon", "edited", "opened"):
                 self._ensure_column("page", column, "TEXT NOT NULL DEFAULT ''")
+            if version < FILE_VERSION:
+                self.db.execute(f"PRAGMA user_version = {FILE_VERSION}")
 
     def _ensure_column(self, table: str, column: str, definition: str) -> None:
         cols = {row[1] for row in self.db.execute(f"PRAGMA table_info({table})").fetchall()}
