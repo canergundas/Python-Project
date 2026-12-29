@@ -137,7 +137,7 @@ These tests expect Windows fonts. On Linux, some font and drawing checks in `tes
 
 ### End-to-end tests
 
-These tests start the real program with an empty notes file, press keys, click, and check what was saved. They cover the command line, pages and writing.
+These tests start the real program with an empty notes file, press keys, click, and check what was saved. They cover the command line, pages, page passwords and writing.
 
 ```bash
 .venv/bin/python e2e               # all of them, about a minute on Linux and three on Windows
