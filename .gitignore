@@ -5,4 +5,5 @@ build/
 dist/
 *.spec
 *.pdf
+!docs/project-report.pdf
 e2e/screenshots/
