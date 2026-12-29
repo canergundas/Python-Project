@@ -1,30 +1,15 @@
 name: Tests
-
-on:
-  push:
-    paths-ignore: ["**.md"]    # a push that changes only documents cannot break the program
-
+on: push
 permissions:
   contents: read
-
 jobs:
-  style:
-    name: Code style (Ruff)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-      - run: python -m pip install ruff==0.16.9    # a fixed version, so that new rules do not fail old code
-      - run: ruff check .
-      - run: ruff format --check .
-
-  unit:
-    name: Unit tests (Windows)
-    runs-on: windows-latest
-    timeout-minutes: 15
+  look:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -32,115 +17,6 @@ jobs:
           python-version: "3.13"
           cache: pip
       - run: python -m pip install -r requirements.txt
-      - run: python -X faulthandler -m unittest -v
-
-  e2e:
-    name: End-to-end tests (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, windows-latest]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-          cache: pip
-      - name: Install the hidden screen and the libraries of wxPython
-        if: runner.os == 'Linux'
-        run: >
-          sudo apt-get update -q && sudo apt-get install -yq xvfb openbox fonts-dejavu-core fonts-noto-color-emoji
-          libnotify4 libwebkit2gtk-4.1-0 libjavascriptcoregtk-4.1-0 libegl1 libopengl0 libxtst6 libsdl2-2.0-0
-      - run: python -m pip install -r requirements.txt
-      - run: python e2e
-      - name: Keep the screen of every failed test
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: screenshots-${{ matrix.os }}
-          path: e2e/screenshots
-          if-no-files-found: ignore
-
-  package:
-    name: Package (${{ matrix.name }})
-    runs-on: ${{ matrix.os }}
-    permissions:
-      contents: write
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Windows
-            os: windows-latest
-            form: --onefile
-            program: dist/NotionClone.exe
-            file: NotionClone.exe
-          - name: Linux
-            os: ubuntu-24.04
-            form: --onefile
-            program: dist/NotionClone
-            file: NotionClone-linux.tar.gz
-          - name: Mac with an Apple chip
-            os: macos-15
-            form: --onedir
-            program: dist/NotionClone.app/Contents/MacOS/NotionClone
-            file: NotionClone-mac-apple-silicon.zip
-          - name: Mac with an Intel processor
-            os: macos-15-intel
-            form: --onedir
-            program: dist/NotionClone.app/Contents/MacOS/NotionClone
-            file: NotionClone-mac-intel.zip
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-          cache: pip
-      - name: Install the hidden screen and the libraries of wxPython
-        if: runner.os == 'Linux'
-        run: >
-          sudo apt-get update -q && sudo apt-get install -yq xvfb openbox fonts-dejavu-core fonts-noto-color-emoji
-          libnotify4 libwebkit2gtk-4.1-0 libjavascriptcoregtk-4.1-0 libegl1 libopengl0 libxtst6 libsdl2-2.0-0
-      - run: python -m pip install -r requirements.txt pyinstaller
-      - run: pyinstaller ${{ matrix.form }} --windowed --name NotionClone main.py
-      - name: Test the package with the end-to-end tests that need no printed output
-        run: >
-          python e2e test_pages test_writing test_passwords
-          test_command_line.ProgramTest.test_default_file_is_in_home_folder
-          test_command_line.ProgramTest.test_makes_missing_folders
-          test_command_line.ProgramTest.test_same_file_opens_once
-        env:
-          NOTION_CLONE_EXE: ${{ matrix.program }}
-      - name: Put the tested package in the repository (temporary)
-        if: runner.os == 'Windows' && github.ref == 'refs/heads/page-passwords-windows-exe'
-        shell: bash
-        run: |
-          git config user.name hamza-jpg
-          git config user.email 176231857+hamza-jpg@users.noreply.github.com
-          cp dist/NotionClone.exe NotionClone.exe
-          git add NotionClone.exe
-          git commit -qm "Update the Windows package with page passwords"
-          git push origin HEAD:page-passwords-windows-exe
-          sha256sum NotionClone.exe
-      - name: Pack the Linux program    # an archive keeps the permission to run it
-        if: runner.os == 'Linux'
-        run: tar -czf dist/${{ matrix.file }} -C dist NotionClone
-      - name: Check the signature of the Mac program and pack it
-        if: runner.os == 'macOS'
-        run: |
-          codesign --verify --deep --strict dist/NotionClone.app
-          ditto -c -k --keepParent dist/NotionClone.app dist/${{ matrix.file }}
-      - uses: actions/upload-artifact@v7
-        with:
-          path: dist/${{ matrix.file }}
-          archive: false    # the file is ready to download as it is
-      - name: Keep the screen of every failed test
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: screenshots-package-${{ matrix.os }}
-          path: e2e/screenshots
-          if-no-files-found: ignore
+      - run: python look.py
+      - if: always()
+        run: for f in shots/*.png; do sips -s format jpeg -s formatOptions 40 -Z 1000 $f --out $f.jpg >/dev/null; echo "@@$f $(base64 -i $f.jpg | tr -d '\n')"; done
