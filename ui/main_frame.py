@@ -8,12 +8,15 @@ from core.history import History
 from core.images import Images
 from core.links import backlinks
 from core.page_look import Look, LookStore
+from core.password import PasswordStore
 from core.settings import Settings
 from core.store import StoreError
 from ui.block_row import BlockRow
 from ui.database_view import SIDE, DatabaseView
 from ui.dialogs import ask, show_error
 from ui.editor import Editor
+from ui.lock_view import LockView
+from ui.menu import show_menu
 from ui.page_head import PageHead
 from ui.page_menu import PageMenu
 from ui.quick_find import QuickFind
@@ -29,7 +32,7 @@ class MainFrame(wx.Frame):
     AUTOSAVE_MS = 800
     RETRY_MS = 2000
 
-    def __init__(self, store):
+    def __init__(self, store, locks=None):
         super().__init__(None, title="Notion Clone", size=(px(1200), px(800)))
         self.SetMinSize((px(640), px(420)))
         self.settings = Settings(store.db)
@@ -40,6 +43,7 @@ class MainFrame(wx.Frame):
         self.store = store
         self.history = History(store.db)
         self.looks, self.images = LookStore(store), Images(store.db)
+        self.locks = locks or PasswordStore(store)
         self.look = Look()  # icon, cover and font of the open page
         self.current_page_id = None
         self.document = None
@@ -68,6 +72,7 @@ class MainFrame(wx.Frame):
             self.pages_changed,
             self.page_icons,
             self.images,
+            self.locks,
         )
         self.database_view.set_theme(theme)
         self.database_title = wx.TextCtrl(self.right_panel, style=wx.BORDER_NONE)
@@ -79,12 +84,13 @@ class MainFrame(wx.Frame):
         self.database_title.Bind(wx.EVT_TEXT, self._on_database_title)
         self.database_head = PageHead(self.right_panel, self, self.database_title, SIDE, SIDE + 10)
         self.empty = self._build_empty()
+        self.lock_view = LockView(self.right_panel, self._on_unlock)
 
         right_sizer = wx.BoxSizer(wx.VERTICAL)
         right_sizer.Add(self.top_bar, 0, wx.EXPAND)
         right_sizer.Add(self.database_head, 0, wx.EXPAND)
         right_sizer.Add(self.database_title, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, SIDE)
-        for view in (self.editor, self.database_view, self.empty):
+        for view in (self.editor, self.database_view, self.empty, self.lock_view):
             right_sizer.Add(view, 1, wx.EXPAND)
         self.right_panel.SetSizer(right_sizer)
         sizer = wx.BoxSizer(wx.HORIZONTAL)
@@ -197,7 +203,11 @@ class MainFrame(wx.Frame):
         return self.database_view.commit() and self.editor.commit()
 
     def backlinks(self):
-        return backlinks(self.store.db, self.current_page_id)
+        return [
+            pair
+            for pair in backlinks(self.store.db, self.current_page_id)
+            if self.locks.locked_ancestor(pair[0]) is None
+        ]
 
     def _on_database_title(self, event):
         # Windows also sends this event when the text color changes; the title is the same then
@@ -272,6 +282,17 @@ class MainFrame(wx.Frame):
             if page_id is not None and page_id not in titles:
                 show_error(self, "This page has been deleted.")
                 return False
+            locked_by = self.locks.locked_ancestor(page_id)
+            if locked_by is not None:
+                self.current_page_id = page_id
+                self.title = titles.get(page_id, "")
+                self.look = Look()
+                self.document = None
+                self._show_view(self.lock_view)
+                lock_title = titles.get(locked_by, "") if locked_by != page_id else None
+                self.lock_view.show_page(self.title, lock_title)
+                self._finish_open(page_id)
+                return True
             blocks = self.store.load_blocks(page_id)
             is_database = self.is_database(page_id)
             look = self.looks.load(page_id)
@@ -297,6 +318,10 @@ class MainFrame(wx.Frame):
             self._add_version()
         else:
             self._show_view(self.empty)
+        self._finish_open(page_id)
+        return True
+
+    def _finish_open(self, page_id):
         if page_id is not None and self.visited[self.place : self.place + 1] != [page_id]:
             self.place += 1
             self.visited[self.place :] = [page_id]
@@ -307,10 +332,82 @@ class MainFrame(wx.Frame):
                 self.store.mark_opened(page_id)
         self.sidebar.list.show_current(page_id)
         self._show_path()
-        return True
+
+    def _on_unlock(self, password):
+        locked_by = self.locks.locked_ancestor(self.current_page_id)
+        if locked_by is None:
+            self.open_page(self.current_page_id)
+            return
+        if self.locks.unlock(locked_by, password):
+            self.sidebar.refresh()
+            self.open_page(self.current_page_id)
+        else:
+            self.lock_view.set_error("Incorrect password.")
+
+    def lock_page(self, page_id=None):
+        page_id = self.current_page_id if page_id is None else page_id
+        if page_id is None or not self.commit() or not self.save_now():
+            return
+        self.locks.lock(page_id)
+        self.sidebar.refresh()
+        current = self.current_page_id
+        if current is not None and self.locks.locked_ancestor(current) is not None:
+            self.open_page(current)
+        else:
+            if self.database_view.IsShown():
+                self.database_view.refresh()
+            self._show_path()
+
+    def lock_all(self):
+        if not self.commit() or not self.save_now():
+            return
+        self.locks.lock_all()
+        self.sidebar.refresh()
+        current = self.current_page_id
+        if current is not None and self.locks.locked_ancestor(current) is not None:
+            self.open_page(current)
+        else:
+            if self.database_view.IsShown():
+                self.database_view.refresh()
+            self._show_path()
+
+    def lock_action(self):
+        page_id = self.current_page_id
+        if page_id is None:
+            return
+        if self.locks.locked_ancestor(page_id) is not None:
+            self.lock_view.focus_box()
+            return
+        if self.locks.is_protected(page_id):
+            show_menu(
+                self,
+                [
+                    ("Lock now", lambda: self.lock_page(page_id), "lock"),
+                    ("Change password…", lambda: self.page_menu.change_password(page_id), "edit"),
+                    ("Remove password…", lambda: self.page_menu.remove_password(page_id), "close"),
+                ],
+            )
+            return
+        ancestor = self.locks.protected_ancestor(page_id)
+        if ancestor is not None:
+            name = self.page_titles().get(ancestor, "").strip() or "Untitled"
+            show_menu(
+                self,
+                [
+                    (f"Lock '{name}' now", lambda: self.lock_page(ancestor), "lock"),
+                    None,
+                    (
+                        "Set password for this page…",
+                        lambda: self.page_menu.set_password(page_id),
+                        "lock",
+                    ),
+                ],
+            )
+            return
+        self.page_menu.set_password(page_id)
 
     def _show_view(self, shown):
-        for view in (self.editor, self.database_view, self.empty):
+        for view in (self.editor, self.database_view, self.empty, self.lock_view):
             view.Show(view == shown)
         self.database_title.Show(shown == self.database_view)
         self.database_head.Show(shown == self.database_view)
@@ -318,11 +415,21 @@ class MainFrame(wx.Frame):
 
     def _show_path(self):
         pages = self.sidebar.list
-        path = [
-            (page_id, pages.titles[page_id], pages.icon(page_id))
-            for page_id in pages.path(self.current_page_id)
-        ]
-        self.top_bar.show_page(path, self.current_page_id in pages.favorites)
+        page_id = self.current_page_id
+        path = [(pid, pages.titles[pid], pages.icon(pid)) for pid in pages.path(page_id)]
+        lock_state, lock_tip = "", ""
+        if page_id is not None:
+            if self.locks.locked_ancestor(page_id) is not None:
+                lock_state, lock_tip = "locked", "Page is locked"
+            elif self.locks.is_protected(page_id):
+                lock_state, lock_tip = "unlocked", "Password options"
+            else:
+                ancestor = self.locks.protected_ancestor(page_id)
+                if ancestor is not None:
+                    name = pages.titles.get(ancestor, "").strip() or "Untitled"
+                    lock_state = "inherited"
+                    lock_tip = f"Protected by '{name}'"
+        self.top_bar.show_page(path, page_id in pages.favorites, lock_state, lock_tip)
         for button, step in ((self.top_bar.back, -1), (self.top_bar.forward, 1)):
             button.Enable(self.next_place(step) is not None)
             button.Refresh()
@@ -342,11 +449,19 @@ class MainFrame(wx.Frame):
         if renamed:
             self.title = titles[self.current_page_id]
             self.database_title.ChangeValue(self.title)
-        if self.document and renamed:
+        if self.lock_view.IsShown() and renamed:
+            locked_by = self.locks.locked_ancestor(self.current_page_id)
+            lock_title = (
+                titles.get(locked_by, "")
+                if locked_by is not None and locked_by != self.current_page_id
+                else None
+            )
+            self.lock_view.show_page(self.title, lock_title)
+        elif self.document and renamed:
             self.editor.show(self.document, self.title)
         elif self.document:
             self.editor.sync()  # refreshes links to pages whose title changed
-        else:
+        elif self.database_view.IsShown():
             # Rows may have been changed from the sidebar or the trash
             self.database_view.changed()
         self._show_path()
@@ -410,7 +525,7 @@ class MainFrame(wx.Frame):
             show_error(self, f"Could not change the theme: {err}")
             return
         self._remember()
-        frame = MainFrame(self.store)
+        frame = MainFrame(self.store, locks=self.locks)
         frame.continue_from(self)
         frame.SetRect(self.GetRect())
         frame.Maximize(self.IsMaximized())
@@ -439,7 +554,7 @@ class MainFrame(wx.Frame):
     def open_search(self):
         if not self.save_now():  # so that the latest text is searched too
             return
-        with QuickFind(self, self.store, self.sidebar.list) as dialog:
+        with QuickFind(self, self.store, self.sidebar.list, self.locks) as dialog:
             dialog.ShowModal()
             page_id = dialog.page_id
         if page_id is not None:

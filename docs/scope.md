@@ -50,6 +50,7 @@ Things without a Markdown equivalent are lost on export: underline, color, and i
 | Cover, font, small text, full width, light and dark theme | Same | ✔ |
 | Quick switching (Ctrl+K), back/forward, parent page path | Same | ✔ |
 | Page links with `[[` and backlinks | Same | ✔ |
+| Page passwords (app lock) | Opt-in password per page; also locks subpages | ✔ |
 | Markdown import/export | In the "⋯" menu | ✔ |
 | Version history | The last 100 versions, no time limit | ✔ |
 

@@ -8,6 +8,7 @@ from pathlib import Path
 from core.document import Block
 from core.images import Images
 from core.markdown import to_markdown
+from core.password import PasswordStore
 from core.store import Store
 
 FORBIDDEN = '\\/:*?"<>|'
@@ -32,8 +33,8 @@ def unique_name(base: str, used: set[str]) -> str:
     return name
 
 
-def export_all(store: Store, folder: str | Path) -> int:
-    """Writes all pages that are not deleted as a folder tree of .md files.
+def export_all(store: Store, folder: str | Path, locks: PasswordStore | None = None) -> int:
+    """Writes all pages that are not deleted (or locked) as a folder tree of .md files.
 
     Returns the number of pages.
     """
@@ -49,6 +50,8 @@ def export_all(store: Store, folder: str | Path) -> int:
         count = 0
         used: set[str] = set()
         for page_id, title in by_parent.get(parent_id, ()):
+            if locks is not None and locks.locked_ancestor(page_id) is not None:
+                continue
             name = unique_name(safe_name(title), used)
             blocks = store.load_blocks(page_id)
             (directory / f"{name}.md").write_text(

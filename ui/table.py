@@ -129,7 +129,7 @@ class Table(wx.grid.Grid):
         self.Bind(wx.EVT_KEY_DOWN, self.on_key)
         self.Bind(wx.grid.EVT_GRID_COL_SIZE, lambda event: self.place_buttons())
 
-    def fill(self, columns, rows, page_icons):
+    def fill(self, columns, rows, page_icons, locked=()):
         cursor = self.GetGridCursorRow(), self.GetGridCursorCol()
         if self.GetNumberRows():
             self.DeleteRows(0, self.GetNumberRows())
@@ -152,6 +152,8 @@ class Table(wx.grid.Grid):
                 stored = row.value(prop.id)
                 raw = prop.id == TITLE or prop.type in ("checkbox", "multi_select")
                 self.SetCellValue(r, c, stored if raw else show_value(prop, stored))
+                if row.id in locked:
+                    self.SetReadOnly(r, c, True)
         if rows and cursor[0] >= 0:
             self.SetGridCursor(min(cursor[0], len(rows) - 1), min(cursor[1], len(columns) - 1))
         self.fit_columns()
