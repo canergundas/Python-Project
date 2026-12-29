@@ -203,7 +203,7 @@ To test a package on your own computer:
 
 ```powershell
 $env:NOTION_CLONE_EXE = "dist\NotionClone.exe"
-.venv\Scripts\python e2e test_pages test_writing
+.venv\Scripts\python e2e test_pages test_writing test_passwords
 ```
 
 ## Known limitations

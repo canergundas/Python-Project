@@ -106,7 +106,7 @@ jobs:
       - run: pyinstaller ${{ matrix.form }} --windowed --name NotionClone main.py
       - name: Test the package with the end-to-end tests that need no printed output
         run: >
-          python e2e test_pages test_writing
+          python e2e test_pages test_writing test_passwords
           test_command_line.ProgramTest.test_default_file_is_in_home_folder
           test_command_line.ProgramTest.test_makes_missing_folders
           test_command_line.ProgramTest.test_same_file_opens_once
