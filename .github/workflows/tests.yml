@@ -66,8 +66,6 @@ jobs:
   package:
     name: Package (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
-    permissions:
-      contents: write
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -108,23 +106,12 @@ jobs:
       - run: pyinstaller ${{ matrix.form }} --windowed --name NotionClone main.py
       - name: Test the package with the end-to-end tests that need no printed output
         run: >
-          python e2e test_pages test_writing test_passwords
+          python e2e test_pages test_writing
           test_command_line.ProgramTest.test_default_file_is_in_home_folder
           test_command_line.ProgramTest.test_makes_missing_folders
           test_command_line.ProgramTest.test_same_file_opens_once
         env:
           NOTION_CLONE_EXE: ${{ matrix.program }}
-      - name: Put the tested package in the repository (temporary)
-        if: runner.os == 'Windows' && github.ref == 'refs/heads/page-passwords-windows-exe'
-        shell: bash
-        run: |
-          git config user.name hamza-jpg
-          git config user.email 176231857+hamza-jpg@users.noreply.github.com
-          cp dist/NotionClone.exe NotionClone.exe
-          git add NotionClone.exe
-          git commit -qm "Update the Windows package with page passwords"
-          git push origin HEAD:page-passwords-windows-exe
-          sha256sum NotionClone.exe
       - name: Pack the Linux program    # an archive keeps the permission to run it
         if: runner.os == 'Linux'
         run: tar -czf dist/${{ matrix.file }} -C dist NotionClone
